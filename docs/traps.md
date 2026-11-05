@@ -1,0 +1,36 @@
+# Known traps
+
+Things that cost real time on this project. Read this before Studio work. When something new
+breaks, add the rule and the reason here in the same commit as the fix, so no session hits it twice.
+
+## Game code
+
+- **A part welded to a character falls out of the world when the character ragdolls.** It is unanchored and non-colliding, so it drops with the ragdoll. Drop such things on `Humanoid.Died`.
+- **Weak-keyed tables holding Instances lose entries on the client.** Use a plain table and clean up on `Destroying`. `Style.followers` in `src/client/UI/Style.luau` is still weak-keyed: check it when UI colours stop following the location.
+- **Game scripts can't write `Lighting.LightingStyle`** (PluginOrOpenCloud capability). Rojo's `$properties` can, and so can `execute_luau` in Edit.
+- **`AudioPlayer.TimePosition` moves in ~16 ms steps and sometimes stalls for a few frames.** Smooth it with a local clock (`BeatClock`); never trust a raw read for timing.
+- **`AudioPlayer:GetWaveformAsync(range, n)` caps at 8192 samples per call.** Fetch 1 s chunks for real sample rates.
+- **ProximityPrompts only show when their part is on screen,** and E only works once the prompt's UI has shown (about 2 s after arriving). A stuck camera looks like a broken prompt.
+
+## Testing through the Studio MCP
+
+- **`execute_luau` can't fire remotes or require game modules** (Network capability). Drive the game with `user_keyboard_input` and `user_mouse_input`.
+- **`execute_luau` saves `CameraType` when it starts and restores it when it ends,** so a camera set from it is lost or stuck. Use `task.delay` to change it after the script returns, or `RunService:BindToRenderStep` above Camera priority to hold a test view.
+- **`user_keyboard_input` text does not land in Roblox TextBoxes, and `user_mouse_input` x/y don't match `screen_capture` pixels.** Set `TextBox.Text` with `execute_luau` in the Client datamodel, and click buttons by `instance_path`. Name UI instances so the paths are stable.
+- **Pressing on an exact moment:** in one message, send a Client `execute_luau` that waits until T-5 s, then `user_keyboard_input` with a 4900 ms wait and the key.
+- **Every reopen gives Studio a new `studio_id`.** Call `list_roblox_studios` again.
+- **The console line `rbxassetid://203785492 ... Asset type does not match` is a Roblox UI sound,** not our code.
+
+## Studio windows
+
+- **Never close Filip's window.** Test in a copy built to the scratchpad with `rojo build default.project.json -o <scratchpad>\DjTest.rbxl`, opened with `Start-Process`. The Rojo plugin reconnects to the running `rojo serve`, so edits sync live.
+- **`open_application` on Roblox Studio starts another empty Studio.** To focus a window, use `(New-Object -ComObject WScript.Shell).AppActivate(<pid>)`.
+- **Studio's login can lapse mid-session.** Never fill in the login form; Filip logs in.
+- **A copy synced from two projects can end up with duplicate folders,** such as two `Tests`.
+
+## Tools on this Windows machine
+
+- **`rojo serve` crashes when StyLua rewrites files** (Os NotFound in `change_processor.rs`). Restart it after formatting.
+- **PowerShell 5.1 mangles double quotes in native-command arguments.** Commit messages containing `"` go through `git commit -F <file>`.
+- **`tools/cloud/setup.sh` downloads Linux binaries,** so `tools/cloud/check.sh` doesn't run here. Use `tools/check.sh`.
+- **Specs in Studio:** temporarily add `"Tests": { "$path": "tests" }` under ServerScriptService in `default.project.json`, Play, and read `[Tests] N passed`. The TrackTagger specs fail to load there, which is expected. Revert the file afterwards.

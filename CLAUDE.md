@@ -31,7 +31,7 @@ Art references live in `docs/concept/`. The model sheets for every model are on 
 
 - Game: `rojo serve` (port 34872), connect from the Rojo plugin in the game place.
 - Tagger: `rojo build tagger.project.json -o TrackTagger.rbxl` once, open it, then `rojo serve tagger.project.json` (port 34873).
-- Check before committing: `selene src tools tests` and `stylua --check src tools tests`.
+- Check before opening Studio or committing: `bash tools/check.sh` (Rojo build, specs, Selene, StyLua). It says so when the specs did not run.
 - Rokit tools live in `%USERPROFILE%\.rokit\bin`.
 
 ## Working rules for Claude Code
@@ -50,3 +50,18 @@ Art references live in `docs/concept/`. The model sheets for every model are on 
 12. Never invent track asset IDs.
 
 Content and platform rules (GDD section of that name) override everything: no alcohol, no real brands or DJs, licensed music only.
+
+## Quality workflow (Filip, 2026-11-05)
+
+Filip's full rule set is [docs/roblox-ai-workflow.md](docs/roblox-ai-workflow.md). Each discipline (code, UI, map, VFX, sound, animation, 3D models) gets its own workflow, tools and way of checking; not everything is generated as parts and scripts.
+
+- **Code only in files,** synced with Rojo; never typed into Studio. `execute_luau` is for testing, not for game code.
+- **All tunable numbers in `Config`,** all remote names in `Remotes.luau`.
+- **As much as possible checkable without Studio:** game rules stay pure modules with specs, and `tools/check.sh` passes before Studio opens.
+- **Every failure leaves a written rule and its reason** in `docs/traps.md`, or in the discipline's skill once it has one, in the same commit as the fix.
+- **UI:** one spec per panel, and every panel and button has the depth stack (offset shadow, surface gradient, lift, one outline thickness everywhere). Check 4 screen sizes, from a small phone to full HD: thumb-sized buttons, nothing touching, centred to ±1.5 px, readable text, no stray boxes. Icons are generated, not emoji.
+- **Map:** a space to move through, checked with raycasts against the real movement numbers: can you get there, can you get back, what can you see. Every number names its source; guesses are listed in the report.
+- **Models:** check the triangle count before import (Roblox limit 20k per mesh, aim for 6–10k). Check licences: Hunyuan3D's excludes the EU, so it is out.
+- **API keys** only as environment variables, never in chat or in git.
+
+Where this meets the GDD, the GDD's content rules win: free VFX packs and models still need Filip's approval and a check for scripts before use, and all music stays licensed.

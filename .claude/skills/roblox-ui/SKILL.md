@@ -51,6 +51,8 @@ The rules and their limits are in `src/shared/Util/UiLayout.luau`, tested in `te
 | Shadow vanishes under the panel | A script-made ScreenGui starts on `Global` ZIndexBehavior, so ZIndex is one flat order across the screen | Always `Style.screen` |
 | Shadow can't sit behind a frame | With `Sibling`, children draw above their parent | The returned frame is invisible; shadow and surface are its children with negative ZIndex |
 | Text under the surface | A child draws above its parent's own text, and the surface is a child | The text is a child label that copies `button.Text` |
+| A click on a panel does nothing | Max's dialogue has a full-size tap zone and sat above the shop in DisplayOrder | Anything with a tap zone sits under the panels the player opens |
+| One list with several text sizes | Scaled text picks its size per row | Second lines in a list use a fixed `TextSize` |
 | Stale positions in a report | A hidden panel's `AbsolutePosition` doesn't update | Don't read it from hidden frames; use the checker |
 
 ## When something breaks

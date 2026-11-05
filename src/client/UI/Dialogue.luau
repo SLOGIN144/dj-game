@@ -72,7 +72,7 @@ end
 
 function Dialogue.start()
 	local gui = Style.screen("Dialogue")
-	gui.DisplayOrder = 8
+	gui.DisplayOrder = 5 -- under the panels the player opens: its tap zone would take their clicks
 
 	panel = Style.panel(gui, "Panel", UDim2.new(0.9, 0, 0, 78), HIDDEN, Vector2.new(0.5, 0))
 	panel.Visible = false

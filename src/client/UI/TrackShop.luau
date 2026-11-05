@@ -91,6 +91,9 @@ local function buildRow(list: ScrollingFrame, order: number, track: Types.Track)
 		Style.BODY
 	)
 	details.TextXAlignment = Enum.TextXAlignment.Left
+	details.TextScaled = false
+	details.TextSize = 14
+	details.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local button = Style.button(row, "Buy", "Buy", UDim2.new(0.34, 0, 0, 44), UDim2.new(0.64, -8, 0, 7))
 	button.Activated:Connect(function()

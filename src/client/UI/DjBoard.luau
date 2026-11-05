@@ -160,7 +160,10 @@ local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
 		Style.BODY
 	)
 	details.TextXAlignment = Enum.TextXAlignment.Left
+	details.TextScaled = false
+	details.TextSize = 13
 	details.TextWrapped = true
+	details.TextYAlignment = Enum.TextYAlignment.Top
 
 	local button = Style.button(row, "Book", "Book", UDim2.new(0.36, 0, 0, 44), UDim2.new(0.64, -8, 0, 10))
 	button.Activated:Connect(function()

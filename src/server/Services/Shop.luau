@@ -1,6 +1,6 @@
 --!strict
 -- What the owner can order next, and what happens when an ordered item is placed. The next few
--- items of the location are the "shelf" the phone lists (mirrored on the player as "Shelf");
+-- items of the location are the "shelf" the shop panel lists (mirrored on the player as "Shelf");
 -- Services/Delivery takes the cash when they order and calls `place` once the box is at its outline.
 -- The server checks everything: only a shelf item can be placed, once. Once a location is finished,
 -- the Move On pad stands on the floor (Services/Progression moves the plot on).
@@ -108,7 +108,7 @@ function Shop.place(state: PlayerState.State, itemId: string, animate: boolean?)
 	return true
 end
 
--- Buys and builds an item at once, with no phone, truck or boxes. The game itself never calls this:
+-- Buys and builds an item at once, with no order, truck or boxes. The game itself never calls this:
 -- it's for the Studio shortcuts and the simulation. Returns whether it worked.
 function Shop.buy(state: PlayerState.State, itemId: string): boolean
 	if state.bought[itemId] or not Unlocks.canBuy(state.locationId, state.bought, itemId) then

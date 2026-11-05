@@ -1,5 +1,5 @@
 --!strict
--- Phone orders (docs/superpowers/specs/2026-11-05-truck-delivery-design.md), as pure rules: what
+-- Shop orders (docs/superpowers/specs/2026-11-05-truck-delivery-design.md), as pure rules: what
 -- a cart may hold, what the delivery costs in time, and the life of each box from the order to its
 -- outline. The server's Delivery service runs the trucks and boxes; this decides what is allowed.
 

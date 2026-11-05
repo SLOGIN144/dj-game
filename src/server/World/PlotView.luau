@@ -436,7 +436,7 @@ local function makePad(plot: Model, name: string, slot: Vector3, colour: Color3,
 end
 
 -- Takes the item buttons away: only the Move On pad ever stands on the floor now, the rest is ordered
--- on the phone (Services/Delivery).
+-- in the shop (Services/Delivery).
 function PlotView.clearPads(plot: Model)
 	child(plot, "Pads"):ClearAllChildren()
 end

@@ -12,6 +12,7 @@ local Style = require(script.Parent.Style)
 local DecksUI = {}
 
 local BUTTON = 96
+local BUTTON_SHADOW = 5 -- room under the main button for its shadow
 local RING_GROWTH = 0.5 -- the ring is this many button sizes bigger per beat before the drop
 local BAR_WIDTH = 320
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -45,9 +46,7 @@ local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUT
 
 function DecksUI.build(handlers: Handlers)
 	local accent = Style.accent()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Decks"
-	gui.ResetOnSpawn = false
+	gui = Style.screen("Decks")
 	gui.Enabled = false
 	gui.DisplayOrder = 5
 
@@ -87,18 +86,16 @@ function DecksUI.build(handlers: Handlers)
 	marks.Parent = bar
 
 	-- The main button with its ring and count
-	mainButton = Instance.new("TextButton")
-	mainButton.Name = "Main"
+	mainButton = Style.button(
+		bottom,
+		"Main",
+		"",
+		UDim2.fromOffset(BUTTON, BUTTON),
+		UDim2.new(0.5, 0, 1, -BUTTON_SHADOW),
+		"accent"
+	)
 	mainButton.AnchorPoint = Vector2.new(0.5, 1)
-	mainButton.Position = UDim2.fromScale(0.5, 1)
-	mainButton.Size = UDim2.fromOffset(BUTTON, BUTTON)
-	mainButton.BackgroundColor3 = Style.PANEL
-	mainButton.BackgroundTransparency = 0.05
-	mainButton.Text = ""
-	mainButton.AutoButtonColor = true
-	mainButton.Parent = bottom
-	Style.corner(mainButton, UDim.new(0.5, 0))
-	Style.follow(Style.stroke(mainButton, accent, 3), "Color")
+	Style.round(mainButton)
 	buttonScale = Instance.new("UIScale")
 	buttonScale.Parent = mainButton
 	count = Style.label(mainButton, "Count", "DROP", UDim2.fromScale(0.7, 0.4), UDim2.fromScale(0.15, 0.3))
@@ -107,22 +104,22 @@ function DecksUI.build(handlers: Handlers)
 	ring = Instance.new("Frame")
 	ring.Name = "Ring"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.new(0.5, 0, 1, -BUTTON / 2)
+	ring.Position = UDim2.new(0.5, 0, 1, -BUTTON / 2 - BUTTON_SHADOW)
 	ring.Size = UDim2.fromOffset(BUTTON, BUTTON)
 	ring.BackgroundTransparency = 1
 	ring.Visible = false
 	ring.Parent = bottom
 	Style.corner(ring, UDim.new(0.5, 0))
-	ringStroke = Style.follow(Style.stroke(ring, accent, 4), "Color")
+	ringStroke = Style.follow(Style.stroke(ring, accent), "Color")
 
 	gradeLabel = Style.label(bottom, "Grade", "", UDim2.fromOffset(240, 40), UDim2.new(0.5, -120, 0, 64), Style.GOLD)
 	gradeLabel.TextTransparency = 1
 	gradeLabel.TextStrokeTransparency = 1
 
 	-- Side buttons
-	local tracks = Style.button(bottom, "Tracks", "Tracks", UDim2.fromOffset(96, 40), UDim2.new(0, 0, 1, -68))
+	local tracks = Style.button(bottom, "Tracks", "Tracks", UDim2.fromOffset(96, 44), UDim2.new(0, 0, 1, -72))
 	tracks.Activated:Connect(handlers.tracks)
-	local leave = Style.button(bottom, "Leave", "Leave", UDim2.fromOffset(96, 40), UDim2.new(1, -96, 1, -68))
+	local leave = Style.button(bottom, "Leave", "Leave", UDim2.fromOffset(96, 44), UDim2.new(1, -96, 1, -72))
 	leave.Activated:Connect(handlers.leave)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

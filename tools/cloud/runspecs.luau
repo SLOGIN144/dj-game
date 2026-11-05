@@ -220,6 +220,29 @@ baseEnv = {
 	ColorSequenceKeypoint = roblox.ColorSequenceKeypoint,
 	BrickColor = roblox.BrickColor,
 	Rect = roblox.Rect,
+	-- Lune has no Random, and config modules seed theirs while they load.
+	Random = {
+		new = function(seed)
+			local state = math.floor(math.abs(seed or 1)) % 2147483647
+			if state == 0 then
+				state = 1
+			end
+			local r = {}
+			function r:NextNumber(a, b)
+				state = (state * 48271) % 2147483647
+				local t = state / 2147483647
+				if a == nil then
+					return t
+				end
+				return a + (b - a) * t
+			end
+			function r:NextInteger(a, b)
+				state = (state * 48271) % 2147483647
+				return a + state % (b - a + 1)
+			end
+			return r
+		end,
+	},
 }
 
 -- Find and run every spec module (mirrors tests/RunTests.server.luau).

@@ -1,10 +1,10 @@
 --!strict
--- The phone (docs/superpowers/specs/2026-11-05-truck-delivery-design.md): a button at the edge of
--- the screen (P on a keyboard, a tap on touch) that opens the list of what the player can order
+-- The shop (docs/superpowers/specs/2026-11-05-truck-delivery-design.md): a button at the edge of
+-- the screen (B on a keyboard, a tap on touch) that opens the list of what the player can order
 -- next. They tick up to three items they can afford and press Order; the server takes the cash and
--- sends the truck. While a delivery is going the panel says where it stands instead. A plain,
--- working panel for now; Filip's phone UI references come later. The server decides everything:
--- the list is its "Shelf" attribute, the order's state comes from "OrderState" and friends.
+-- sends the truck. While a delivery is going the panel says where it stands instead. The server
+-- decides everything: the list is its "Shelf" attribute, the order's state comes from "OrderState"
+-- and friends.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,12 +22,12 @@ local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local Style = require(script.Parent.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-local Phone = {}
+local Shop = {}
 
-local KEY = Enum.KeyCode.P
-local ROW_HEIGHT = 56
+local KEY = Enum.KeyCode.B
+local ROW_HEIGHT = 62
 local REFRESH = 0.2
-local ICON = 64
+local ICON = 68
 
 local REFUSALS: { [string]: string } = {
 	busy = "Your last delivery isn't done yet",
@@ -39,7 +39,7 @@ local REFUSALS: { [string]: string } = {
 	["repeat"] = "Each item only once",
 }
 
-type Row = { frame: Frame, check: TextLabel, price: TextLabel, cost: number }
+type Row = { outline: UIStroke, box: TextButton, check: TextLabel, price: TextLabel, cost: number }
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
@@ -110,7 +110,7 @@ local function selectedTotal(): number
 	return sum
 end
 
--- Whether nothing has been placed yet: the phone pulses to say "start here".
+-- Whether nothing has been placed yet: the shop button pulses to say "start here".
 local function nothingBuilt(): boolean
 	local plot = plotRef
 	local built = if plot then plot:FindFirstChild("Items") else nil
@@ -156,13 +156,16 @@ local function refresh()
 	for id, row in rows do
 		local picked = selected[id] == true
 		row.check.Text = if picked then "✓" else ""
-		row.frame.BackgroundTransparency = if picked then 0.05 else 0.2
-		row.price.TextColor3 = if row.cost == 0 then Style.GOLD elseif cash >= row.cost then Style.GOOD else Style.BAD
+		row.outline.Color = if picked then Style.accent() else Style.OUTLINE_COLOUR
+		Style.setKind(row.box, if picked then "primary" else "well")
+		row.price.TextColor3 = if row.cost == 0 then Style.GOOD elseif cash >= row.cost then Style.GOLD else Style.BAD
 	end
-	totalLabel.Text = "Total " .. (if total == 0 then "-" else Format.money(total))
-	local ok = #selectedIds() > 0 and total <= cash
-	orderButton.TextColor3 = if ok then Style.GOOD else Style.MUTED
-	orderButton.Text = if #selectedIds() == 0 then "Order" else string.format("Order (%d)", #selectedIds())
+	local count = #selectedIds()
+	totalLabel.Text = "Total " .. (if count == 0 then "-" elseif total == 0 then "FREE" else Format.money(total))
+	local ok = count > 0 and total <= cash
+	Style.setKind(orderButton, if ok then "primary" else "neutral")
+	orderButton.TextColor3 = if ok then Style.TEXT else Style.MUTED
+	orderButton.Text = if count == 0 then "Order" else string.format("Order (%d)", count)
 end
 
 -- Rebuilds the list from the server's shelf.
@@ -186,27 +189,18 @@ local function rebuild()
 		if not item or not effect then
 			continue
 		end
-		local frame = Instance.new("Frame")
-		frame.Name = itemId
-		frame.LayoutOrder = order
-		frame.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-		frame.BackgroundColor3 = Color3.fromRGB(28, 28, 40)
-		frame.BackgroundTransparency = 0.2
-		frame.BorderSizePixel = 0
-		frame.Parent = list
-		Style.corner(frame, UDim.new(0, 10))
+		local frame = Style.row(list, itemId, ROW_HEIGHT, order)
 
-		local box = Style.button(frame, "Tick", "", UDim2.fromOffset(40, 40), UDim2.fromOffset(8, 8))
-		box.Text = ""
-		local check = Style.label(box, "Check", "", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Style.GOOD)
-		local name = Style.label(frame, "Name", item.name, UDim2.new(0.5, -60, 0, 24), UDim2.fromOffset(58, 6))
+		local box = Style.button(frame, "Tick", "", UDim2.fromOffset(44, 44), UDim2.fromOffset(9, 9), "well")
+		local check = Style.label(box, "Check", "", UDim2.new(1, -10, 1, -10), UDim2.fromOffset(5, 5))
+		local name = Style.label(frame, "Name", item.name, UDim2.new(0.5, -60, 0, 24), UDim2.fromOffset(64, 8))
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local detail = Style.label(
 			frame,
 			"Detail",
 			if item.kind == "gear" then string.format("x%.2f income", effect.multiplier) else Format.rate(effect.flat),
-			UDim2.new(0.5, -60, 0, 16),
-			UDim2.fromOffset(58, 32),
+			UDim2.new(0.5, -60, 0, 18),
+			UDim2.fromOffset(64, 34),
 			Style.MUTED,
 			Style.BODY
 		)
@@ -216,11 +210,17 @@ local function rebuild()
 			"Price",
 			if effect.cost == 0 then "FREE" else Format.money(effect.cost),
 			UDim2.new(0.34, 0, 0, 30),
-			UDim2.new(0.66, -8, 0, 13),
+			UDim2.new(0.66, -12, 0, 16),
 			Style.GOOD
 		)
 		price.TextXAlignment = Enum.TextXAlignment.Right
-		rows[itemId] = { frame = frame, check = check, price = price, cost = effect.cost }
+		rows[itemId] = {
+			outline = Style.outline(frame, Style.OUTLINE_COLOUR),
+			box = box,
+			check = check,
+			price = price,
+			cost = effect.cost,
+		}
 
 		local function toggle()
 			if selected[itemId] then
@@ -250,7 +250,7 @@ local function rebuild()
 	refresh()
 end
 
-function Phone.open()
+function Shop.open()
 	panel.Visible = true
 	if text("Shelf") ~= shownShelf then
 		rebuild()
@@ -258,16 +258,16 @@ function Phone.open()
 	refresh()
 end
 
-function Phone.close()
+function Shop.close()
 	panel.Visible = false
 	refresh()
 end
 
-function Phone.toggle()
+function Shop.toggle()
 	if panel.Visible then
-		Phone.close()
+		Shop.close()
 	else
-		Phone.open()
+		Shop.open()
 	end
 end
 
@@ -284,48 +284,53 @@ local function sendOrder()
 	Remotes.event("PlaceOrder"):FireServer(cart)
 end
 
-function Phone.start()
+local function drawCart(parent: Instance)
+	local cart = Instance.new("Frame")
+	cart.Name = "Cart"
+	cart.AnchorPoint = Vector2.new(0.5, 0.5)
+	cart.Position = UDim2.fromScale(0.5, 0.42)
+	cart.Size = UDim2.fromOffset(36, 36)
+	cart.BackgroundTransparency = 1
+	cart.Parent = parent
+	local function piece(name: string, x: number, y: number, width: number, height: number, radius: UDim)
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.Position = UDim2.fromOffset(x, y)
+		frame.Size = UDim2.fromOffset(width, height)
+		frame.BackgroundColor3 = Style.TEXT
+		frame.BorderSizePixel = 0
+		frame.Parent = cart
+		Style.corner(frame, radius)
+	end
+	piece("Handle", 2, 5, 9, 3, UDim.new(0.5, 0))
+	piece("Basket", 8, 8, 24, 14, UDim.new(0, 3))
+	piece("Rail", 10, 24, 20, 3, UDim.new(0.5, 0))
+	piece("WheelLeft", 11, 29, 6, 6, UDim.new(0.5, 0))
+	piece("WheelRight", 23, 29, 6, 6, UDim.new(0.5, 0))
+end
+
+function Shop.start()
 	plotRef = OwnPlot.wait()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Phone"
-	gui.ResetOnSpawn = false
+	gui = Style.screen("Shop")
 	gui.DisplayOrder = 6
 
-	-- The button at the right edge: a little phone.
-	iconButton = Style.button(gui, "Open", "", UDim2.fromOffset(ICON, ICON), UDim2.new(1, -14, 0.5, 0))
+	-- The button at the right edge: a little cart, drawn until there are generated icons.
+	iconButton = Style.button(gui, "Open", "", UDim2.fromOffset(ICON, ICON), UDim2.new(1, -16, 0.5, 0), "accent")
 	iconButton.AnchorPoint = Vector2.new(1, 0.5)
-	iconButton.Text = ""
-	local body = Instance.new("Frame")
-	body.Name = "Body"
-	body.AnchorPoint = Vector2.new(0.5, 0.5)
-	body.Position = UDim2.fromScale(0.5, 0.46)
-	body.Size = UDim2.fromOffset(26, 42)
-	body.BorderSizePixel = 0
-	body.Parent = iconButton
-	Style.corner(body, UDim.new(0, 6))
-	Style.follow(body, "BackgroundColor3")
-	local screen = Instance.new("Frame")
-	screen.Name = "Screen"
-	screen.AnchorPoint = Vector2.new(0.5, 0.5)
-	screen.Position = UDim2.fromScale(0.5, 0.5)
-	screen.Size = UDim2.new(1, -6, 1, -10)
-	screen.BackgroundColor3 = Style.PANEL
-	screen.BorderSizePixel = 0
-	screen.Parent = body
-	Style.corner(screen, UDim.new(0, 3))
+	drawCart(iconButton)
 	if not UserInputService.TouchEnabled then
-		Style.label(iconButton, "Key", "P", UDim2.fromOffset(20, 14), UDim2.new(0.5, -10, 1, -18), Style.MUTED)
+		Style.label(iconButton, "Key", "B", UDim2.fromOffset(20, 14), UDim2.new(0.5, -10, 1, -18))
 	end
-	iconButton.Activated:Connect(Phone.toggle)
+	iconButton.Activated:Connect(Shop.toggle)
 
 	-- The panel.
-	panel = Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.85), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	Style.follow(Style.stroke(panel, Style.accent()), "Color")
+	panel =
+		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.85), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
 	panel.Visible = false
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(460, 470)
+	limit.MaxSize = Vector2.new(470, 450)
 	limit.Parent = panel
-	Style.label(panel, "Title", "Phone", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
+	Style.label(panel, "Title", "Shop", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
 		Enum.TextXAlignment.Left
 	local subtitle = Style.label(
 		panel,
@@ -337,23 +342,9 @@ function Phone.start()
 		Style.BODY
 	)
 	subtitle.TextXAlignment = Enum.TextXAlignment.Left
-	local close = Style.button(panel, "Close", "X", UDim2.fromOffset(40, 40), UDim2.new(1, -52, 0, 8))
-	close.Activated:Connect(Phone.close)
+	Style.closeButton(panel).Activated:Connect(Shop.close)
 
-	list = Instance.new("ScrollingFrame")
-	list.Name = "List"
-	list.Position = UDim2.fromOffset(12, 68)
-	list.Size = UDim2.new(1, -24, 1, -158)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
+	list = Style.list(panel, "List", UDim2.fromOffset(12, 68), UDim2.new(1, -24, 1, -158))
 
 	status = Instance.new("Frame")
 	status.Name = "Status"
@@ -378,7 +369,7 @@ function Phone.start()
 	footer.Parent = panel
 	totalLabel = Style.label(footer, "Total", "Total -", UDim2.new(0.5, 0, 0, 34), UDim2.fromOffset(4, 18), Style.TEXT)
 	totalLabel.TextXAlignment = Enum.TextXAlignment.Left
-	orderButton = Style.button(footer, "Order", "Order", UDim2.new(0.46, 0, 0, 54), UDim2.new(0.54, 0, 0, 8))
+	orderButton = Style.button(footer, "Order", "Order", UDim2.new(0.46, 0, 0, 54), UDim2.new(0.54, 0, 0, 8), "primary")
 	orderButton.Activated:Connect(sendOrder)
 
 	Remotes.event("OrderResult").OnClientEvent:Connect(function(ok: unknown, why: unknown)
@@ -386,7 +377,7 @@ function Phone.start()
 			table.clear(selected)
 			Sfx.play("buy")
 			Hud.float("Truck's on its way!", Style.GOLD)
-			Phone.close()
+			Shop.close()
 		else
 			Hud.float(REFUSALS[tostring(why)] or "That order didn't go through", Style.BAD)
 		end
@@ -403,7 +394,7 @@ function Phone.start()
 	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == KEY then
-			Phone.toggle()
+			Shop.toggle()
 		end
 	end)
 
@@ -426,4 +417,4 @@ function Phone.start()
 	rebuild()
 end
 
-return Phone
+return Shop

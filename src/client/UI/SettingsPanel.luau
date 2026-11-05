@@ -31,11 +31,12 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	bar.Name = key .. "Bar"
 	bar.Size = UDim2.new(0.64, -84, 0, 10)
 	bar.Position = UDim2.new(0.36, 0, 0, y + 6)
-	bar.BackgroundColor3 = Color3.fromRGB(44, 44, 60)
+	bar.BackgroundColor3 = Style.WELL
 	bar.BorderSizePixel = 0
 	bar.Active = true
 	bar.Parent = parent
 	Style.corner(bar, UDim.new(0.5, 0))
+	Style.stroke(bar, Style.OUTLINE_COLOUR)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.BorderSizePixel = 0
@@ -50,6 +51,7 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	knob.BorderSizePixel = 0
 	knob.Parent = bar
 	Style.corner(knob, UDim.new(0.5, 0))
+	Style.stroke(knob, Style.OUTLINE_COLOUR)
 
 	local function draw(level: number)
 		fill.Size = UDim2.fromScale(level, 1)
@@ -94,38 +96,41 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 end
 
 function SettingsPanel.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Settings"
-	gui.ResetOnSpawn = false
+	local gui = Style.screen("Settings")
 	gui.DisplayOrder = 12
 
 	-- Top left, above the goal tracker: the top right is where Roblox shows its player list.
-	local open = Style.button(gui, "Open", "Settings", UDim2.fromOffset(104, 36), UDim2.fromOffset(12, 14))
+	local open = Style.button(gui, "Open", "Settings", UDim2.fromOffset(112, 44), UDim2.fromOffset(12, 8))
 
-	local panel =
-		Style.panel(gui, "Panel", UDim2.fromOffset(360, 100 + 40 * #SLIDERS), UDim2.fromOffset(12, 58), Vector2.zero)
-	Style.follow(Style.stroke(panel, Style.accent()), "Color")
+	local panel = Style.panel(
+		gui,
+		"Panel",
+		UDim2.fromOffset(360, 130 + 40 * #SLIDERS),
+		UDim2.fromOffset(12, 68),
+		Vector2.zero,
+		true
+	)
 	panel.Visible = false
-	Style.label(panel, "Title", "Settings", UDim2.new(1, -70, 0, 26), UDim2.fromOffset(16, 10)).TextXAlignment =
+	Style.label(panel, "Title", "Settings", UDim2.new(1, -70, 0, 26), UDim2.fromOffset(16, 18)).TextXAlignment =
 		Enum.TextXAlignment.Left
-	local close = Style.button(panel, "Close", "X", UDim2.fromOffset(34, 34), UDim2.new(1, -44, 0, 8))
+	local close = Style.closeButton(panel)
 
 	local sliders: { [string]: Slider } = {}
 	for index, entry in SLIDERS do
-		sliders[entry.key] = slider(panel, entry.key, entry.label, 48 + (index - 1) * 40)
+		sliders[entry.key] = slider(panel, entry.key, entry.label, 66 + (index - 1) * 40)
 	end
 	-- The graphics switch: high, or low (fewer guests, no beams, fewer particles).
-	local graphicsY = 48 + #SLIDERS * 40
+	local graphicsY = 62 + #SLIDERS * 40
 	local graphicsLabel = Style.label(
 		panel,
 		"GraphicsLabel",
 		"Graphics",
 		UDim2.new(0.36, -16, 0, 22),
-		UDim2.fromOffset(16, graphicsY + 6)
+		UDim2.fromOffset(16, graphicsY + 11)
 	)
 	graphicsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local graphics =
-		Style.button(panel, "Graphics", "High", UDim2.fromOffset(120, 34), UDim2.new(0.36, 0, 0, graphicsY))
+		Style.button(panel, "Graphics", "High", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, graphicsY))
 	graphics.Activated:Connect(function()
 		local levels = Preferences.get()
 		levels.low = not levels.low

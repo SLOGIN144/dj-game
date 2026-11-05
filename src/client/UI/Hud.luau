@@ -64,17 +64,12 @@ end
 
 function Hud.start()
 	local player = Players.LocalPlayer
-	local accent = Style.accent()
 
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Hud"
-	gui.ResetOnSpawn = false
+	gui = Style.screen("Hud")
 
-	local panel = Style.panel(gui, "Money", UDim2.fromOffset(220, 64), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
-	Style.follow(Style.stroke(panel, accent), "Color")
-	local cash = Style.label(panel, "Cash", "$0", UDim2.new(1, -24, 0, 34), UDim2.fromOffset(12, 4))
-	local income = Style.label(panel, "Income", "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(12, 38), accent)
-	Style.follow(income, "TextColor3")
+	local panel = Style.panel(gui, "Money", UDim2.fromOffset(240, 72), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
+	local cash = Style.label(panel, "Cash", "$0", UDim2.new(1, -24, 0, 36), UDim2.fromOffset(12, 6), Style.GOLD)
+	local income = Style.label(panel, "Income", "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(12, 44), Style.GOOD)
 
 	local function update()
 		cash.Text = Format.money(number(player:GetAttribute("Cash")))
@@ -86,8 +81,8 @@ function Hud.start()
 
 	-- A star DJ's set (it takes the boost's place: the two never stack).
 	local starSet =
-		Style.panel(gui, "StarSet", UDim2.fromOffset(300, 30), UDim2.new(0.5, 0, 0, 112), Vector2.new(0.5, 0))
-	local starStroke = Style.stroke(starSet, Style.GOLD)
+		Style.panel(gui, "StarSet", UDim2.fromOffset(300, 32), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0))
+	local starStroke = Style.outline(starSet, Style.GOLD)
 	starSet.Visible = false
 	local starText = Style.label(starSet, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
 	local noticeText: TextLabel
@@ -95,8 +90,8 @@ function Hud.start()
 	local noticeEndsAt: number? = nil
 
 	-- The drop boost and how long it has left.
-	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(170, 30), UDim2.new(0.5, 0, 0, 78), Vector2.new(0.5, 0))
-	Style.stroke(boost, Style.GOLD)
+	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(170, 32), UDim2.new(0.5, 0, 0, 92), Vector2.new(0.5, 0))
+	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
 	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
 	local sinceRefresh = 0
@@ -136,8 +131,8 @@ function Hud.start()
 	end)
 
 	-- A banner while an event needs the player, with how long is left for the VIP and the photographer.
-	local notice = Style.panel(gui, "Notice", UDim2.fromOffset(380, 30), UDim2.new(0.5, 0, 0, 146), Vector2.new(0.5, 0))
-	Style.stroke(notice, Style.WARN)
+	local notice = Style.panel(gui, "Notice", UDim2.fromOffset(380, 32), UDim2.new(0.5, 0, 0, 164), Vector2.new(0.5, 0))
+	Style.outline(notice, Style.WARN)
 	notice.Visible = false
 	noticeText = Style.label(notice, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.WARN)
 	Remotes.event("EventNotice").OnClientEvent

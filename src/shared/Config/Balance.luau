@@ -132,7 +132,7 @@ Balance.Guests = {
 }
 
 Balance.Buttons = {
-	visible = 3, -- how many of the next items the phone lists to order
+	visible = 3, -- how many of the next items the shop lists to order
 }
 
 -- DJ crates (Config/Crates, Economy/Crates).
@@ -151,7 +151,7 @@ Balance.Wishes = {
 	collectSeconds = 12, -- a "collect" wish asks for the register once it holds this many seconds of income
 }
 
--- Phone orders and the delivery truck (docs/superpowers/specs/2026-11-05-truck-delivery-design.md).
+-- Shop orders and the delivery truck (docs/superpowers/specs/2026-11-05-truck-delivery-design.md).
 Balance.Delivery = {
 	maxItems = 3, -- items in one order, so never more than this many boxes
 	baseSeconds = 12, -- from ordering to the truck stopping at the kerb, for one item

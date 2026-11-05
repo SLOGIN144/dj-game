@@ -1,6 +1,6 @@
 --!strict
--- Phone orders and the delivery truck (docs/superpowers/specs/2026-11-05-truck-delivery-design.md).
--- The owner orders up to a few shelf items on the phone and the cash is taken at once. A truck
+-- Shop orders and the delivery truck (docs/superpowers/specs/2026-11-05-truck-delivery-design.md).
+-- The owner orders up to a few shelf items in the shop and the cash is taken at once. A truck
 -- drives down the street to their kerb and leaves one labelled box per item on the pavement. The
 -- owner picks a box up (E), carries it into their room, and places it on its glowing outline (E):
 -- only then is the item built, and only then does it earn. One box is carried at a time. The server

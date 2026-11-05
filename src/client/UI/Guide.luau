@@ -54,7 +54,7 @@ local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (B
 		local register = find(plot, "Register")
 		return register, "Collect"
 	elseif goal.kind == "buy" and goal.target then
-		-- The phone does the ordering; once the box is in hand the outline is the thing to find.
+		-- The shop does the ordering; once the box is in hand the outline is the thing to find.
 		return find(plot:FindFirstChild("Outlines"), "Outline_" .. goal.target), "Place here"
 	elseif (goal.kind == "drop" or goal.kind == "perfect") and blockout then
 		return find(items, blockout.decks.itemId), "Play"
@@ -71,8 +71,8 @@ end
 
 -- What to point at: outside a floor behind the door, the box to pick up (or the door, once there is
 -- something to carry in); inside, Move On, else the outline to put the box on, else the first goal
--- with a target. (Waiting for the truck, or choosing on the phone, has nothing in the world to
--- point at: the phone button pulses until the first order.)
+-- with a target. (Waiting for the truck, or choosing in the shop, has nothing in the world to
+-- point at: the shop button pulses until the first order.)
 local function target(plot: Model, position: Vector3?): (BasePart?, string?)
 	local locationId = PlotSpace.locationId(plot)
 	if not locationId then

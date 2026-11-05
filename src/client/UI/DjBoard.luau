@@ -116,6 +116,7 @@ local function refresh()
 		local playingNow = plot:GetAttribute("StarDj") == dj.id
 		row.button.Visible = refusal == nil or refusal == "cash"
 		row.button.Text = "Book " .. Format.money(dj.price)
+		Style.setKind(row.button, if refusal == "cash" then "neutral" else "primary")
 		row.button.TextColor3 = if refusal == "cash" then Style.MUTED else Style.TEXT
 		row.status.Visible = not row.button.Visible
 		if playingNow then
@@ -143,31 +144,9 @@ local function refresh()
 end
 
 local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
-	local row = Instance.new("Frame")
-	row.Name = dj.id
-	row.LayoutOrder = order
-	row.Size = UDim2.new(1, -8, 0, ROW_HEIGHT)
-	row.BackgroundColor3 = Color3.fromRGB(26, 26, 38)
-	row.BorderSizePixel = 0
-	row.Parent = list
-	Style.corner(row, UDim.new(0, 10))
-	Style.stroke(row, RARITY_COLOUR[dj.rarity], 1.5)
-
-	local portrait = Instance.new("Frame")
-	portrait.Size = UDim2.fromOffset(44, 44)
-	portrait.Position = UDim2.fromOffset(10, 10)
-	portrait.BackgroundColor3 = dj.colour
-	portrait.BorderSizePixel = 0
-	portrait.Parent = row
-	Style.corner(portrait, UDim.new(0.5, 0))
-	Style.label(
-		portrait,
-		"Initial",
-		string.sub(dj.name, 1, 1),
-		UDim2.fromScale(0.6, 0.6),
-		UDim2.fromScale(0.2, 0.2),
-		Style.PANEL
-	)
+	local row = Style.row(list, dj.id, ROW_HEIGHT, order)
+	Style.outline(row, RARITY_COLOUR[dj.rarity])
+	Style.portrait(row, 44, UDim2.fromOffset(10, 11), dj.colour, string.sub(dj.name, 1, 1))
 
 	local name = Style.label(row, "Name", dj.name, UDim2.new(0.5, -64, 0, 22), UDim2.fromOffset(64, 8), dj.colour)
 	name.TextXAlignment = Enum.TextXAlignment.Left
@@ -188,7 +167,7 @@ local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
 	)
 	details.TextXAlignment = Enum.TextXAlignment.Left
 
-	local button = Style.button(row, "Book", "Book", UDim2.new(0.36, 0, 0, 38), UDim2.new(0.64, -8, 0, 13))
+	local button = Style.button(row, "Book", "Book", UDim2.new(0.36, 0, 0, 44), UDim2.new(0.64, -8, 0, 10))
 	button.Activated:Connect(function()
 		Sfx.play("click")
 		Remotes.event("BookDj"):FireServer(dj.id)
@@ -208,14 +187,12 @@ function DjBoard.close()
 end
 
 function DjBoard.start()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "DjBoard"
-	gui.ResetOnSpawn = false
+	gui = Style.screen("DjBoard")
 	gui.Enabled = false
 	gui.DisplayOrder = 10
 
-	local panel = Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	Style.follow(Style.stroke(panel, Style.accent()), "Color")
+	local panel =
+		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(480, 500)
 	limit.Parent = panel
@@ -235,23 +212,9 @@ function DjBoard.start()
 		Style.BODY
 	)
 	subtitle.TextXAlignment = Enum.TextXAlignment.Left
-	local close = Style.button(panel, "Close", "X", UDim2.fromOffset(40, 40), UDim2.new(1, -52, 0, 8))
-	close.Activated:Connect(DjBoard.close)
+	Style.closeButton(panel).Activated:Connect(DjBoard.close)
 
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "List"
-	list.Position = UDim2.fromOffset(12, 156)
-	list.Size = UDim2.new(1, -24, 1, -168)
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 6
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
+	local list = Style.list(panel, "List", UDim2.fromOffset(12, 156), UDim2.new(1, -24, 1, -168))
 	for order, dj in StarDjs do
 		buildRow(list, order, dj)
 	end
@@ -275,7 +238,7 @@ function DjBoard.start()
 		cell.Size = UDim2.new(0.5, -4, 1, 0)
 		cell.BackgroundTransparency = 1
 		cell.Parent = crateBar
-		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 0))
+		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0))
 		button.TextColor3 = crate.colour
 		button.Activated:Connect(function()
 			Sfx.play("click")
@@ -292,8 +255,8 @@ function DjBoard.start()
 				tostring(crate.odds.epic),
 				tostring(crate.odds.legendary)
 			),
-			UDim2.new(1, 0, 0, 38),
-			UDim2.fromOffset(0, 44),
+			UDim2.new(1, 0, 0, 34),
+			UDim2.fromOffset(0, 52),
 			Style.MUTED,
 			Style.BODY
 		)
@@ -304,19 +267,11 @@ function DjBoard.start()
 	end
 
 	-- The reveal when a crate opens: who came out, how rare, what they do.
-	reveal = Instance.new("Frame")
-	reveal.Name = "Reveal"
-	reveal.AnchorPoint = Vector2.new(0.5, 0.5)
-	reveal.Position = UDim2.fromScale(0.5, 0.45)
-	reveal.Size = UDim2.fromOffset(340, 150)
-	reveal.BackgroundColor3 = Style.PANEL
-	reveal.BorderSizePixel = 0
+	reveal =
+		Style.panel(gui, "Reveal", UDim2.fromOffset(340, 150), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5), true)
 	reveal.Visible = false
 	reveal.ZIndex = 20
-	reveal.Parent = gui
-	Style.corner(reveal, UDim.new(0, 18))
-	local revealStroke = Style.stroke(reveal, Style.GOLD, 3)
-	revealStroke.Name = "Stroke"
+	local revealStroke = Style.outline(reveal, Style.GOLD)
 	for _, name in { "Rarity", "Dj", "Info" } do
 		local label = Style.label(
 			reveal,
@@ -357,7 +312,7 @@ function DjBoard.start()
 				tostring(dj.multiplier),
 				math.round(Balance.StarDjs.setSeconds / 60)
 			)
-		reveal.Stroke.Color = colour
+		revealStroke.Color = colour
 		reveal.Visible = true
 		revealToken += 1
 		local mine = revealToken

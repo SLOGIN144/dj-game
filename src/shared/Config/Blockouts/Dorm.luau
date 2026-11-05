@@ -5,7 +5,7 @@
 -- corner, fridge, window and till on the right. "Left" is as seen from the street, which looks along
 -- +Z: the left wall is at +X and the right wall at -X. The room spans x -18..18, z -4..28, floor top
 -- at y = 0.2, walls 14 high. The shell is what's always there (the first bed, the desk Max has
--- given you, the bookshelf); each of the 16 items is ordered on the phone, delivered by the truck
+-- given you, the bookshelf); each of the 16 items is ordered in the shop, delivered by the truck
 -- and placed on its outline. Detailed art replaces the parts later (ServerStorage models named
 -- after the item).
 

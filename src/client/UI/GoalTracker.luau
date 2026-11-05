@@ -83,31 +83,10 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 		return nil, function() end
 	end
 
-	local panel = Style.panel(gui, "Tracker", UDim2.fromOffset(280, 40 + ROW * #host.goals), UDim2.fromOffset(12, 64))
-	Style.stroke(panel, host.colour)
-	local portrait = Instance.new("Frame")
-	portrait.Size = UDim2.fromOffset(26, 26)
-	portrait.Position = UDim2.fromOffset(10, 8)
-	portrait.BackgroundColor3 = host.colour
-	portrait.BorderSizePixel = 0
-	portrait.Parent = panel
-	Style.corner(portrait, UDim.new(0.5, 0))
-	Style.label(
-		portrait,
-		"Initial",
-		string.sub(host.name, 1, 1),
-		UDim2.fromScale(0.7, 0.7),
-		UDim2.fromScale(0.15, 0.15),
-		Style.PANEL
-	)
-	local header = Style.label(
-		panel,
-		"Header",
-		host.name .. "'s goals",
-		UDim2.new(1, -50, 0, 20),
-		UDim2.fromOffset(44, 11),
-		host.colour
-	)
+	local panel = Style.panel(gui, "Tracker", UDim2.fromOffset(280, 58 + ROW * #host.goals), UDim2.fromOffset(12, 68))
+	Style.portrait(panel, 36, UDim2.fromOffset(12, 11), host.colour, string.sub(host.name, 1, 1))
+	local header =
+		Style.label(panel, "Header", host.name .. "'s goals", UDim2.new(1, -70, 0, 22), UDim2.fromOffset(58, 18))
 	header.TextXAlignment = Enum.TextXAlignment.Left
 
 	local rows: { [string]: TextLabel } = {}
@@ -117,7 +96,7 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 			goal.id,
 			"",
 			UDim2.new(1, -20, 0, ROW - 6),
-			UDim2.fromOffset(12, 38 + (index - 1) * ROW),
+			UDim2.fromOffset(12, 54 + (index - 1) * ROW),
 			Style.TEXT,
 			Style.BODY
 		)
@@ -159,9 +138,7 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 end
 
 function GoalTracker.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Goals"
-	gui.ResetOnSpawn = false
+	local gui = Style.screen("Goals")
 	gui.DisplayOrder = 3
 	gui.Parent = player:WaitForChild("PlayerGui")
 

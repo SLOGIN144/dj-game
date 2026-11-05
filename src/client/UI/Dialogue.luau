@@ -28,14 +28,14 @@ local initial: TextLabel
 local nameLabel: TextLabel
 local lineLabel: TextLabel
 
-local SHOWN = UDim2.new(0.5, 0, 0, 150) -- under the HUD's money, boost and notice
-local HIDDEN = UDim2.new(0.5, 0, 0, 120)
+local SHOWN = UDim2.new(0.5, 0, 0, 204) -- under the HUD's money, boost and notice
+local HIDDEN = UDim2.new(0.5, 0, 0, 174)
 
 local function showNext()
 	local line = table.remove(queue, 1)
 	if not line then
 		showing = false
-		TweenService:Create(panel, SLIDE, { Position = HIDDEN, BackgroundTransparency = 1 }):Play()
+		TweenService:Create(panel, SLIDE, { Position = HIDDEN }):Play()
 		task.delay(SLIDE.Time, function()
 			if not showing then
 				panel.Visible = false
@@ -51,8 +51,7 @@ local function showNext()
 	lineLabel.Text = line.text
 	panel.Visible = true
 	panel.Position = HIDDEN
-	panel.BackgroundTransparency = 1
-	TweenService:Create(panel, SLIDE, { Position = SHOWN, BackgroundTransparency = Style.PANEL_TRANSPARENCY }):Play()
+	TweenService:Create(panel, SLIDE, { Position = SHOWN }):Play()
 
 	skip = false
 	local untilTime = os.clock() + BASE_SECONDS + #line.text * PER_CHARACTER
@@ -72,26 +71,16 @@ function Dialogue.say(locationId: string, text: string)
 end
 
 function Dialogue.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Dialogue"
-	gui.ResetOnSpawn = false
+	local gui = Style.screen("Dialogue")
 	gui.DisplayOrder = 8
 
 	panel = Style.panel(gui, "Panel", UDim2.new(0.9, 0, 0, 78), HIDDEN, Vector2.new(0.5, 0))
 	panel.Visible = false
-	Style.stroke(panel, Style.accent())
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(480, 78)
 	limit.Parent = panel
 
-	portrait = Instance.new("Frame")
-	portrait.Name = "Portrait"
-	portrait.Size = UDim2.fromOffset(54, 54)
-	portrait.Position = UDim2.fromOffset(12, 12)
-	portrait.BorderSizePixel = 0
-	portrait.Parent = panel
-	Style.corner(portrait, UDim.new(0.5, 0))
-	initial = Style.label(portrait, "Initial", "", UDim2.fromScale(0.6, 0.6), UDim2.fromScale(0.2, 0.2), Style.PANEL)
+	portrait, initial = Style.portrait(panel, 54, UDim2.fromOffset(12, 12), Style.accent(), "")
 
 	nameLabel = Style.label(panel, "Name", "", UDim2.new(1, -90, 0, 18), UDim2.fromOffset(78, 10), Style.GOLD)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left

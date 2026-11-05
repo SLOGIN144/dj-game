@@ -81,7 +81,10 @@ function Hud.start()
 
 	-- A star DJ's set (it takes the boost's place: the two never stack).
 	local starSet =
-		Style.panel(gui, "StarSet", UDim2.fromOffset(300, 32), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0))
+		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 32), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0))
+	local starLimit = Instance.new("UISizeConstraint")
+	starLimit.MaxSize = Vector2.new(300, 32)
+	starLimit.Parent = starSet
 	local starStroke = Style.outline(starSet, Style.GOLD)
 	starSet.Visible = false
 	local starText = Style.label(starSet, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
@@ -131,10 +134,14 @@ function Hud.start()
 	end)
 
 	-- A banner while an event needs the player, with how long is left for the VIP and the photographer.
-	local notice = Style.panel(gui, "Notice", UDim2.fromOffset(380, 32), UDim2.new(0.5, 0, 0, 164), Vector2.new(0.5, 0))
+	local notice = Style.panel(gui, "Notice", UDim2.new(0.4, 0, 0, 36), UDim2.new(0.5, 0, 0, 164), Vector2.new(0.5, 0))
+	local noticeLimit = Instance.new("UISizeConstraint")
+	noticeLimit.MaxSize = Vector2.new(380, 36)
+	noticeLimit.Parent = notice
 	Style.outline(notice, Style.WARN)
 	notice.Visible = false
 	noticeText = Style.label(notice, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.WARN)
+	noticeText.TextWrapped = true
 	Remotes.event("EventNotice").OnClientEvent
 		:Connect(function(kind: unknown, active: unknown, tip: unknown, seconds: unknown)
 			if typeof(kind) ~= "string" or not NOTICES[kind] then

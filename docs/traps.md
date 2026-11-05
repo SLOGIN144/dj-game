@@ -6,7 +6,8 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 ## Game code
 
 - **A part welded to a character falls out of the world when the character ragdolls.** It is unanchored and non-colliding, so it drops with the ragdoll. Drop such things on `Humanoid.Died`.
-- **Weak-keyed tables holding Instances lose entries on the client.** Use a plain table and clean up on `Destroying`. `Style.followers` in `src/client/UI/Style.luau` is still weak-keyed: check it when UI colours stop following the location.
+- **Weak-keyed tables holding Instances lose entries on the client.** Use a plain table and clean up on `Destroying`.
+- **UI traps are in the `roblox-ui` skill** (`.claude/skills/roblox-ui/SKILL.md`).
 - **Game scripts can't write `Lighting.LightingStyle`** (PluginOrOpenCloud capability). Rojo's `$properties` can, and so can `execute_luau` in Edit.
 - **`AudioPlayer.TimePosition` moves in ~16 ms steps and sometimes stalls for a few frames.** Smooth it with a local clock (`BeatClock`); never trust a raw read for timing.
 - **`AudioPlayer:GetWaveformAsync(range, n)` caps at 8192 samples per call.** Fetch 1 s chunks for real sample rates.
@@ -19,6 +20,8 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **`user_keyboard_input` text does not land in Roblox TextBoxes, and `user_mouse_input` x/y don't match `screen_capture` pixels.** Set `TextBox.Text` with `execute_luau` in the Client datamodel, and click buttons by `instance_path`. Name UI instances so the paths are stable.
 - **Pressing on an exact moment:** in one message, send a Client `execute_luau` that waits until T-5 s, then `user_keyboard_input` with a 4900 ms wait and the key.
 - **Every reopen gives Studio a new `studio_id`.** Call `list_roblox_studios` again.
+- **While Studio isn't the front window, the game view stops:** the viewport reads 1×1, `screen_capture` and `user_mouse_input` time out, and keys never reach the game. Scripts, `execute_luau` and the Output still work. Ask Filip to bring it forward before testing input or taking captures.
+- **`require` of game modules fails in `execute_luau` in Edit too** (Network capability), so a UI can't be previewed in Edit with the real `Style`.
 - **The console line `rbxassetid://203785492 ... Asset type does not match` is a Roblox UI sound,** not our code.
 
 ## Studio windows
@@ -33,4 +36,5 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **`rojo serve` crashes when StyLua rewrites files** (Os NotFound in `change_processor.rs`). Restart it after formatting.
 - **PowerShell 5.1 mangles double quotes in native-command arguments.** Commit messages containing `"` go through `git commit -F <file>`.
 - **`tools/cloud/setup.sh` downloads Linux binaries,** so `tools/cloud/check.sh` doesn't run here. Use `tools/check.sh`.
-- **Specs in Studio:** temporarily add `"Tests": { "$path": "tests" }` under ServerScriptService in `default.project.json`, Play, and read `[Tests] N passed`. The TrackTagger specs fail to load there, which is expected. Revert the file afterwards.
+- **Rojo's plugin doesn't always reconnect to a freshly opened copy.** Check a script's `Source` before trusting a test; if it's old, rebuild the copy and reopen it.
+- **Specs in Studio, if Lune isn't available:** temporarily add `"Tests": { "$path": "tests" }` under ServerScriptService in `default.project.json`, Play, and read `[Tests] N passed`. The TrackTagger specs fail to load there, which is expected. Revert the file afterwards.

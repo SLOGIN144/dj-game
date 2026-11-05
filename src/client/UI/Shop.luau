@@ -292,6 +292,7 @@ local function drawCart(parent: Instance)
 	cart.Size = UDim2.fromOffset(36, 36)
 	cart.BackgroundTransparency = 1
 	cart.Parent = parent
+	Style.graphic(cart)
 	local function piece(name: string, x: number, y: number, width: number, height: number, radius: UDim)
 		local frame = Instance.new("Frame")
 		frame.Name = name
@@ -315,7 +316,7 @@ function Shop.start()
 	gui.DisplayOrder = 6
 
 	-- The button at the right edge: a little cart, drawn until there are generated icons.
-	iconButton = Style.button(gui, "Open", "", UDim2.fromOffset(ICON, ICON), UDim2.new(1, -16, 0.5, 0), "accent")
+	iconButton = Style.button(gui, "Open", "", UDim2.fromOffset(ICON, ICON), UDim2.new(1, -16, 0.72, 0), "accent")
 	iconButton.AnchorPoint = Vector2.new(1, 0.5)
 	drawCart(iconButton)
 	if not UserInputService.TouchEnabled then
@@ -332,24 +333,18 @@ function Shop.start()
 	limit.Parent = panel
 	Style.label(panel, "Title", "Shop", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
 		Enum.TextXAlignment.Left
-	local subtitle = Style.label(
+	Style.subtitle(
 		panel,
-		"Subtitle",
-		string.format("Order up to %d things. A truck brings them to your door.", Balance.Delivery.maxItems),
-		UDim2.new(1, -32, 0, 16),
-		UDim2.fromOffset(16, 42),
-		Style.MUTED,
-		Style.BODY
+		string.format("Order up to %d things. A truck brings them to your door.", Balance.Delivery.maxItems)
 	)
-	subtitle.TextXAlignment = Enum.TextXAlignment.Left
 	Style.closeButton(panel).Activated:Connect(Shop.close)
 
-	list = Style.list(panel, "List", UDim2.fromOffset(12, 68), UDim2.new(1, -24, 1, -158))
+	list = Style.list(panel, "List", UDim2.fromOffset(12, 84), UDim2.new(1, -24, 1, -174))
 
 	status = Instance.new("Frame")
 	status.Name = "Status"
-	status.Position = UDim2.fromOffset(12, 68)
-	status.Size = UDim2.new(1, -24, 1, -80)
+	status.Position = UDim2.fromOffset(12, 84)
+	status.Size = UDim2.new(1, -24, 1, -96)
 	status.BackgroundTransparency = 1
 	status.Visible = false
 	status.Parent = panel

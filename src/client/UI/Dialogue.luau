@@ -28,8 +28,8 @@ local initial: TextLabel
 local nameLabel: TextLabel
 local lineLabel: TextLabel
 
-local SHOWN = UDim2.new(0.5, 0, 0, 204) -- under the HUD's money, boost and notice
-local HIDDEN = UDim2.new(0.5, 0, 0, 174)
+local SHOWN = UDim2.new(0.5, 0, 0, 220) -- under the HUD's money, boost and notice
+local HIDDEN = UDim2.new(0.5, 0, 0, 190)
 
 local function showNext()
 	local line = table.remove(queue, 1)

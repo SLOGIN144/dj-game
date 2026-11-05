@@ -84,7 +84,7 @@ local function buildRow(list: ScrollingFrame, order: number, track: Types.Track)
 	local details = Style.label(
 		row,
 		"Details",
-		string.format("%s  ·  %s  ·  %d BPM", track.artist, track.genre, track.bpm),
+		string.format("%s  ·  %d BPM", track.artist, track.bpm),
 		UDim2.new(0.62, -12, 0, 18),
 		UDim2.fromOffset(12, 34),
 		Style.MUTED,
@@ -124,22 +124,16 @@ function TrackShop.start()
 
 	Style.label(panel, "Title", "Track Shop", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
 		Enum.TextXAlignment.Left
-	local subtitle = Style.label(
+	Style.subtitle(
 		panel,
-		"Subtitle",
 		string.format(
 			"Each track you buy joins your mix and adds +%d%% income for good.",
 			math.round(Balance.Tracks.bonusPerTrack * 100)
-		),
-		UDim2.new(1, -32, 0, 16),
-		UDim2.fromOffset(16, 42),
-		Style.MUTED,
-		Style.BODY
+		)
 	)
-	subtitle.TextXAlignment = Enum.TextXAlignment.Left
 	Style.closeButton(panel).Activated:Connect(TrackShop.close)
 
-	local list = Style.list(panel, "List", UDim2.fromOffset(12, 68), UDim2.new(1, -24, 1, -80))
+	local list = Style.list(panel, "List", UDim2.fromOffset(12, 84), UDim2.new(1, -24, 1, -96))
 	for order, track in Tracks do
 		buildRow(list, order, track)
 	end

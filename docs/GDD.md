@@ -66,7 +66,7 @@ Around it, every few minutes: a club event, a goal from the location's character
 
 ### Buttons
 
-- **Phone orders (built for the dorm first; the other locations follow):** the player opens the phone (P, or a tap), ticks up to 3 of the next items they can afford and presses Order. The cash is taken, a delivery truck drives down the street to their kerb and leaves a labelled box per item on the pavement. The player picks a box up (E), carries it into the room and places it on its glowing outline (E): only then does the item appear, with the build animation and sound, and only then does it earn. One box at a time; no new order while boxes are still out. The design is in `docs/superpowers/specs/2026-11-05-truck-delivery-design.md`. The Move On pad stays a pad on the floor.
+- **Shop orders (built for the dorm first; the other locations follow):** the player opens the shop (B, or a tap), ticks up to 3 of the next items they can afford and presses Order. The cash is taken, a delivery truck drives down the street to their kerb and leaves a labelled box per item on the pavement. The player picks a box up (E), carries it into the room and places it on its glowing outline (E): only then does the item appear, with the build animation and sound, and only then does it earn. One box at a time; no new order while boxes are still out. The design is in `docs/superpowers/specs/2026-11-05-truck-delivery-design.md`. The Move On pad stays a pad on the floor.
 - Locations not yet converted still use pads on the floor with a name and a price (stepping on one with enough cash buys it).
 - Items unlock in a fixed order. The next 2–3 are always visible, so the player has a choice and a goal in sight; later ones stay hidden.
 - Each button is one entry in `Config/Items.luau`: id, location, order, display name, kind, and the look it shows. Costs and incomes come from `Pricing` (see Money).
@@ -195,7 +195,7 @@ The dorm goals are the tutorial. **Tone:** aspirational and fun, with small funn
 
 ### UI style
 
-Dark, clean and rounded, with a neon accent taken from the current location's colour. One clean built-in sans font.
+Dark panels with bright, chunky buttons for the next action, and the current location's colour as the accent. Every panel and button has the same depth: an offset shadow, a surface gradient, a lift along the top and one 3 px outline. One clean built-in sans font. The design is `docs/superpowers/specs/2026-11-05-ui-direction-c-design.md`, and the working rules are in the `roblox-ui` skill.
 
 ## Camera
 
@@ -393,7 +393,7 @@ dj-game/
       Economy/  Pricing, Income, Crowd, Register, Unlocks, Boost, GoalCheck, Booking (pure, tested)
       Music/    MixPlanner, MixTimeline, TrackInfo, TimingJudge (pure, tested)
       Data/     SaveSchema, SessionLock (pure, tested)
-      Types.luau  Remotes.luau  Util/ (PlotSpace, PlotArea, BeatMath, Signal, Rng, Bounds, Format)
+      Types.luau  Remotes.luau  Util/ (PlotSpace, PlotArea, BeatMath, Signal, Rng, Bounds, Format, UiLayout)
     server/   -> ServerScriptService.Server
       Services/ Plots, PlayerData, PlayerState, Economy, Shop, Progression, Travel, Music, Decks,
                 Events, StarDjs, Goals, TrackShop, Leaderboard, Settings, DevTools (Studio only)
@@ -403,8 +403,8 @@ dj-game/
       Controllers/ AudioEngine, BeatClock, PlotMixes, PlotMusic, Decks, Guests, LightShow, LedWall,
                    Effects, StarDjView, Ambience, CrowdAmbience, JetGate, Camera, OwnPlot, Sfx,
                    Preferences, PromptFilter
-      UI/ Hud, DecksUI, TrackShop, DjBoard, Dialogue, GoalTracker, Guide, PadLabels, SettingsPanel,
-          Fade, Style, DebugOverlay
+      UI/ Hud, Shop, DecksUI, TrackShop, DjBoard, Dialogue, GoalTracker, Guide, PadLabels, SettingsPanel,
+          Fade, Style, DebugOverlay, UiChecker (Studio only)
   tools/
     TrackTagger/           -- dev-only, never shipped
     cloud/                 -- checks without Studio: Lune specs, world build, renderer, simulation
@@ -491,7 +491,7 @@ Launch happens only when the core loop is polished and has no known bugs; big co
 
 1. **Milestone 2 — Full launch content:** the new street (growing buildings, interiors, the jet), Move on, the house party, club and Ibiza locations, all three events, all characters and goals, star DJs, more tracks. (A first version was written ahead in the autonomous run; it needs Filip's review and a Studio pass.)
 2. **Milestone 3 — Launch prep:** monetization (decided with Filip), settings, mobile performance pass, leaderboards, analytics events, maturity questionnaire, icon and thumbnails, trailer clips for TikTok. Then launch v1.0.
-3. **Updates:** phone orders and truck delivery instead of floor pads (designed 2026-11-05, not built, no implementation plan yet: see `docs/superpowers/specs/2026-11-05-truck-delivery-design.md`), rebirth and the world tour, offline earnings, B2B at one plot, club likes, themed nights, new genres.
+3. **Updates:** shop orders and truck delivery for the locations after the dorm, instead of floor pads (see `docs/superpowers/specs/2026-11-05-truck-delivery-design.md`), rebirth and the world tour, offline earnings, B2B at one plot, club likes, themed nights, new genres.
 
 ## Working rules for Claude Code
 

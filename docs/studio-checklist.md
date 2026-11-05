@@ -32,13 +32,14 @@ Filip's playtest.
 
 Checked in Studio on 2026-11-05 through the MCP, except the items marked "not checked".
 
-- [x] The phone button sits at the right edge and pulses until the first item is built; P opens the list (laptop FREE, then the next two).
+- [x] The shop button sits at the right edge and pulses until the first item is built; B (P before the rename) opens the list (laptop FREE, then the next two).
 - [x] Ticking up to 3 items shows the total; Order takes the cash and closes the panel. The truck stops at the kerb about 12 s plus 3 s per extra item later and drives away.
 - [x] One labelled box per item lies on the pavement; the pick-up prompt shows with empty hands only, and the box floats in front of the character while carried.
 - [x] Every item has a glowing outline in the room with "Place: name"; only the carried box's outline shows its prompt.
 - [x] Placing builds the item with the build animation, income starts then, and the goals count it. After the last box the phone offers the next items.
 - [x] Dying while carrying puts the box back on its pavement slot (found and fixed: it used to fall out of the world); F4 mid-order cancels it and refunds.
 - [ ] Not checked: a second player sees the truck and boxes but no prompts; leaving mid-order returns the cash on rejoin (needs saving on); touch.
+- [ ] Direction C and the rename haven't been seen or clicked yet: the window was in the background, so this needs a Play with Studio in front. Check the look, the B key, ticking an item and a whole order.
 - [ ] Not checked by ear: no truck sound yet (`Sounds.luau` has no slot for it).
 - [ ] The first-time arrow: "Pick up" over the box and "Place here" over the outline (Guide).
 

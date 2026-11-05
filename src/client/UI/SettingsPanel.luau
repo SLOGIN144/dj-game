@@ -22,7 +22,7 @@ type Slider = { draw: (number) -> () }
 
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(0.36, -16, 0, 22), UDim2.fromOffset(16, y), Style.TEXT)
+		Style.label(parent, key .. "Label", text, UDim2.new(0.36, -24, 0, 22), UDim2.fromOffset(16, y), Style.TEXT)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local value =
 		Style.label(parent, key .. "Value", "", UDim2.fromOffset(48, 22), UDim2.new(1, -60, 0, y), Style.MUTED)
@@ -35,6 +35,7 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	bar.BorderSizePixel = 0
 	bar.Active = true
 	bar.Parent = parent
+	Style.graphic(bar)
 	Style.corner(bar, UDim.new(0.5, 0))
 	Style.stroke(bar, Style.OUTLINE_COLOUR)
 	local fill = Instance.new("Frame")
@@ -111,7 +112,7 @@ function SettingsPanel.start()
 		true
 	)
 	panel.Visible = false
-	Style.label(panel, "Title", "Settings", UDim2.new(1, -70, 0, 26), UDim2.fromOffset(16, 18)).TextXAlignment =
+	Style.label(panel, "Title", "Settings", UDim2.new(1, -84, 0, 26), UDim2.fromOffset(16, 18)).TextXAlignment =
 		Enum.TextXAlignment.Left
 	local close = Style.closeButton(panel)
 
@@ -125,7 +126,7 @@ function SettingsPanel.start()
 		panel,
 		"GraphicsLabel",
 		"Graphics",
-		UDim2.new(0.36, -16, 0, 22),
+		UDim2.new(0.36, -24, 0, 22),
 		UDim2.fromOffset(16, graphicsY + 11)
 	)
 	graphicsLabel.TextXAlignment = Enum.TextXAlignment.Left

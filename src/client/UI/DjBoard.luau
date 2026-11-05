@@ -153,19 +153,14 @@ local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
 	local details = Style.label(
 		row,
 		"Details",
-		string.format(
-			"%s · %s · x%s for %d min",
-			string.upper(dj.rarity),
-			dj.style,
-			tostring(dj.multiplier),
-			math.round(Balance.StarDjs.setSeconds / 60)
-		),
-		UDim2.new(0.62, -64, 0, 16),
-		UDim2.fromOffset(64, 34),
+		string.format("%s · x%s income", dj.style, tostring(dj.multiplier)),
+		UDim2.new(0.62, -64, 0, 26),
+		UDim2.fromOffset(64, 32),
 		Style.MUTED,
 		Style.BODY
 	)
 	details.TextXAlignment = Enum.TextXAlignment.Left
+	details.TextWrapped = true
 
 	local button = Style.button(row, "Book", "Book", UDim2.new(0.36, 0, 0, 44), UDim2.new(0.64, -8, 0, 10))
 	button.Activated:Connect(function()
@@ -199,22 +194,16 @@ function DjBoard.start()
 
 	Style.label(panel, "Title", "DJ Board", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
 		Enum.TextXAlignment.Left
-	local subtitle = Style.label(
+	Style.subtitle(
 		panel,
-		"Subtitle",
 		string.format(
 			"A guest set at your decks: a bigger crowd and more income. Then they rest for %d min.",
 			math.round(Balance.StarDjs.restSeconds / 60)
-		),
-		UDim2.new(1, -32, 0, 16),
-		UDim2.fromOffset(16, 42),
-		Style.MUTED,
-		Style.BODY
+		)
 	)
-	subtitle.TextXAlignment = Enum.TextXAlignment.Left
 	Style.closeButton(panel).Activated:Connect(DjBoard.close)
 
-	local list = Style.list(panel, "List", UDim2.fromOffset(12, 156), UDim2.new(1, -24, 1, -168))
+	local list = Style.list(panel, "List", UDim2.fromOffset(12, 174), UDim2.new(1, -24, 1, -186))
 	for order, dj in StarDjs do
 		buildRow(list, order, dj)
 	end
@@ -222,7 +211,7 @@ function DjBoard.start()
 	-- The crates: two buttons above the list, with the odds under each (they are shown, not hidden).
 	local crateBar = Instance.new("Frame")
 	crateBar.Name = "Crates"
-	crateBar.Position = UDim2.fromOffset(12, 66)
+	crateBar.Position = UDim2.fromOffset(12, 84)
 	crateBar.Size = UDim2.new(1, -24, 0, 84)
 	crateBar.BackgroundTransparency = 1
 	crateBar.Parent = panel
@@ -256,7 +245,7 @@ function DjBoard.start()
 				tostring(crate.odds.legendary)
 			),
 			UDim2.new(1, 0, 0, 34),
-			UDim2.fromOffset(0, 52),
+			UDim2.fromOffset(0, 50),
 			Style.MUTED,
 			Style.BODY
 		)

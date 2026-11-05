@@ -14,7 +14,8 @@ local DecksUI = {}
 local BUTTON = 96
 local BUTTON_SHADOW = 5 -- room under the main button for its shadow
 local RING_GROWTH = 0.5 -- the ring is this many button sizes bigger per beat before the drop
-local BAR_WIDTH = 320
+local BAR_WIDTH = 260
+local BOTTOM_WIDTH = 360
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type View = {
@@ -53,24 +54,33 @@ function DecksUI.build(handlers: Handlers)
 	local bottom = Instance.new("Frame")
 	bottom.Name = "Bottom"
 	bottom.AnchorPoint = Vector2.new(0.5, 1)
-	bottom.Position = UDim2.new(0.5, 0, 1, -28)
-	bottom.Size = UDim2.fromOffset(BAR_WIDTH + 40, BUTTON + 120)
+	bottom.Position = UDim2.new(0.5, 0, 1, -6)
+	bottom.Size = UDim2.fromOffset(BOTTOM_WIDTH, BUTTON + 60)
 	bottom.BackgroundTransparency = 1
 	bottom.Parent = gui
 
 	-- The track: title, bar and drop marks
-	nextDrop =
-		Style.label(bottom, "NextDrop", "", UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 0), Style.MUTED, Style.BODY)
-	title = Style.label(bottom, "Title", "", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 20))
+	local side = (BOTTOM_WIDTH - BAR_WIDTH) / 2
+	nextDrop = Style.label(
+		bottom,
+		"NextDrop",
+		"",
+		UDim2.fromOffset(BAR_WIDTH, 16),
+		UDim2.fromOffset(side, 0),
+		Style.MUTED,
+		Style.BODY
+	)
+	title = Style.label(bottom, "Title", "", UDim2.fromOffset(BAR_WIDTH, 20), UDim2.fromOffset(side, 18))
 	local bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 48)
+	bar.Position = UDim2.new(0.5, 0, 0, 46)
 	bar.Size = UDim2.fromOffset(BAR_WIDTH, 6)
 	bar.BackgroundColor3 = Style.PANEL
 	bar.BackgroundTransparency = 0.2
 	bar.BorderSizePixel = 0
 	bar.Parent = bottom
+	Style.graphic(bar)
 	Style.corner(bar, UDim.new(1, 0))
 	fill = Instance.new("Frame")
 	fill.Name = "Fill"

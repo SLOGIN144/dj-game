@@ -25,6 +25,7 @@ local SettingsPanel = require(script.Parent.UI.SettingsPanel)
 local StarDjView = require(script.Parent.Controllers.StarDjView)
 local Style = require(script.Parent.UI.Style)
 local TrackShop = require(script.Parent.UI.TrackShop)
+local UiChecker = require(script.Parent.UI.UiChecker)
 local Preferences = require(script.Parent.Controllers.Preferences)
 
 -- The UI accent follows the player's location.
@@ -62,3 +63,4 @@ task.spawn(Shop.start)
 task.spawn(GoalTracker.start)
 task.spawn(Guide.start)
 DebugOverlay.start()
+UiChecker.start()

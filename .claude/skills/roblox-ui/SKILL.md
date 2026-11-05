@@ -1,0 +1,55 @@
+---
+name: roblox-ui
+description: Use when building or changing any screen UI in this Roblox game (panels, buttons, HUD, shop, lists, dialogs), or when a panel looks flat, misaligned, too small on a phone, or has a shadow, outline or ScreenGui that draws wrongly.
+---
+
+# Roblox UI
+
+The look is direction C: dark panels, bright chunky buttons for what to press, one outline thickness. The design is `docs/superpowers/specs/2026-11-05-ui-direction-c-design.md`. The values live in `src/client/UI/Style.luau`, and panels never set their own.
+
+## Build with Style
+
+| Need | Use |
+| --- | --- |
+| A ScreenGui | `Style.screen(name)` |
+| A panel | `Style.panel(...)`, last argument `true` for a whole-screen panel |
+| A button | `Style.button(..., kind)`: `neutral`, `primary`, `accent`, `danger`, `well` |
+| A list and its rows | `Style.list(...)`, `Style.row(...)` |
+| Title line, close button | `Style.subtitle(panel, text)`, `Style.closeButton(panel)` |
+| Afford or not | `Style.setKind(button, "primary")` |
+| Another outline colour | `Style.outline(frame, colour)` |
+| A portrait | `Style.portrait(...)` |
+| A drawing made of frames | `Style.graphic(frame)` |
+
+The next action is `primary` or `accent`. Everything else stays `neutral`.
+
+## Rules
+
+- **One outline: 3 px.** `Style.stroke` takes no thickness.
+- **Thumb size: 44 px** at least, on every button.
+- **Scale what must fit a phone,** with a `UISizeConstraint` for big screens. A fixed 280 px panel collides on 667 px.
+- **Long text wraps,** in a box tall enough for two lines. Scaled text on one line shrinks to nothing.
+- **No emoji.** Generated icons come later; until then draw with frames and `Style.graphic`.
+- **Don't colour the returned frame.** It's invisible on purpose: its look is in its `Shadow` and `Surface` children. Tweening its `BackgroundTransparency` does nothing.
+
+## Check
+
+1. `bash tools/check.sh`
+2. Play in Studio, then in the Client: `game.Players.LocalPlayer:SetAttribute("UiCheck", os.clock())`
+3. Read `[UiCheck]` in the Output. It covers 667×375, 1024×768, 1366×768 and 1920×1080.
+4. Look at it. The checker can't judge how it looks, and positions are computed, not measured. It treats empty text as taking no room, and it doesn't handle automatic sizes.
+
+The rules and their limits are in `src/shared/Util/UiLayout.luau`, tested in `tests/UiLayout.spec.luau`.
+
+## Why it's built this way
+
+| Trap | Reason | Rule |
+| --- | --- | --- |
+| Shadow vanishes under the panel | A script-made ScreenGui starts on `Global` ZIndexBehavior, so ZIndex is one flat order across the screen | Always `Style.screen` |
+| Shadow can't sit behind a frame | With `Sibling`, children draw above their parent | The returned frame is invisible; shadow and surface are its children with negative ZIndex |
+| Text under the surface | A child draws above its parent's own text, and the surface is a child | The text is a child label that copies `button.Text` |
+| Stale positions in a report | A hidden panel's `AbsolutePosition` doesn't update | Don't read it from hidden frames; use the checker |
+
+## When something breaks
+
+Add the fix and its reason to the table above, in the same commit as the fix.

@@ -19,7 +19,8 @@ local Style = require(script.Parent.Style)
 
 local GoalTracker = {}
 
-local ROW = 26
+local ROW = 36
+local MAX_WIDTH = 280
 local FADE_AFTER = 8 -- seconds the "all done" tracker stays before fading
 
 local player = Players.LocalPlayer
@@ -83,7 +84,10 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 		return nil, function() end
 	end
 
-	local panel = Style.panel(gui, "Tracker", UDim2.fromOffset(280, 58 + ROW * #host.goals), UDim2.fromOffset(12, 68))
+	local panel = Style.panel(gui, "Tracker", UDim2.new(0.28, 0, 0, 58 + ROW * #host.goals), UDim2.fromOffset(12, 68))
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(MAX_WIDTH, math.huge)
+	limit.Parent = panel
 	Style.portrait(panel, 36, UDim2.fromOffset(12, 11), host.colour, string.sub(host.name, 1, 1))
 	local header =
 		Style.label(panel, "Header", host.name .. "'s goals", UDim2.new(1, -70, 0, 22), UDim2.fromOffset(58, 18))
@@ -101,6 +105,10 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 			Style.BODY
 		)
 		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextYAlignment = Enum.TextYAlignment.Top
+		row.TextScaled = false
+		row.TextSize = 14
+		row.TextWrapped = true
 		rows[goal.id] = row
 	end
 

@@ -301,6 +301,30 @@ function Style.button(
 	return button
 end
 
+-- The line under a panel's title, up to two lines long, clear of the close button.
+function Style.subtitle(panel: Instance, text: string): TextLabel
+	local label = Style.label(
+		panel,
+		"Subtitle",
+		text,
+		UDim2.new(1, -84, 0, 34),
+		UDim2.fromOffset(16, 44),
+		Style.MUTED,
+		Style.BODY
+	)
+	label.TextScaled = false
+	label.TextSize = 15
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	return label
+end
+
+-- Marks a frame whose children are one drawing (a slider, an icon), for UI/UiChecker.
+function Style.graphic(frame: GuiObject)
+	frame:SetAttribute("UiGraphic", true)
+end
+
 -- The panel's red close button, in its top right corner.
 function Style.closeButton(panel: Instance): TextButton
 	return Style.button(panel, "Close", "X", UDim2.fromOffset(44, 44), UDim2.new(1, -56, 0, 12), "danger")

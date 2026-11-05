@@ -20,7 +20,7 @@ The UI stops looking AI-made: every panel and button has the same depth, one out
 | Row surface | gradient from `#33305A` to `#211F38` |
 | Outline | 3 px, `#05051A`, everywhere |
 | Selected row outline | 3 px, the location's accent |
-| Shadow | solid `#05051A`, no blur, offset 6 px down (8 on big panels, 4 on small buttons) |
+| Shadow | solid `#05051A`, no blur, offset 6 px down (8 on big panels, 5 on buttons, none on rows) |
 | Lift | a 2 px white line along the top, 16% on panels, 35–40% on bright buttons |
 | Corners | 22 px big panel, 18 px small panel and big button, 14 px row and small button |
 | Primary button | green gradient `#4BD97B` to `#1E9E50` |
@@ -37,9 +37,7 @@ These values live in `Style.luau`, and panels never set their own. The canvas on
 
 ## Depth in Roblox
 
-Roblox draws a child above its parent, so a shadow can't be a child of the button it sits under. The shadow is a separate frame beside its owner that follows the owner's position, size, anchor point and visibility. The gradient is a `UIGradient`, the outline a `UIStroke`, and the lift a thin frame at the top.
-
-A panel's or button's frame stays what `Style.panel` and `Style.button` return, so the panels keep their shape and only lose their own colours.
+Roblox draws a child above its parent, so a shadow can't be a child of a frame that shows its own background. The frame `Style.panel` and `Style.button` return is invisible, and its look sits in two children with negative ZIndex: the shadow, then the surface, with a `UIGradient`, a `UIStroke` and a thin lift frame. Visibility, scale and size follow the returned frame by themselves. This needs `ZIndexBehavior.Sibling`, which a script-made ScreenGui doesn't start with, so every screen goes through `Style.screen`.
 
 ## Screen checker
 

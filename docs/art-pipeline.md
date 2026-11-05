@@ -32,6 +32,24 @@ Put models in **ServerStorage › Art › <folder>**, each named after what it r
 The server copies the model, anchors it and strips any scripts. `World/Art.luau` does this, and
 `Shared/Util/Bounds.luau` works out the blockout box.
 
+## Generating a model through the Studio MCP
+
+`generate_mesh` makes a textured mesh from a prompt, with no setup and no keys. It publishes the model to Filip's Roblox account and drops it in the Workspace. To use one:
+
+1. Prompt: stylized, smooth rounded edges, simple shapes, and always "no logo, no text, no brand markings". Name the parts that must glow (`partNames`), so they can carry a `LightRole`. Cap `maxTriangles` at 8000.
+2. The front comes out facing −Z, which is what the game expects. Check it from both sides.
+3. `ScaleTo` the blockout's size, set `WorldPivot` to the bottom centre, name the model after the item and put it in ServerStorage › Art › the location.
+4. Set `LightRole` on the glowing parts.
+
+Generated so far (2026-11-05, a trial, not in Filip's place yet):
+
+| Item | Asset id | Scale | LightRole | Result |
+| --- | --- | --- | --- | --- |
+| `dorm_speaker` | 105299387215492 | 1.08 | `speaker` on `woofer_geom`, `tweeter_geom` | Good |
+| `dorm_laptop` | 101711105176336 | 1.2 | `screen` on `screen_geom` | Usable: a small black glitch on the screen, keys like a calculator, and the lid's back is blue |
+
+The parts sit in nested models (`dorm_laptop › screen › screen_geom`), so code that looks for a part inside an item has to search all the way down.
+
 ## Keeping the light show and the effects working
 
 The client drives parts by their **attributes**, so imported models need them too:

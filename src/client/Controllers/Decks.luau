@@ -143,10 +143,11 @@ local function enter()
 end
 
 local function attachPrompt(model: Instance)
-	local base = model:FindFirstChildWhichIsA("BasePart")
+	-- Anywhere inside: an imported model can keep its parts in nested models.
+	local base = model:FindFirstChildWhichIsA("BasePart", true)
 	while not base do
-		model.ChildAdded:Wait()
-		base = model:FindFirstChildWhichIsA("BasePart")
+		model.DescendantAdded:Wait()
+		base = model:FindFirstChildWhichIsA("BasePart", true)
 	end
 	local newPrompt = Instance.new("ProximityPrompt")
 	newPrompt.Name = "DecksPrompt"

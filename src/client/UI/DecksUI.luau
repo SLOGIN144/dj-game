@@ -71,6 +71,8 @@ function DecksUI.build(handlers: Handlers)
 		Style.BODY
 	)
 	title = Style.label(bottom, "Title", "", UDim2.fromOffset(BAR_WIDTH, 20), UDim2.fromOffset(side, 18))
+	Style.overGame(nextDrop)
+	Style.overGame(title)
 	local bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)

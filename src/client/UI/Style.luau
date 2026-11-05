@@ -31,6 +31,7 @@ Style.GOLD = rgb(255, 214, 90)
 Style.FONT = Enum.Font.BuilderSansExtraBold
 Style.BODY = Enum.Font.BuilderSansMedium
 
+local TEXT_OUTLINE = 2 -- px, around the letters of text with no panel behind it
 local BUTTON_SHADOW = 5
 local BUTTON_RADIUS = 14
 local PRESS = 3 -- px a button sinks while it's held
@@ -245,6 +246,17 @@ function Style.label(
 	label.Font = font or Style.FONT
 	label.TextScaled = true
 	label.Parent = parent
+	return label
+end
+
+-- Makes text with no panel behind it readable over any part of the game, with a dark outline
+-- around its letters. Thinner than a panel's outline, which would fill small letters in.
+function Style.overGame(label: TextLabel): TextLabel
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Style.OUTLINE_COLOUR
+	stroke.Thickness = TEXT_OUTLINE
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	stroke.Parent = label
 	return label
 end
 

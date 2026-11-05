@@ -62,7 +62,8 @@ local function snapshot(object: GuiObject, isRoot: boolean): UiLayout.Node
 		node.scrolls = true
 	end
 	local stroke = (surface or object):FindFirstChildOfClass("UIStroke")
-	if stroke then
+	-- Outlines around letters have their own thickness (Style.overGame).
+	if stroke and not object:IsA("TextLabel") then
 		node.outline = stroke.Thickness
 	end
 	for _, child in object:GetChildren() do

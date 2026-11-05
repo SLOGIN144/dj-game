@@ -67,9 +67,17 @@ function Hud.start()
 
 	gui = Style.screen("Hud")
 
-	local panel = Style.panel(gui, "Money", UDim2.fromOffset(240, 72), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
-	local cash = Style.label(panel, "Cash", "$0", UDim2.new(1, -24, 0, 36), UDim2.fromOffset(12, 6), Style.GOLD)
-	local income = Style.label(panel, "Income", "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(12, 44), Style.GOOD)
+	-- The money stays on screen all the time, so it has no panel: just numbers over the game.
+	local money = Instance.new("Frame")
+	money.Name = "Money"
+	money.AnchorPoint = Vector2.new(0.5, 0)
+	money.Position = UDim2.new(0.5, 0, 0, 8)
+	money.Size = UDim2.fromOffset(240, 72)
+	money.BackgroundTransparency = 1
+	money.Parent = gui
+	local cash = Style.overGame(Style.label(money, "Cash", "$0", UDim2.new(1, 0, 0, 40), UDim2.new(), Style.GOLD))
+	local income =
+		Style.overGame(Style.label(money, "Income", "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 42), Style.GOOD))
 
 	local function update()
 		cash.Text = Format.money(number(player:GetAttribute("Cash")))

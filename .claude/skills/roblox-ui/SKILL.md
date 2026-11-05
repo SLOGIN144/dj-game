@@ -20,12 +20,15 @@ The look is direction C: dark panels, bright chunky buttons for what to press, o
 | Another outline colour | `Style.outline(frame, colour)` |
 | A portrait | `Style.portrait(...)` |
 | A drawing made of frames | `Style.graphic(frame)` |
+| Text with no panel behind it | `Style.overGame(label)` |
 
 The next action is `primary` or `accent`. Everything else stays `neutral`.
 
+**What's always on screen gets no panel.** Filip found the box around the money distracting during play. Panels are for what opens, or for what appears for a moment.
+
 ## Rules
 
-- **One outline: 3 px.** `Style.stroke` takes no thickness.
+- **One outline: 3 px.** `Style.stroke` takes no thickness. Only the letters of `Style.overGame` text differ, at 2 px, since 3 px fills small letters in.
 - **Thumb size: 44 px** at least, on every button.
 - **Scale what must fit a phone,** with a `UISizeConstraint` for big screens. A fixed 280 px panel collides on 667 px.
 - **Long text wraps,** in a box tall enough for two lines. Scaled text on one line shrinks to nothing.

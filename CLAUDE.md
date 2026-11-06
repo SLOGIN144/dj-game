@@ -60,7 +60,7 @@ Filip's full rule set is [docs/roblox-ai-workflow.md](docs/roblox-ai-workflow.md
 - **As much as possible checkable without Studio:** game rules stay pure modules with specs, and `tools/check.sh` passes before Studio opens.
 - **Every failure leaves a written rule and its reason** in `docs/traps.md`, or in the discipline's skill once it has one, in the same commit as the fix.
 - **UI:** use the `roblox-ui` skill. Every panel and button has the depth stack through `Style.luau`, and the checker covers 4 screen sizes, from a small phone to full HD. Icons are generated, not emoji.
-- **Map:** a space to move through, checked with raycasts against the real movement numbers: can you get there, can you get back, what can you see. Every number names its source; guesses are listed in the report.
+- **Map:** use the `roblox-map` skill; `workspace:SetAttribute("MapCheck", os.clock())` on the Server in Play runs the checker. A space to move through, checked with raycasts against the real movement numbers: can you get there, can you get back, what can you see. Every number names its source; guesses are listed in the report.
 - **Models:** check the triangle count before import (Roblox limit 20k per mesh, aim for 6–10k). Check licences: Hunyuan3D's excludes the EU, so it is out.
 - **API keys** only as environment variables, never in chat or in git.
 

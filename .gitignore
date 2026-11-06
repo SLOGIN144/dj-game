@@ -10,3 +10,6 @@ roblox.yml
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# fwjelaa make-map pack: (c) fwjelaa, local copy only (this repo is public; see .claude/skills/roblox-map/CREDITS.md)
+.claude/skills/make-map/

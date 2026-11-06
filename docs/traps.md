@@ -8,6 +8,7 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **A part welded to a character falls out of the world when the character ragdolls.** It is unanchored and non-colliding, so it drops with the ragdoll. Drop such things on `Humanoid.Died`.
 - **Weak-keyed tables holding Instances lose entries on the client.** Use a plain table and clean up on `Destroying`.
 - **UI traps are in the `roblox-ui` skill** (`.claude/skills/roblox-ui/SKILL.md`).
+- **Map traps are in the `roblox-map` skill** (`.claude/skills/roblox-map/SKILL.md`).
 - **Game scripts can't write `Lighting.LightingStyle`** (PluginOrOpenCloud capability). Rojo's `$properties` can, and so can `execute_luau` in Edit.
 - **`AudioPlayer.TimePosition` moves in ~16 ms steps and sometimes stalls for a few frames.** Smooth it with a local clock (`BeatClock`); never trust a raw read for timing.
 - **`AudioPlayer:GetWaveformAsync(range, n)` caps at 8192 samples per call.** Fetch 1 s chunks for real sample rates.
@@ -23,6 +24,8 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **While Studio isn't the front window, the game view stops:** the viewport reads 1×1, `screen_capture` and `user_mouse_input` time out, and keys never reach the game. Scripts, `execute_luau` and the Output still work. Ask Filip to bring it forward before testing input or taking captures.
 - **`require` of game modules fails in `execute_luau` in Edit too** (Network capability), so a UI can't be previewed in Edit with the real `Style`.
 - **The console line `rbxassetid://203785492 ... Asset type does not match` is a Roblox UI sound,** not our code.
+
+- **Studio 0.746 refuses `127.0.0.1` from `execute_luau`** ("not in the Assistant HTTP allowlist"). Tools that serve files to Studio over localhost, like the `make-map` kit, stop working through the MCP. Get code in with Rojo instead, and do not work around the allowlist.
 
 ## Studio windows
 

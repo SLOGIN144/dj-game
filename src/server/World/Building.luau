@@ -168,6 +168,11 @@ end
 -- A building that isn't a plot's (the street's filler blocks): `origin` is the bottom centre of
 -- where its front face goes, looking at the street.
 function Building.decor(origin: CFrame, stage: Buildings.Stage, seed: number, parent: Instance)
+	local art = Art.find("street", "block_" .. stage.floors)
+	if art then
+		Art.place(art, origin, parent)
+		return
+	end
 	blockout(origin, stage, seed, parent)
 end
 

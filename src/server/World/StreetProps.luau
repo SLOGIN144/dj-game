@@ -29,14 +29,14 @@ export type Layout = {
 
 -- Uses the imported model for a prop if there is one, else builds the blockout.
 local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Model) -> ())
-	local art = Art.find("street", id)
-	if art then
-		Art.place(art, cframe, parent)
-		return
-	end
 	local model = Instance.new("Model")
 	model.Name = id
 	blockout(model)
+	local art = Art.find("street", id)
+	if art then
+		Art.hideBlockout(model)
+		Art.place(art, cframe, model)
+	end
 	model.Parent = parent
 end
 

@@ -1,0 +1,135 @@
+"""Builds the dorm's and the street's models: checks each one, writes its GLB, and renders it.
+
+blender -b --factory-startup --python tools/models/build.py [-- <model id> ...]
+"""
+import math
+import os
+import sys
+
+sys.path.append(os.path.dirname(__file__))
+import dorm  # noqa: E402
+import kit  # noqa: E402
+import street  # noqa: E402
+from kit import Space, Vector, rgb  # noqa: E402
+
+# Triangles a whole model may use; the skill's classes, with the room as a hero piece.
+BUDGET = {"Shell": 12000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
+DEFAULT_BUDGET = 4000
+
+
+def catalogue():
+    models = [("Shell", "dorm", dorm.shell, (0, 0, 0))]
+    models += [(i, "dorm", build, dorm.ANCHORS[i]) for i, build in dorm.ITEMS.items()]
+    models += [(i, "street", build, (0, 0, 0)) for i, build in street.MODELS.items()]
+    return models
+
+
+def card(model_id):
+    """One small render of a model, with a 5-stud figure for scale."""
+    low, high = kit.extents()
+    centre = (low + high) / 2
+    reach = max(max(high - low), 3)
+    kit.stage(figure_at=(low.x - 2.0, centre.y))
+    kit.light((reach, -reach * 1.2, reach * 1.6), rgb(255, 196, 150), 40 * reach**2, size=reach)
+    kit.light((-reach * 1.4, -reach * 0.3, reach), rgb(150, 90, 255), 16 * reach**2, size=reach)
+    eye = centre + Vector((reach * 1.1, -reach * 1.8, reach * 0.8))
+    kit.render(os.path.join(kit.REVIEW, model_id + ".png"), eye, centre, size=(480, 360), samples=32)
+
+
+def whole_room():
+    """The room with everything bought, from over the front wall."""
+    kit.clear()
+    s = Space()
+    dorm.shell(s)
+    for build in dorm.ITEMS.values():
+        build(s)
+    kit.stage()
+    for at, colour, energy in (
+        ((0, 12, 12), rgb(255, 210, 170), 900),
+        ((0, 12, 23), rgb(255, 210, 170), 500),
+        ((-5.2, 5.2, 26.7), rgb(255, 200, 140), 120),
+        ((16.8, 4, 17.3), rgb(255, 200, 140), 120),
+        ((0, 13, 27), rgb(150, 90, 255), 500),
+        ((17, 13, 12), rgb(150, 90, 255), 400),
+        ((-17, 13, 12), rgb(150, 90, 255), 400),
+    ):
+        kit.point(s.at(at), colour, energy)
+    kit.render(os.path.join(kit.REVIEW, "_whole_room.png"), s.at((-6, 26, -16)), s.at((0, 2, 15)), lens=26, size=(1280, 800), samples=96)
+
+
+def _place(build, x, y, z, yaw=0.0):
+    """Builds a model and moves it to a street position, turned about the up axis."""
+    before = set(kit.parts())
+    build(Space())
+    bpy = kit.bpy
+    move = kit.Matrix.Translation(Space().at((x, y, z))) @ kit.Matrix.Rotation(math.radians(yaw), 4, "Z")
+    for ob in kit.parts():
+        if ob not in before:
+            ob.data.transform(move)
+            ob.data.update()
+    bpy.context.view_layer.update()
+
+
+def whole_street():
+    """The street as Street.luau lays it out, looking at the jet like docs/concept/street.webp."""
+    kit.clear()
+    half = 94
+    s = Space()
+    s.boxes("StageRoad", [((188, 0.2, 30), (0, 0.1, 0))], rgb(34, 34, 38), bevel=0)
+    s.boxes("StageMarks", [((5, 0.05, 0.4), (x, 0.23, 0)) for x in range(-88, 89, 12)], rgb(200, 200, 190), bevel=0)
+    s.boxes("StageWalk", [((188, 0.6, 6), (0, 0.3, z)) for z in (18, -18)], rgb(70, 70, 76), bevel=0)
+    s.boxes("StagePlots", [((80, 0.5, 80), (0, 0.25, z)) for z in (61, -61)], rgb(46, 48, 56), bevel=0)
+    s.boxes("StageRun", [((190, 0.2, 28), (half + 95, 0.1, 0))], rgb(34, 34, 40), bevel=0)
+    kit.stage()
+    for side, yaw in ((1, 0), (-1, 180)):
+        for x in range(-79, 94, 30):
+            _place(street.street_lamp, x, 0.6, side * 16, yaw)
+            kit.point(Space().at((x, 14, side * 11.9)), rgb(255, 172, 96), 1500, radius=1)
+        for x in (-86, 72):
+            _place(street.street_tree, x, 0.6, side * 19.5)
+        _place(street.street_bench, -74, 0.6, side * 19.9, yaw)
+        _place(street.street_bin, -69, 0.6, side * 20.1)
+    _place(street.building_dorm, 0, 0.5, 45)
+    _place(street.building_free, 0, 0.5, -45, 180)
+    for x, z, build, yaw in (
+        (-66, 23, street.block_5, 0),
+        (-66, -23, street.block_6, 180),
+        (66, 23, street.block_4, 0),
+        (66, -23, street.block_5, 180),
+    ):
+        _place(build, x, 0, z, yaw)
+    _place(street.street_billboard, -91, 0, 0, -90)
+    _place(street.street_gate, 91, 0, 0, 90)
+    _place(street.street_jet, 142, 0.2, -2, 12)
+    _place(street.street_truck, 10, 0.2, 10.5, 90)
+    kit.light(Space().at((0, 120, 0)), rgb(70, 80, 160), 60000, size=200)
+    kit.render(os.path.join(kit.REVIEW, "_whole_street.png"), Space().at((-82, 26, 0)), Space().at((60, 4, 0)), lens=30, size=(1280, 800), samples=96)
+
+
+def main():
+    only = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    failed = {}
+    total_tris = 0
+    for model_id, folder, build, anchor in catalogue():
+        if only and model_id not in only and not model_id.startswith("_"):
+            continue
+        kit.clear()
+        build(Space(anchor))
+        fails, total = kit.check({})
+        total_tris += total
+        budget = BUDGET.get(model_id, DEFAULT_BUDGET)
+        if total > budget:
+            fails.append(f"{total} tris > budget {budget}")
+        print(f"== {model_id}: {total} tris {'ok' if not fails else fails}")
+        if fails:
+            failed[model_id] = fails
+        kit.export(model_id, folder)
+        card(model_id)
+    if not only:
+        whole_room()
+        whole_street()
+    print(f"TOTAL {total_tris} tris")
+    print(f"FAILED: {failed}" if failed else "ALL PASSED")
+
+
+main()

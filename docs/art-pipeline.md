@@ -35,18 +35,35 @@ The server copies the model, anchors it and strips any scripts. `World/Art.luau`
 ## Building a model in Blender (the default, Filip 2026-11-06)
 
 Furniture, props and buildings are built by Python scripts in Blender, following the
-`fwjelaa-blender-modeling` skill: `tools/models/kit.py` holds the shared pieces, `tools/models/pilot.py`
-the first models. It writes `art/models/<id>.glb` and review renders to `art/review/`.
+`fwjelaa-blender-modeling` skill. `tools/models/kit.py` holds the shared pieces, `dorm.py` and `street.py`
+the models, in the same numbers as their blockouts. `build.py` writes `art/models/<id>.glb` and review
+renders to `art/review/`; add model ids after `--` to build only those.
 
 ```bash
-"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/pilot.py
+"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/build.py
 ```
 
-- 1 unit = 1 stud, the model built around the origin (its pivot), the front towards -Y.
-- One object per colour or material; glowing parts apart, with `Glow` in their name, for `LightRole`.
-- A model isn't done until the script prints `ALL PASSED` and the renders are looked at, front and back.
+- 1 unit = 1 stud, the model built around its pivot, the front towards -z in Roblox numbers.
+- One object per colour or material. Names set the part up in Studio: `Glow...` is Neon, `Glow_<role>...`
+  also gets that `LightRole`, `<name>__<Material>` gets that material, and `Wall...` keeps its collision.
+- A model isn't done until the script prints `ALL PASSED` and the renders have been looked at.
 - Two parts must not share the same faces: a leg inside a post shows as a flickering band.
 - A `lathe` profile must not come back through itself, or the gate fails it (A17).
+
+## Importing the models into the game
+
+Uploading publishes the models to the account that owns the game, so Filip does this step:
+
+1. Open the game place in Studio, with Rojo connected.
+2. File > Import 3D, pick the files in `art/models`, keep the names, Scale Unit Studs, and upload on.
+3. Run `tools/models/install.luau` in the Command Bar. It reads the markers in each GLB, sets the pivot and facing, warns if the scale is off and files the model in ServerStorage > Art.
+4. Save the place. Models live in the place file, so a copy from `rojo build` doesn't have them.
+
+**Not yet tried with a real import (2026-11-06).** The installer and the game's hooks were tested in a test copy with part-built stand-ins. Check on the first real import: the object names survive, the colours arrive, the scale is right.
+
+The game keeps the blockout's solid parts, lights and text invisibly under the art (`PartFactory.ghost`, `Art.hideBlockout`), so routes and the MapCheck stay the same. Only `Wall...` meshes collide, because the camera only stops at solid parts.
+
+Dorm and street are done, except the plot buildings for the later stages (`building_house`, `building_club`, `building_ibiza`), which stay blockouts.
 
 ## Generating a model through the Studio MCP
 

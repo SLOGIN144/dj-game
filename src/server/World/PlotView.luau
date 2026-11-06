@@ -175,6 +175,9 @@ local function buildRoom(folder: Instance, locationId: string, at: CFrame)
 	local art = Art.find(locationId, "Shell")
 	if art then
 		Art.place(art, at, folder)
+		for _, spec in Blockouts[locationId].shell do
+			PartFactory.ghost(spec, at, folder)
+		end
 		return
 	end
 	for _, spec in Blockouts[locationId].shell do
@@ -196,6 +199,9 @@ local function buildItem(folder: Instance, locationId: string, item: Types.Item,
 	if art then
 		local placed = Art.place(art, at * CFrame.new(Bounds.anchor(specs)), folder)
 		placed.Name = item.id
+		for _, spec in specs do
+			PartFactory.ghost(spec, at, placed)
+		end
 		return
 	end
 	local model = Instance.new("Model")

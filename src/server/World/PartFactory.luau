@@ -146,4 +146,18 @@ function PartFactory.build(spec: Types.PartSpec, origin: CFrame, parent: Instanc
 	return part
 end
 
+-- What a spec still does once imported art replaces it, invisibly: its collision, lights, roles and
+-- text. Nil if it was only there to be looked at.
+function PartFactory.ghost(spec: Types.PartSpec, origin: CFrame, parent: Instance): Part?
+	local solid = spec.collide == nil or spec.collide
+	if
+		spec.terrain or not (solid or spec.light or spec.lightRole or spec.fx or spec.beam or spec.smoke or spec.text)
+	then
+		return nil
+	end
+	local part = PartFactory.build(spec, origin, parent)
+	part.Transparency = 1
+	return part
+end
+
 return PartFactory

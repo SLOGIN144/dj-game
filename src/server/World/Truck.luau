@@ -93,11 +93,18 @@ end
 
 -- A truck: the imported model if there is one, else the blockout, standing at the origin.
 local function build(): Model
+	local model = blockout()
 	local art = Art.find("street", "street_truck")
 	if art then
-		return Art.place(art, CFrame.identity, workspace)
+		-- The blockout stays, invisible: it holds the pivot and the "DELIVERY" text.
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Transparency = 1
+			end
+		end
+		Art.place(art, CFrame.identity, model)
 	end
-	return blockout()
+	return model
 end
 
 -- Drives `model` along the road from `fromX` to `toX` at about `speed`, easing in or out. Returns

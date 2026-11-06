@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Art = require(script.Parent.Art)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local NightLook = require(script.Parent.NightLook)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
@@ -38,7 +39,7 @@ local function part(name: string, size: Vector3, cframe: CFrame, colour: Color3,
 end
 
 local function buildLamp(x: number, z: number, parent: Instance)
-	part("LampPost", Vector3.new(0.6, 14, 0.6), CFrame.new(x, 7.6, z), Color3.fromRGB(40, 40, 48), parent)
+	local post = part("LampPost", Vector3.new(0.6, 14, 0.6), CFrame.new(x, 7.6, z), Color3.fromRGB(40, 40, 48), parent)
 	-- Warm sodium light, as in docs/concept/street.webp.
 	local head = part("LampHead", Vector3.new(2, 0.6, 2), CFrame.new(x, 14.6, z), Color3.fromRGB(255, 186, 110), parent)
 	head.Material = Enum.Material.Neon
@@ -48,6 +49,17 @@ local function buildLamp(x: number, z: number, parent: Instance)
 	light.Range = 28
 	light.Shadows = false
 	light.Parent = head
+
+	-- The imported lamp reaches over the road; the post stays as its collision, the light moves under its head.
+	local art = Art.find("street", "street_lamp")
+	if art then
+		local base = CFrame.new(x, SIDEWALK_HEIGHT, z) * CFrame.Angles(0, if z > 0 then 0 else math.pi, 0)
+		Art.place(art, base, parent)
+		post.Transparency = 1
+		head.Transparency = 1
+		head.CanCollide = false
+		head.CFrame = base * CFrame.new(0, 14.2, -4.1)
+	end
 end
 
 -- A new place's template comes with a baseplate and a spawn in the middle of what's now the road.

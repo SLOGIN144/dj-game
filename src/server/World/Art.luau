@@ -3,6 +3,8 @@
 -- item (or "Shell" for a location's room, or a street prop id under "street") replaces its
 -- blockout parts. Its pivot goes where the model sheets say: an item's at the bottom centre of its
 -- blockout, the Shell's at the plot origin. Copies are anchored, and any script inside is removed.
+-- Imported meshes don't collide, except those named "Wall...", which also stop the camera: collision
+-- stays with the blockout's solid parts, kept invisible, so a new model never changes a route.
 
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -24,11 +26,28 @@ function Art.place(model: Model, cframe: CFrame, parent: Instance): Model
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			descendant.Anchored = true
+			descendant.CanCollide = string.sub(descendant.Name, 1, 4) == "Wall"
+			descendant.CanTouch = false
+			descendant.CanQuery = descendant.CanCollide
 		end
 	end
 	copy:PivotTo(cframe)
 	copy.Parent = parent
 	return copy
+end
+
+-- Keeps what a blockout still does once art replaces it, invisibly: solid parts, lights and the
+-- leaderboard's screen. Removes the rest.
+function Art.hideBlockout(blockout: Instance)
+	for _, part in blockout:GetDescendants() do
+		if part:IsA("BasePart") then
+			if part.CanCollide or part.Name == "Screen" or part:FindFirstChildWhichIsA("Light") then
+				part.Transparency = 1
+			else
+				part:Destroy()
+			end
+		end
+	end
 end
 
 return Art

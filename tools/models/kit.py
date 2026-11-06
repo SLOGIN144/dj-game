@@ -9,8 +9,8 @@ import os
 import sys
 
 import bmesh
-import bpy
-from mathutils import Vector
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.append(os.path.join(REPO, ".claude", "skills", "fwjelaa-blender-modeling", "scripts"))
@@ -77,10 +77,11 @@ def _finish(name, bm, colour, **look):
     return style(material(ob, colour, **look))
 
 
-def _add_box(bm, size, centre, bevel, segments):
+def _add_box(bm, size, centre, bevel, segments, turn=None):
+    bevel = min(bevel, min(size) * 0.3)
     made = bmesh.ops.create_cube(bm, size=1.0)["verts"]
     for v in made:
-        v.co = Vector((v.co.x * size[0] + centre[0], v.co.y * size[1] + centre[1], v.co.z * size[2] + centre[2]))
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
     if bevel > 0:
         edges = list({e for v in made for e in v.link_edges})
         bmesh.ops.bevel(
@@ -93,14 +94,63 @@ def _add_box(bm, size, centre, bevel, segments):
             affect="EDGES",
             clamp_overlap=True,
         )
+    return made
 
 
 def boxes(name, specs, colour, bevel=0.05, segments=1, **look):
-    """One object from boxes: each spec is (size, centre)."""
+    """One object from boxes: each spec is (size, centre) or (size, centre, turn matrix)."""
     bm = bmesh.new()
-    for size, centre in specs:
-        _add_box(bm, size, centre, bevel, segments)
+    for spec in specs:
+        part = bmesh.new()
+        _add_box(part, spec[0], spec[1], bevel, segments)
+        place = Matrix.Translation(spec[1])
+        if len(spec) > 2:
+            place = place @ spec[2]
+        part.transform(place)
+        me = bpy.data.meshes.new("temp")
+        part.to_mesh(me)
+        part.free()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
     return _finish(name, bm, colour, **look)
+
+
+def balls(name, specs, colour, subdivisions=2, flat=False, **look):
+    """One object from squashed spheres: each spec is (radii, centre)."""
+    bm = bmesh.new()
+    for radii, centre in specs:
+        made = bmesh.ops.create_icosphere(bm, subdivisions=subdivisions, radius=1.0)["verts"]
+        for v in made:
+            v.co = Vector((v.co.x * radii[0] + centre[0], v.co.y * radii[1] + centre[1], v.co.z * radii[2] + centre[2]))
+    ob = _finish(name, bm, colour, **look)
+    if flat:
+        lf._activate(ob)
+        bpy.ops.object.shade_flat()
+    return ob
+
+
+def join(name, obs):
+    """Merges parts of one colour into one object: fewer meshes for the game to draw."""
+    lf._activate(obs[0])
+    for ob in obs[1:]:
+        ob.select_set(True)
+    bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    joined.name = name
+    keep = joined.data.materials[0]
+    joined.data.materials.clear()
+    joined.data.materials.append(keep)
+    for polygon in joined.data.polygons:
+        polygon.material_index = 0
+    return joined
+
+
+def shift_all(offset):
+    """Moves the whole model, for when its pivot isn't where it was built."""
+    move = Matrix.Translation(offset)
+    for ob in parts():
+        ob.data.transform(move)
+        ob.data.update()
 
 
 def soft_box(name, size, centre, colour, round=0.2, puff=0.0, rumple=0.0, cuts=6, **look):
@@ -130,6 +180,8 @@ def lathe(name, profile, colour, at=(0, 0, 0), facing=None, steps=16, **look):
     ob = lc.lathe(name, profile, steps=steps, cls="hero")
     if facing == "-Y":
         ob.rotation_euler = (math.pi / 2, 0, 0)
+    elif facing == "X":
+        ob.rotation_euler = (0, math.pi / 2, 0)
     ob.location = at
     bpy.context.view_layer.update()
     bake(ob)
@@ -160,23 +212,83 @@ def parts():
     return [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith(STAGE_PREFIX)]
 
 
-def check(classes):
+def check(classes, default="hero"):
     """Runs the skill's gate on every part. Returns the failures and the model's triangle count."""
     failures, total = [], 0
     bpy.context.view_layer.update()
     for ob in parts():
-        passed, fails, report = lf.gate(ob, classes.get(ob.name, "medium"))
+        passed, fails, report = lf.gate(ob, classes.get(ob.name, default))
         total += report["tris"]
         print(f"  {ob.name}: {report['tris']} tris, {report['dimensions']}, {'ok' if passed else fails}")
         failures += [f"{ob.name}: {f}" for f in fails]
     return failures, total
 
 
-def export(model_id):
+class Space:
+    """Builds in Roblox numbers, so a model can be copied straight from its blockout: x, y up, z, with
+    the front towards -z. Everything is relative to `anchor`, the model's pivot. Roblox (x, y, z) is
+    Blender (-x, z, y), a true rotation, so nothing gets mirrored."""
+
+    def __init__(self, anchor=(0, 0, 0)):
+        self.anchor = anchor
+
+    def at(self, p):
+        a = self.anchor
+        return (-(p[0] - a[0]), p[2] - a[2], p[1] - a[1])
+
+    @staticmethod
+    def dims(s):
+        return (s[0], s[2], s[1])
+
+    @staticmethod
+    def turn(deg):
+        rx = Matrix.Rotation(math.radians(deg[0]), 4, Vector((-1, 0, 0)))
+        ry = Matrix.Rotation(math.radians(deg[1]), 4, Vector((0, 0, 1)))
+        rz = Matrix.Rotation(math.radians(deg[2]), 4, Vector((0, 1, 0)))
+        return rx @ ry @ rz
+
+    def boxes(self, name, specs, colour, **options):
+        made = []
+        for spec in specs:
+            item = (self.dims(spec[0]), self.at(spec[1]))
+            made.append(item + (self.turn(spec[2]),) if len(spec) > 2 else item)
+        return boxes(name, made, colour, **options)
+
+    def soft(self, name, size, at, colour, **options):
+        return soft_box(name, self.dims(size), self.at(at), colour, **options)
+
+    def balls(self, name, specs, colour, **options):
+        return balls(name, [(self.dims(r), self.at(c)) for r, c in specs], colour, **options)
+
+    def lathe(self, name, profile, at, colour, **options):
+        return lathe(name, profile, colour, at=self.at(at), **options)
+
+    def tube(self, name, path, radius, colour, **options):
+        return tube(name, [self.at(p) for p in path], radius, colour, **options)
+
+
+def _marker(name, at):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=0.02)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    ob.location = at
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def export(model_id, folder):
+    """Writes the model's GLB. Two tiny markers travel with it: one at the pivot, carrying the model's
+    folder and name, and one a stud in front of it. tools/models/install.luau reads them in Studio to
+    set the pivot and the facing, measure the scale and file the model, then removes them."""
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, model_id + ".glb")
+    markers = [_marker(f"PIVOT__{folder}__{model_id}", (0, 0, 0)), _marker("FRONT", (0, -1, 0))]
+    bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
-    for ob in parts():
+    for ob in parts() + markers:
         ob.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=path,
@@ -187,6 +299,8 @@ def export(model_id):
         export_normals=True,
         export_draco_mesh_compression_enable=False,
     )
+    for ob in markers:
+        bpy.data.objects.remove(ob, do_unlink=True)
     return path
 
 
@@ -232,6 +346,16 @@ def light(at, colour, energy, size=4.0):
     ob = bpy.data.objects.new("Light", data)
     ob.location = at
     ob.rotation_euler = (Vector((0, 0, 0)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.scene.collection.objects.link(ob)
+
+
+def point(at, colour, energy, radius=0.5):
+    data = bpy.data.lights.new("Point", "POINT")
+    data.color = tuple(_linear(c) for c in colour)
+    data.energy = energy
+    data.shadow_soft_size = radius
+    ob = bpy.data.objects.new("Point", data)
+    ob.location = at
     bpy.context.scene.collection.objects.link(ob)
 
 

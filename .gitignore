@@ -13,3 +13,6 @@ roblox.yml
 
 # fwjelaa make-map pack: (c) fwjelaa, local copy only (this repo is public; see .claude/skills/roblox-map/CREDITS.md)
 .claude/skills/make-map/
+
+# Model review renders (tools/models makes them again)
+art/review/

@@ -32,7 +32,25 @@ Put models in **ServerStorage › Art › <folder>**, each named after what it r
 The server copies the model, anchors it and strips any scripts. `World/Art.luau` does this, and
 `Shared/Util/Bounds.luau` works out the blockout box.
 
+## Building a model in Blender (the default, Filip 2026-11-06)
+
+Furniture, props and buildings are built by Python scripts in Blender, following the
+`fwjelaa-blender-modeling` skill: `tools/models/kit.py` holds the shared pieces, `tools/models/pilot.py`
+the first models. It writes `art/models/<id>.glb` and review renders to `art/review/`.
+
+```bash
+"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/pilot.py
+```
+
+- 1 unit = 1 stud, the model built around the origin (its pivot), the front towards -Y.
+- One object per colour or material; glowing parts apart, with `Glow` in their name, for `LightRole`.
+- A model isn't done until the script prints `ALL PASSED` and the renders are looked at, front and back.
+- Two parts must not share the same faces: a leg inside a post shows as a flickering band.
+- A `lathe` profile must not come back through itself, or the gate fails it (A17).
+
 ## Generating a model through the Studio MCP
+
+Use this for organic shapes and quick tries; the vault's reasons against it for hard surfaces are wrong proportions and a style that drifts from model to model.
 
 `generate_mesh` makes a textured mesh from a prompt, with no setup and no keys. It publishes the model to Filip's Roblox account and drops it in the Workspace. To use one:
 

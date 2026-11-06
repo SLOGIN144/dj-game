@@ -16,3 +16,6 @@ roblox.yml
 
 # Model review renders (tools/models makes them again)
 art/review/
+
+# Python caches
+__pycache__/

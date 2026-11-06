@@ -1,6 +1,7 @@
 --!strict
--- Files imported models where the game finds them. Dev tool, not game code: paste it in Studio's
--- Command Bar (or run it through the MCP in Edit) after File > Import 3D on the GLBs in art/models.
+-- Files imported models where the game finds them. Dev tool, not game code. tools/models/build.py makes
+-- art/install.luau from this, with every model's colours filled in: run that one in Studio's Command
+-- Bar (or through the MCP in Edit) once the models from art/models are in the Workspace.
 -- tools/models/kit.py puts two tiny markers in every GLB: PIVOT__<folder>__<id> at the pivot, FRONT a
 -- stud in front of it. This reads them to set the pivot and facing and to check the scale, removes
 -- them, sets each mesh up from its name and moves the model to ServerStorage > Art > <folder>.
@@ -9,6 +10,9 @@
 -- material.
 
 local ServerStorage = game:GetService("ServerStorage")
+
+-- Model id > part name > { red, green, blue, metallic }. Roblox drops a GLB's colours on import.
+local LOOKS: { [string]: { [string]: { number } } } = {} --[[LOOKS]]
 
 local ROLES = { led = true, speaker = true, spot = true, disco = true, screen = true, neon = true }
 
@@ -24,28 +28,18 @@ local function findMarker(root: Instance, prefix: string): BasePart?
 		if item:IsA("BasePart") and string.sub(item.Name, 1, #prefix) == prefix then
 			return item
 		end
-		-- The importer can name the holding model after the mesh instead.
-		if item:IsA("Model") and string.sub(item.Name, 1, #prefix) == prefix then
-			local part = item:FindFirstChildWhichIsA("BasePart", true)
-			if part then
-				part.Name = item.Name
-				return part
-			end
-		end
 	end
 	return nil
 end
 
-local function setUp(part: BasePart)
-	local owner = part.Parent
+local function setUp(part: BasePart, looks: { [string]: { number } }?)
 	local name = part.Name
-	-- The importer may keep the object's name on a model around a generic mesh name.
-	if
-		owner and owner:IsA("Model") and string.find(owner.Name, "Glow", 1, true)
-		or owner and string.find(owner.Name, "__", 1, true)
-	then
-		name = owner.Name
-		part.Name = name
+	local look = if looks then looks[name] else nil
+	if look then
+		part.Color = Color3.fromRGB(look[1], look[2], look[3])
+		part.Material = if look[4] >= 0.5 then Enum.Material.Metal else Enum.Material.SmoothPlastic
+	else
+		warn("[Install] no colour for " .. part:GetFullName())
 	end
 	if string.sub(name, 1, 4) == "Glow" then
 		part.Material = Enum.Material.Neon
@@ -82,9 +76,16 @@ for _, root in workspace:GetChildren() do
 			root.WorldPivot = CFrame.lookAt(pivot.Position, front.Position)
 			pivot:Destroy()
 			front:Destroy()
+			-- Imported meshes each sit in a "<name>_Node" model, and a package link comes along: drop both.
 			for _, item in root:GetDescendants() do
 				if item:IsA("BasePart") then
-					setUp(item)
+					setUp(item, LOOKS[id])
+					item.Parent = root
+				end
+			end
+			for _, item in root:GetChildren() do
+				if not item:IsA("BasePart") then
+					item:Destroy()
 				end
 			end
 			root.Name = id

@@ -52,14 +52,13 @@ renders to `art/review/`; add model ids after `--` to build only those.
 
 ## Importing the models into the game
 
-Uploading publishes the models to the account that owns the game, so Filip does this step:
+Uploads are permanent assets owned by the game's owner. All 30 were uploaded on 2026-11-06; their ids are in `art/models/assets.json`.
 
-1. Open the game place in Studio, with Rojo connected.
-2. File > Import 3D, pick the files in `art/models`, keep the names, Scale Unit Studs, and upload on.
-3. Run `tools/models/install.luau` in the Command Bar. It reads the markers in each GLB, sets the pivot and facing, warns if the scale is off and files the model in ServerStorage > Art.
-4. Save the place. Models live in the place file, so a copy from `rojo build` doesn't have them.
+To upload again, the game must be published, with `asset:read` and `asset:write` on and `art/models` in Assistant Settings > MCP Permissions. Then `open_cloud_invoke` POST `/assets/v1/assets` with `fileContent`, and poll `/assets/v1/operations/<id>`, a few at a time.
 
-**Not yet tried with a real import (2026-11-06).** The installer and the game's hooks were tested in a test copy with part-built stand-ins. Check on the first real import: the object names survive, the colours arrive, the scale is right.
+To get them into a place: `InsertService:LoadAsset(id)` in Edit, moving each result's inner model to the Workspace, then run `art/install.luau` (built by `tools/models/build.py`). Save the place: models live in the place file, so a copy from `rojo build` doesn't have them.
+
+What a real import does, measured 2026-11-06: names and scale survive, each mesh sits in a `<name>_Node` model, a package link comes along, and **every colour is lost** (all parts arrive grey, Plastic), which is why the installer carries the colours. A mesh takes its Blender mesh's name, not the object's.
 
 The game keeps the blockout's solid parts, lights and text invisibly under the art (`PartFactory.ghost`, `Art.hideBlockout`), so routes and the MapCheck stay the same. Only `Wall...` meshes collide, because the camera only stops at solid parts.
 

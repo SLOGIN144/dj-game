@@ -32,6 +32,8 @@ def _linear(c):
 
 def material(ob, colour, glow=0.0, roughness=0.6, metallic=0.0):
     """The object's one material. Colours are sRGB, as in the game's Config files."""
+    # Roblox drops a GLB's material colours on import, so install.luau sets them from these.
+    ob["look"] = [round(c * 255) for c in colour] + [metallic]
     mat = bpy.data.materials.new(ob.name + "_Mat")
     linear = tuple(_linear(c) for c in colour) + (1.0,)
     mat.diffuse_color = linear
@@ -137,6 +139,7 @@ def join(name, obs):
     bpy.ops.object.join()
     joined = bpy.context.view_layer.objects.active
     joined.name = name
+    joined.data.name = name  # the imported part takes the mesh's name
     keep = joined.data.materials[0]
     joined.data.materials.clear()
     joined.data.materials.append(keep)
@@ -302,6 +305,10 @@ def export(model_id, folder):
     for ob in markers:
         bpy.data.objects.remove(ob, do_unlink=True)
     return path
+
+
+def looks():
+    return {ob.name: list(ob["look"]) for ob in parts()}
 
 
 def clear():

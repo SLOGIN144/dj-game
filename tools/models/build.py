@@ -2,6 +2,7 @@
 
 blender -b --factory-startup --python tools/models/build.py [-- <model id> ...]
 """
+import json
 import math
 import os
 import sys
@@ -106,10 +107,31 @@ def whole_street():
     kit.render(os.path.join(kit.REVIEW, "_whole_street.png"), Space().at((-82, 26, 0)), Space().at((60, 4, 0)), lens=30, size=(1280, 800), samples=96)
 
 
+def write_installer(looks):
+    """Puts every model's colours into the installer: art/install.luau, ready for the Command Bar."""
+    path = os.path.join(kit.OUT, "looks.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as file:
+            looks = {**json.load(file), **looks}
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(looks, file, indent=0, sort_keys=True)
+    rows = []
+    for model_id, parts in sorted(looks.items()):
+        cells = ", ".join(f'["{name}"] = {{ {v[0]}, {v[1]}, {v[2]}, {v[3]} }}' for name, v in sorted(parts.items()))
+        rows.append(f'	["{model_id}"] = {{ {cells} }},')
+    table = "{\n" + "\n".join(rows) + "\n}"
+    template = os.path.join(os.path.dirname(__file__), "install.luau")
+    with open(template, encoding="utf-8") as file:
+        source = file.read()
+    with open(os.path.join(kit.REPO, "art", "install.luau"), "w", encoding="utf-8") as file:
+        file.write(source.replace("{} --[[LOOKS]]", table))
+
+
 def main():
     only = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     failed = {}
     total_tris = 0
+    looks = {}
     for model_id, folder, build, anchor in catalogue():
         if only and model_id not in only and not model_id.startswith("_"):
             continue
@@ -123,11 +145,13 @@ def main():
         print(f"== {model_id}: {total} tris {'ok' if not fails else fails}")
         if fails:
             failed[model_id] = fails
+        looks[model_id] = kit.looks()
         kit.export(model_id, folder)
         card(model_id)
     if not only:
         whole_room()
         whole_street()
+    write_installer(looks)
     print(f"TOTAL {total_tris} tris")
     print(f"FAILED: {failed}" if failed else "ALL PASSED")
 

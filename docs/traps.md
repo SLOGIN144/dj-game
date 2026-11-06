@@ -8,6 +8,7 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **A part welded to a character falls out of the world when the character ragdolls.** It is unanchored and non-colliding, so it drops with the ragdoll. Drop such things on `Humanoid.Died`.
 - **Weak-keyed tables holding Instances lose entries on the client.** Use a plain table and clean up on `Destroying`.
 - **UI traps are in the `roblox-ui` skill** (`.claude/skills/roblox-ui/SKILL.md`).
+- **A model with a `PrimaryPart` pivots on that part and ignores `WorldPivot`** (measured in Play, 2026-11-06). Set `PrimaryPart.PivotOffset` instead. Setting only `WorldPivot` sank the delivery truck into the road and put the plot walkway and spawn pad inside the plot base, and the Lune simulators hid it by returning `WorldPivot`.
 - **Map traps are in the `roblox-map` skill** (`.claude/skills/roblox-map/SKILL.md`).
 - **Game scripts can't write `Lighting.LightingStyle`** (PluginOrOpenCloud capability). Rojo's `$properties` can, and so can `execute_luau` in Edit.
 - **`AudioPlayer.TimePosition` moves in ~16 ms steps and sometimes stalls for a few frames.** Smooth it with a local clock (`BeatClock`); never trust a raw read for timing.

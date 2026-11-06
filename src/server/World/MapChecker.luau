@@ -14,7 +14,7 @@ local MapRules = require(ReplicatedStorage.Shared.Util.MapRules)
 local MapChecker = {}
 
 local TOP_FACING = 0.7 -- a surface flatter than this is a floor (the normal's Y)
-local MAX_EXAMPLES = 4
+local MAX_EXAMPLES = 8
 local YIELD_EVERY = 400 -- searches between waits, so Studio stays responsive
 
 type Region = { name: string, min: Vector3, max: Vector3, step: number, starts: { Vector3 }, parts: { BasePart } }
@@ -34,14 +34,21 @@ local function solidRay(): RaycastParams
 	return params
 end
 
-local function solidParts(root: Instance): { BasePart }
+-- `skipShells`: a room's shell is a region of its own, so the street doesn't count it again.
+local function solidParts(root: Instance, skipShells: boolean?): { BasePart }
 	local parts = {}
 	for _, item in root:GetDescendants() do
-		if item:IsA("BasePart") and item.CanCollide then
+		if item:IsA("BasePart") and item.CanCollide and not (skipShells and item:FindFirstAncestor("Shell")) then
 			table.insert(parts, item)
 		end
 	end
 	return parts
+end
+
+-- A part's name and place: rooms are full of parts with the same name.
+local function describe(part: BasePart): string
+	local at = part.Position
+	return ("%s at %.1f, %.1f, %.1f"):format(part:GetFullName(), at.X, at.Y, at.Z)
 end
 
 -- The columns' standable spots, from the top down.
@@ -138,7 +145,7 @@ local function floating(region: Region): { string }
 			local below = part.Position - Vector3.new(0, part.Size.Y / 2, 0)
 			local hit = workspace:Raycast(below, Vector3.new(0, -1000, 0), params)
 			if not hit or below.Y - hit.Position.Y > Config.floatingGap then
-				table.insert(found, part:GetFullName())
+				table.insert(found, describe(part))
 			end
 		end
 	end
@@ -159,7 +166,7 @@ local function stuck(region: Region): { string }
 			overlap.FilterDescendantsInstances = { part }
 			local others = workspace:GetPartBoundsInBox(part.CFrame, size, overlap)
 			if #others > 0 then
-				table.insert(found, part:GetFullName() .. " in " .. others[1].Name)
+				table.insert(found, describe(part) .. " in " .. others[1].Name)
 			end
 		end
 	end
@@ -268,13 +275,23 @@ local function checkRegion(region: Region, move: MapRules.Move): number
 
 	-- Check 2: tops too narrow to stand on, next to somewhere a player can get to.
 	local narrow = {}
+	local function exposed(part: BasePart): boolean
+		-- A leg under a desk has no top to stand on: look down on it from a player's height.
+		local top = part.Position + Vector3.new(0, part.Size.Y / 2, 0)
+		local hit = workspace:Raycast(
+			top + Vector3.new(0, Config.agentHeight, 0),
+			Vector3.new(0, -Config.agentHeight - 0.1, 0),
+			params
+		)
+		return hit ~= nil and hit.Instance == part
+	end
 	for _, part in region.parts do
-		if math.min(part.Size.X, part.Size.Z) < Config.narrowTop then
+		if math.min(part.Size.X, part.Size.Z) < Config.narrowTop and exposed(part) then
 			local gx = math.floor((part.Position.X - region.min.X) / region.step + 0.5)
 			local gz = math.floor((part.Position.Z - region.min.Z) / region.step + 0.5)
 			local rise = part.Position.Y + part.Size.Y / 2 - startY
 			if columns[gx .. "," .. gz] and rise > 1 and rise < move.jumpHeight then
-				table.insert(narrow, part:GetFullName())
+				table.insert(narrow, describe(part))
 			end
 		end
 	end
@@ -334,7 +351,7 @@ local function regions(): { Region }
 			max = Vector3.new(ground.Position.X + half.X, 60, ground.Position.Z + half.Z),
 			step = Config.stepStreet,
 			starts = starts,
-			parts = solidParts(street),
+			parts = solidParts(street, true),
 		})
 	end
 	if plots then

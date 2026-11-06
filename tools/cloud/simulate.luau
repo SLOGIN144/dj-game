@@ -313,7 +313,12 @@ end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return serverNow()
 end)
-roblox.implementMethod("Model", "GetPivot", function(self)
+local function modelPivot(self)
+	-- As in Roblox: a model with a PrimaryPart pivots on that part and ignores WorldPivot.
+	local primary = self.PrimaryPart
+	if primary then
+		return primary.CFrame * primary.PivotOffset
+	end
 	local ok, pivot = pcall(function()
 		return self.WorldPivot
 	end)
@@ -329,9 +334,10 @@ roblox.implementMethod("Model", "GetPivot", function(self)
 		end
 	end
 	return CFrame.new(if count > 0 then sum / count else Vector3.zero)
-end)
+end
+roblox.implementMethod("Model", "GetPivot", modelPivot)
 roblox.implementMethod("Model", "PivotTo", function(self, target)
-	local delta = target * self.WorldPivot:Inverse()
+	local delta = target * modelPivot(self):Inverse()
 	for _, d in self:GetDescendants() do
 		if d:IsA("BasePart") then
 			place(d, delta * d.CFrame)

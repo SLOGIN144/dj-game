@@ -139,10 +139,10 @@ local shell: { Types.PartSpec } = {
 	part(v(0.4, 3, 0.4), v(2.6, 1.7, 24.4), WOOD),
 	part(v(0.4, 3, 0.4), v(2.6, 1.7, 27.6), WOOD),
 	part(v(2.8, 3, 3.6), v(-5.6, 1.7, 26), WOOD),
-	part(v(2.4, 0.8, 0.1), v(-5.6, 0.75, 24.15), LIGHT_WOOD),
-	part(v(2.4, 0.8, 0.1), v(-5.6, 1.65, 24.15), LIGHT_WOOD),
-	part(v(2.4, 0.8, 0.1), v(-5.6, 2.55, 24.15), LIGHT_WOOD),
-	part(v(9.6, 0.15, 0.2), v(-2, 2.85, 24.1), PURPLE, { material = Enum.Material.Neon }),
+	part(v(2.4, 0.8, 0.1), v(-5.6, 0.75, 24.15), LIGHT_WOOD, { collide = false }),
+	part(v(2.4, 0.8, 0.1), v(-5.6, 1.65, 24.15), LIGHT_WOOD, { collide = false }),
+	part(v(2.4, 0.8, 0.1), v(-5.6, 2.55, 24.15), LIGHT_WOOD, { collide = false }),
+	part(v(9.6, 0.15, 0.2), v(-2, 2.85, 24.1), PURPLE, { material = Enum.Material.Neon, collide = false }),
 	part(v(2, 0.3, 2), v(-8.1, 2.0, 21.9), DARK, { rotation = v(0, -25, 0), collide = false }),
 	part(v(2, 2.2, 0.3), v(-8.5, 3.2, 22.7), DARK, { rotation = v(0, -25, 0), collide = false }),
 	part(v(0.3, 1.8, 0.3), v(-8.1, 1.0, 21.9), DARK, { collide = false }),
@@ -175,7 +175,7 @@ local shell: { Types.PartSpec } = {
 append(shell, skyline(v(-2, 8.6, 27.7), 13.4, 5.2, "z", 11))
 -- Floor plants in the front-right corner and by the bed
 append(shell, plant(-16.4, -2.8, 1))
-append(shell, plant(16.6, 26.2, 1.2))
+append(shell, plant(9.6, 26.6, 1.2))
 append(shell, bed(14.5, 23.5, 1, rgb(110, 70, 190), rgb(214, 210, 220)))
 
 -- The night window on the right wall, with curtains: part of the curtains item.

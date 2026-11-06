@@ -62,7 +62,9 @@ Never test in Filip's own window. Read `docs/traps.md` first.
 
 It uses a grid (2 studs in rooms, 4 on the street), so it can miss gaps narrower than the grid. On the street it only covers the `Ground` part's area, not the airstrip past the gate. It only sees rooms that are built, so with a fresh save that is the dorm; move the plot on to check the others. It doesn't replace walking the map.
 
-A control test on 2026-11-06 found a pit, a floating part and stuck parts placed on purpose.
+A control test on 2026-11-06 found a pit, a floating part and stuck parts placed on purpose; a second one found a floating part, a narrow top and stuck parts after the fixes.
+
+It builds the shell only, so bought items are not checked, and it does not notice that a player can walk around the airstrip gate: `Ground` ends where the gate stands.
 
 ## Reference
 

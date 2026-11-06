@@ -17,7 +17,7 @@ Roblox defaults; the game doesn't change them. `Config/MapCheck` holds them and 
 
 | Thing | Number |
 | --- | --- |
-| Plot | 80 x 80 |
+| Plot | 80 x 80, base top y = 0.5, which is the plot origin |
 | Road / sidewalk | 30 wide / 6 wide, 0.6 high |
 | Gap between plots | 8 |
 | Lamp spacing | 30 |

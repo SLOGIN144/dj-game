@@ -3,7 +3,7 @@
 -- top face). Local -Z points at the street; the room stands in the back half.
 
 return {
-	size = Vector3.new(80, 1, 80),
+	size = Vector3.new(80, 0.5, 80),
 	spawn = Vector3.new(0, 0, -32),
 	sign = Vector3.new(-25, 3.4, -37), -- to the side, so it never blocks the view into the room
 	register = Vector3.new(12, 0, -22),

@@ -83,6 +83,9 @@ local function blockout(): Model
 		text.Parent = gui
 		gui.Parent = cargo
 	end
+	-- A model with a PrimaryPart pivots on that part and ignores WorldPivot: without the offset the
+	-- truck stands with its cargo box's middle on the road.
+	cargo.PivotOffset = cargo.CFrame:ToObjectSpace(at)
 	model.PrimaryPart = cargo
 	model.WorldPivot = at
 	return model

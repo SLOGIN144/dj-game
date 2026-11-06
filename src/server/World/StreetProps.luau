@@ -84,7 +84,14 @@ local function bench(cframe: CFrame, parent: Instance)
 		Builder.part("Seat", Vector3.new(5, 0.3, 1.6), cframe * CFrame.new(0, 1.5, 0), WOOD, model, { collide = true })
 		Builder.part("Back", Vector3.new(5, 1.2, 0.25), cframe * CFrame.new(0, 2.3, 0.75), WOOD, model)
 		for _, x in { -2, 2 } do
-			Builder.part("Leg", Vector3.new(0.3, 1.5, 1.4), cframe * CFrame.new(x, 0.75, 0), IRON, model)
+			Builder.part(
+				"Leg",
+				Vector3.new(0.3, 1.5, 1.4),
+				cframe * CFrame.new(x, 0.75, 0),
+				IRON,
+				model,
+				{ collide = true }
+			)
 		end
 	end)
 end
@@ -125,14 +132,14 @@ local function billboard(cframe: CFrame, parent: Instance)
 end
 
 -- The gate across the road at the airstrip end. `cframe` looks towards the street, so the gate
--- spans its local X axis (across the road).
-local function gate(cframe: CFrame, width: number, parent: Instance)
+-- spans its local X axis (across the road). The pillars stand on the sidewalk, `kerb` above the road.
+local function gate(cframe: CFrame, width: number, kerb: number, parent: Instance)
 	prop("street_gate", cframe, parent, function(model)
 		for _, x in { -width / 2 - 1.5, width / 2 + 1.5 } do
 			Builder.part(
 				"Pillar",
-				Vector3.new(3, 9, 3),
-				cframe * CFrame.new(x, 4.5, 0),
+				Vector3.new(3, 9 - kerb, 3),
+				cframe * CFrame.new(x, (9 + kerb) / 2, 0),
 				rgb(84, 80, 92),
 				model,
 				{ collide = true }
@@ -319,7 +326,7 @@ function StreetProps.build(parent: Instance, layout: Layout)
 
 	-- The gate, the airstrip and the jet at the far end.
 	local gateAt = CFrame.lookAt(Vector3.new(half - 3, 0, 0), Vector3.new(-1000, 0, 0))
-	gate(gateAt, layout.roadWidth + 2, folder)
+	gate(gateAt, layout.roadWidth + 2, top, folder)
 	airstrip(half, layout.airstripLength, folder)
 	jet(CFrame.new(half + 48, 0.2, -2) * CFrame.Angles(0, math.rad(12), 0), folder)
 

@@ -114,6 +114,9 @@ function Street.build(): { Model }
 		local base =
 			part("Base", plotSize, origin * CFrame.new(0, -plotSize.Y / 2, 0), Color3.fromRGB(46, 48, 56), plot)
 		base.Material = Enum.Material.Concrete
+		-- A model with a PrimaryPart pivots on that part and ignores WorldPivot, so the base carries
+		-- the offset to the origin (the middle of its top face), which everything on the plot uses.
+		base.PivotOffset = base.CFrame:ToObjectSpace(origin)
 		plot.PrimaryPart = base
 		plot.WorldPivot = origin
 		plot.Parent = plotsFolder

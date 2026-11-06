@@ -16,11 +16,14 @@ local outPath = process.args[3]
 local locationId = process.args[4] or "dorm"
 
 -- Methods Lune's instances don't have.
-roblox.implementMethod("Model", "GetPivot", function(self)
-	return self.WorldPivot
-end)
+-- As in Roblox: a model with a PrimaryPart pivots on that part and ignores WorldPivot.
+local function modelPivot(self)
+	local primary = self.PrimaryPart
+	return if primary then primary.CFrame * primary.PivotOffset else self.WorldPivot
+end
+roblox.implementMethod("Model", "GetPivot", modelPivot)
 roblox.implementMethod("Model", "PivotTo", function(self, target)
-	local delta = target * self.WorldPivot:Inverse()
+	local delta = target * modelPivot(self):Inverse()
 	for _, d in self:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CFrame = delta * d.CFrame

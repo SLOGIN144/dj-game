@@ -152,6 +152,11 @@ local function floating(region: Region): { string }
 	return found
 end
 
+-- A room's imported walls share their space with the blockout kept invisible under them (World/Art).
+local function isArtWall(part: BasePart): boolean
+	return part:IsA("MeshPart") and string.sub(part.Name, 1, 4) == "Wall"
+end
+
 -- Check 7: solid parts sunk into each other.
 local function stuck(region: Region): { string }
 	local found = {}
@@ -162,11 +167,13 @@ local function stuck(region: Region): { string }
 	for _, part in region.parts do
 		breathe()
 		local size = part.Size - shrink
-		if size.X > 0 and size.Y > 0 and size.Z > 0 then
+		if size.X > 0 and size.Y > 0 and size.Z > 0 and not isArtWall(part) then
 			overlap.FilterDescendantsInstances = { part }
-			local others = workspace:GetPartBoundsInBox(part.CFrame, size, overlap)
-			if #others > 0 then
-				table.insert(found, describe(part) .. " in " .. others[1].Name)
+			for _, other in workspace:GetPartBoundsInBox(part.CFrame, size, overlap) do
+				if not isArtWall(other) then
+					table.insert(found, describe(part) .. " in " .. other.Name)
+					break
+				end
 			end
 		end
 	end

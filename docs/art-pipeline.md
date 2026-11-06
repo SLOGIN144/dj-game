@@ -64,6 +64,8 @@ The game keeps the blockout's solid parts, lights and text invisibly under the a
 
 Dorm and street are done, except the plot buildings for the later stages (`building_house`, `building_club`, `building_ibiza`), which stay blockouts.
 
+Neon with the night bloom turns bright colours white, so glowing parts need a much darker colour than they should end up looking: warm windows are 190, 120, 55. A colour can change without a new upload: run the installer's colours again, or set them in ServerStorage > Art.
+
 ## Generating a model through the Studio MCP
 
 Use this for organic shapes and quick tries; the vault's reasons against it for hard surfaces are wrong proportions and a style that drifts from model to model.

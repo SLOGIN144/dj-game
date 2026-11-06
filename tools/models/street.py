@@ -16,7 +16,7 @@ WHITE = rgb(236, 236, 244)
 PURPLE = rgb(150, 90, 255)
 DARK = rgb(30, 30, 38)
 SODIUM = rgb(255, 186, 110)
-WARM = rgb(255, 206, 140)
+WARM = rgb(190, 120, 55)  # Neon with bloom turns anything brighter white in the game
 GLASS = rgb(28, 32, 50)
 METAL = {"roughness": 0.45, "metallic": 0.5}
 
@@ -210,7 +210,7 @@ def block_5(s):
 
 
 def block_6(s):
-    building(s, 36, 24, 6, rgb(90, 84, 104), rgb(62, 58, 72), 0.5, 8, 106, roof_neon=rgb(255, 170, 60))
+    building(s, 36, 24, 6, rgb(90, 84, 104), rgb(62, 58, 72), 0.5, 8, 106, roof_neon=rgb(170, 90, 25))
 
 
 MODELS = {

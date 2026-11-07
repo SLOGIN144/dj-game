@@ -5,7 +5,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Crowd = require(ReplicatedStorage.Shared.Economy.Crowd)
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
@@ -205,9 +204,9 @@ function PlayerState.hasFeature(state: State, feature: Types.Feature): boolean
 	return false
 end
 
--- Recomputes the plot's income from what it has built and what's going on, and its guest count.
--- A star DJ's set counts like a boost (the stronger of the two applies; they never stack) and
--- draws a bigger crowd.
+-- Recomputes the plot's income from what it has built and what's going on. A star DJ's set counts
+-- like a boost (the stronger of the two applies; they never stack). The guests shown come from the
+-- door (Services/Door): how many the owner has let in.
 function PlayerState.updateIncome(state: State)
 	state.baseIncome = Income.perSecond(state.locationId, state.bought)
 	local boost = if state.boost then state.boost.multiplier else 1
@@ -223,11 +222,6 @@ function PlayerState.updateIncome(state: State)
 			speakerBlown = state.speakerBlown,
 		})
 	)
-	local guests = Crowd.count(state.locationId, state.baseIncome)
-	if starDj then
-		guests = math.ceil(guests * (1 + Balance.StarDjs.crowdBonus))
-	end
-	state.plot:SetAttribute("Guests", guests)
 end
 
 return PlayerState

@@ -68,7 +68,17 @@ return {
 
 	["the frat club is done once all of Max's goals are"] = function()
 		T.equal(GoalCheck.allDone(FRAT, { frat_collect = true, frat_speakers = true }), false)
-		T.equal(GoalCheck.allDone(FRAT, { frat_collect = true, frat_speakers = true, frat_drop = true }), true)
+		T.equal(
+			GoalCheck.allDone(FRAT, { frat_door = true, frat_collect = true, frat_speakers = true, frat_drop = true }),
+			true
+		)
+	end,
+
+	["letting guests in counts for the door goal, and only on the last one"] = function()
+		local progress = {}
+		T.equal(ids(GoalCheck.advance(FRAT, {}, progress, { kind = "checkin" })), "")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, progress, { kind = "checkin" })), "")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, progress, { kind = "checkin" })), "frat_door")
 	end,
 
 	["counted goals finish on their last count and show how far along they are"] = function()

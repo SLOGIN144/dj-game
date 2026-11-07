@@ -143,13 +143,20 @@ export type Blockout = {
 	speakerItem: string?, -- the item the blown speaker event happens to
 	-- Where the buttons and the register go, when not where Config/PlotLayout says. `spawn` is where one
 	-- arrives from the elevator and `exit` where the elevator door stands, facing out of the room.
-	layout: { buttonSlots: { Vector3 }, register: Vector3, spawn: Vector3, exit: CFrame }?,
+	-- `door`: the door stand where the owner lets guests in, and the queue, from its head along `step`.
+	layout: {
+		buttonSlots: { Vector3 },
+		register: Vector3,
+		spawn: Vector3,
+		exit: CFrame,
+		door: { stand: Vector3, queue: Vector3, step: Vector3 },
+	}?,
 }
 
 -- What a goal counts: collecting from the register, buying a given item, catching a drop
 -- (Perfect or Good) or a Perfect one at the decks, fixing the blown speaker, owning a number of
 -- tracks, greeting VIPs, or booking a star DJ (a given one, or any).
-export type GoalKind = "collect" | "buy" | "drop" | "perfect" | "fix" | "tracks" | "vip" | "book"
+export type GoalKind = "collect" | "buy" | "drop" | "perfect" | "fix" | "tracks" | "vip" | "book" | "checkin"
 
 export type Goal = {
 	id: string, -- unique across locations, prefixed with its location

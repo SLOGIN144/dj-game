@@ -27,6 +27,14 @@ end
 local Goals: { [string]: Types.Host } = {
 	frat = host(MAX, {
 		{
+			id = "frat_door",
+			text = "Let 3 guests in at the door",
+			kind = "checkin",
+			count = 3,
+			reward = 30,
+			line = "Three in! Everyone pays at the door. Keep an eye on the queue, people don't wait forever.",
+		},
+		{
 			id = "frat_collect",
 			text = "Collect cash from the register",
 			kind = "collect",
@@ -49,7 +57,7 @@ local Goals: { [string]: Types.Host } = {
 			line = "YOU CAUGHT IT! Hit the drop right on the beat and the whole room goes off.",
 		},
 	}, {
-		intro = "Yo! This is our frat club, floor one of our tower. Open the shop (B) and grab the laptop, it's free!",
+		intro = "Yo! This is our frat club, floor one of our tower. Guests are queuing at the door, let them in (E)! Then open the shop (B), the laptop's free.",
 		done = "Floor one is maxed! Time to build a new floor on top. Step on Move On!",
 		speakerBlown = "Uh... is the speaker supposed to smoke? Hold E on it, quick!",
 		speakerFixed = "Good as new. Mostly. Let's not tell anyone.",

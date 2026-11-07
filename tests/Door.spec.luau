@@ -1,0 +1,80 @@
+--!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Balance = require(Shared.Config.Balance)
+local Door = require(Shared.Economy.Door)
+local Pricing = require(Shared.Economy.Pricing)
+local T = require(script.Parent.TestUtil)
+
+local D = Balance.Door
+
+return {
+	["guests arrive one interval apart while there's room"] = function()
+		local door = Door.new(0)
+		local _, arrived = Door.tick(door, D.arriveSeconds - 0.1, 10)
+		T.equal(arrived, false, "not before the interval")
+		_, arrived = Door.tick(door, D.arriveSeconds, 10)
+		T.equal(arrived, true)
+		T.equal(#door.queue, 1)
+		_, arrived = Door.tick(door, D.arriveSeconds + 1, 10)
+		T.equal(arrived, false, "the next one waits a full interval")
+	end,
+
+	["the queue never grows past the club's room or the longest queue"] = function()
+		local door = Door.new(0)
+		for step = 1, 40 do
+			Door.tick(door, step * D.arriveSeconds, 2)
+		end
+		T.equal(#door.queue, 2, "room for two")
+		door = Door.new(0)
+		for step = 1, 40 do
+			Door.tick(door, step * D.arriveSeconds, 1000)
+		end
+		T.truthy(#door.queue <= D.maxQueue, tostring(#door.queue))
+	end,
+
+	["a guest who waits too long leaves"] = function()
+		local door = Door.new(0)
+		Door.tick(door, D.arriveSeconds, 10)
+		local left = Door.tick(door, D.arriveSeconds + D.patienceSeconds, 10)
+		T.equal(left, 1)
+		-- The queue is free again, so the next guest has already arrived in their place.
+		T.equal(#door.queue, 1)
+		T.equal(door.queue[1], D.arriveSeconds + D.patienceSeconds)
+	end,
+
+	["letting a guest in takes the first in the queue, who stays a while then goes home"] = function()
+		local door = Door.new(0)
+		T.equal(Door.checkIn(door, 0), false, "nobody waiting")
+		Door.tick(door, D.arriveSeconds, 10)
+		T.equal(Door.checkIn(door, 10), true)
+		T.equal(#door.queue, 0)
+		T.equal(#door.inside, 1)
+		Door.tick(door, 10 + D.staySeconds - 1, 10)
+		T.equal(#door.inside, 1, "still dancing")
+		Door.tick(door, 10 + D.staySeconds, 10)
+		T.equal(#door.inside, 0, "gone home")
+	end,
+
+	["guests inside count against the room, so a full club gets no new arrivals"] = function()
+		local door = Door.new(0)
+		door.inside = { 1e9, 1e9, 1e9 }
+		local _, arrived = Door.tick(door, 100, 3)
+		T.equal(arrived, false)
+	end,
+
+	["a floor always has room for a few guests, and the room grows with what it has built"] = function()
+		T.equal(Door.capacity("frat", 0), D.minCapacity)
+		T.truthy(Door.capacity("frat", Pricing.endIncome("frat")) >= Door.capacity("frat", 0))
+		T.truthy(
+			Door.capacity("frat", Pricing.endIncome("frat"), 0.25) >= Door.capacity("frat", Pricing.endIncome("frat"))
+		)
+	end,
+
+	["the fee is seconds of the floor's income, and never below its start"] = function()
+		T.equal(Door.fee("frat", 0), math.floor(Pricing.startIncome("frat") * D.feeSeconds + 0.5))
+		T.equal(Door.fee("frat", 100), 100 * D.feeSeconds)
+		T.truthy(Door.fee("karaoke", 0) > Door.fee("frat", 0), "higher floors pay more")
+	end,
+}

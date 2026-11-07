@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Decks = require(script.Parent.Decks)
+local Door = require(script.Parent.Door)
 local Economy = require(script.Parent.Economy)
 local Events = require(script.Parent.Events)
 local GoalCheck = require(ReplicatedStorage.Shared.Economy.GoalCheck)
@@ -118,6 +119,9 @@ function Goals.start()
 		-- The new host says hello, and tracks owned already count for their goals.
 		Goals.begin(state)
 		happen(state, { kind = "tracks", tracksOwned = TrackShop.owned(state) })
+	end)
+	Door.checkedIn:connect(function(state: PlayerState.State)
+		happen(state, { kind = "checkin" })
 	end)
 	StarDjs.booked:connect(function(state: PlayerState.State, djId: string)
 		happen(state, { kind = "book", djId = djId })

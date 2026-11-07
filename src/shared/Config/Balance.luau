@@ -157,6 +157,18 @@ Balance.Wishes = {
 	collectSeconds = 12, -- a "collect" wish asks for the register once it holds this many seconds of income
 }
 
+-- Guests at the door (Economy/Door, Services/Door; docs/superpowers/specs/2026-11-07-guests-and-staff-design.md).
+-- Starting values, to tune in playtests.
+Balance.Door = {
+	arriveSeconds = 6, -- a new guest joins the queue this often, while the floor has room
+	maxQueue = 6, -- the most guests waiting at once
+	patienceSeconds = 40, -- a guest waits this long, then leaves
+	staySeconds = 240, -- a guest let in dances this long, then goes home
+	feeSeconds = 8, -- the entry fee, in seconds of the floor's income
+	minCapacity = 3, -- a floor always has room for at least this many guests
+	checkInRange = 12, -- studs from the door stand within which the owner can let a guest in
+}
+
 Balance.World = {
 	plotCount = 6, -- one tower per player; a server holds at most 6 (GDD)
 }

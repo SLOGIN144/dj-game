@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Art = require(script.Parent.Art)
+local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Bounds = require(ReplicatedStorage.Shared.Util.Bounds)
 local Builder = require(script.Parent.Builder)
@@ -288,6 +289,50 @@ local function exitDoor(plot: Model, layout: PlotSpace.Layout, at: CFrame, folde
 	doorway(plot, at * exitAt, folder, "Ride down", "Elevator", "Exit")
 end
 
+-- The door stand where the owner lets queuing guests in (Services/Door): a little podium with a lamp
+-- and an owner-only "Let in" prompt.
+local function doorStand(plot: Model, layout: PlotSpace.Layout, at: CFrame, folder: Instance)
+	local door = layout.door
+	if not door then
+		return
+	end
+	local base = at * CFrame.new(door.stand)
+	local stand = Builder.part(
+		"DoorStand",
+		Vector3.new(2.4, 3.4, 1.6),
+		base * CFrame.new(0, 1.9, 0),
+		Color3.fromRGB(30, 28, 40),
+		folder,
+		{ collide = true }
+	)
+	Builder.neon(
+		"DoorStandTop",
+		Vector3.new(2.6, 0.2, 1.8),
+		base * CFrame.new(0, 3.7, 0),
+		Color3.fromRGB(255, 196, 60),
+		folder
+	)
+	Builder.neon(
+		"Rope",
+		Vector3.new(0.2, 0.2, 3.4),
+		base * CFrame.new(1.6, 2.4, -2.2),
+		Color3.fromRGB(190, 30, 50),
+		folder
+	)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "CheckInPrompt"
+	prompt.ActionText = "Let in"
+	prompt.ObjectText = "Door"
+	prompt.HoldDuration = 0
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = Balance.Door.checkInRange
+	prompt.RequiresLineOfSight = false
+	-- Attributes before parenting, so the clients' filter sees them at once.
+	prompt:SetAttribute("OwnerUserId", plot:GetAttribute("OwnerUserId")) -- only the owner sees it
+	prompt:SetAttribute("CheckIn", plotIndex(plot))
+	prompt.Parent = stand
+end
+
 -- Turns the plaza's elevator door on while the plot has an owner.
 local function refreshDoor(plot: Model)
 	local prompt = child(plot, "Door"):FindFirstChild("EnterPrompt", true)
@@ -314,6 +359,7 @@ function PlotView.setLocation(plot: Model, locationId: string)
 	local shell = child(plot, "Shell")
 	buildRoom(shell, locationId, at)
 	exitDoor(plot, layout, at, shell)
+	doorStand(plot, layout, at, shell)
 	placeRegister(plot, layout, at)
 	refreshDoor(plot)
 end

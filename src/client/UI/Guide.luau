@@ -57,6 +57,8 @@ local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (B
 		return nil, nil -- bought in the shop, which pulses on its own
 	elseif (goal.kind == "drop" or goal.kind == "perfect") and blockout then
 		return find(items, blockout.decks.itemId), "Play"
+	elseif goal.kind == "checkin" then
+		return find(plot:FindFirstChild("Shell"), "DoorStand"), "Let in"
 	elseif goal.kind == "book" then
 		local list: { Types.Item } = Items[locationId] or {}
 		for _, item in list do

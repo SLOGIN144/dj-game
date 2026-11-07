@@ -1,0 +1,276 @@
+--!strict
+-- Builds the plaza at server start (concept: docs/concept/grow-a-club/00-plaza-far-view.webp): a round
+-- night plaza with a fountain in the middle, the tower plots on a ring around it facing the fountain,
+-- lamps, benches and trees, the leaderboard billboard to one side, and the city's skyline around it.
+-- Returns the plots in order. Layout numbers are in Config/PlotLayout (plaza, size); the hub rules
+-- they follow (spawn facing your tower, elevator a few seconds away, leaderboard off the spawn line)
+-- are from the vault's Lobby and Hub Design note.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Art = require(script.Parent.Art)
+local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local Builder = require(script.Parent.Builder)
+local NightLook = require(script.Parent.NightLook)
+local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
+local Skyline = require(script.Parent.Skyline)
+
+local Plaza = {}
+
+local rgb = Color3.fromRGB
+local WOOD = rgb(138, 98, 68)
+local IRON = rgb(46, 46, 58)
+local LEAF = rgb(47, 94, 62)
+local LEAF_LIGHT = rgb(55, 107, 70)
+local CONCRETE = rgb(74, 74, 86)
+local PAVING = rgb(62, 60, 72)
+local PAVING_LIGHT = rgb(84, 80, 96)
+local WATER = rgb(40, 120, 200)
+
+local RING = PlotLayout.plaza.ringRadius
+local SLOTS = PlotLayout.plaza.slots
+local GROUND_HALF = RING + 260 -- the ground reaches under the skyline
+
+-- Uses the imported model for a prop if there is one (ServerStorage › Art › street), else the blockout.
+local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Model) -> ())
+	local model = Instance.new("Model")
+	model.Name = id
+	blockout(model)
+	local art = Art.find("street", id)
+	if art then
+		Art.hideBlockout(model)
+		Art.place(art, cframe, model)
+	end
+	model.Parent = parent
+end
+
+local function tree(cframe: CFrame, parent: Instance)
+	prop("street_tree", cframe, parent, function(model)
+		Builder.part(
+			"Planter",
+			Vector3.new(3.4, 1.2, 3.4),
+			cframe * CFrame.new(0, 0.6, 0),
+			CONCRETE,
+			model,
+			{ collide = true }
+		)
+		Builder.part(
+			"Trunk",
+			Vector3.new(5, 0.8, 0.8),
+			cframe * CFrame.new(0, 3.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			rgb(90, 64, 48),
+			model,
+			{ shape = Enum.PartType.Cylinder }
+		)
+		Builder.part(
+			"Crown",
+			Vector3.new(6, 6, 6),
+			cframe * CFrame.new(0, 8, 0),
+			LEAF,
+			model,
+			{ shape = Enum.PartType.Ball }
+		)
+		Builder.part(
+			"Crown",
+			Vector3.new(4, 4, 4),
+			cframe * CFrame.new(-1.8, 7, 0.8),
+			LEAF_LIGHT,
+			model,
+			{ shape = Enum.PartType.Ball }
+		)
+	end)
+end
+
+-- A bench whose seat faces along the cframe's look direction.
+local function bench(cframe: CFrame, parent: Instance)
+	prop("street_bench", cframe, parent, function(model)
+		Builder.part("Seat", Vector3.new(5, 0.3, 1.6), cframe * CFrame.new(0, 1.5, 0), WOOD, model, { collide = true })
+		Builder.part("Back", Vector3.new(5, 1.2, 0.25), cframe * CFrame.new(0, 2.3, 0.75), WOOD, model)
+		for _, x in { -2, 2 } do
+			Builder.part(
+				"Leg",
+				Vector3.new(0.3, 1.5, 1.4),
+				cframe * CFrame.new(x, 0.75, 0),
+				IRON,
+				model,
+				{ collide = true }
+			)
+		end
+	end)
+end
+
+local function lamp(cframe: CFrame, parent: Instance)
+	Builder.part("LampPost", Vector3.new(0.6, 14, 0.6), cframe * CFrame.new(0, 7, 0), IRON, parent, { collide = true })
+	Builder.part("LampHead", Vector3.new(2, 0.6, 2), cframe * CFrame.new(0, 14.3, 0), rgb(255, 186, 110), parent, {
+		material = Enum.Material.Neon,
+		light = { colour = rgb(255, 172, 96), brightness = 1.4, range = 28 },
+	})
+end
+
+-- The leaderboard billboard; its "Screen" part is where Services/Leaderboard draws.
+local function billboard(cframe: CFrame, parent: Instance)
+	prop("street_billboard", cframe, parent, function(model)
+		for _, x in { -6, 6 } do
+			Builder.part(
+				"Post",
+				Vector3.new(0.8, 7, 0.8),
+				cframe * CFrame.new(x, 3.5, 0.4),
+				IRON,
+				model,
+				{ collide = true }
+			)
+		end
+		Builder.part("Frame", Vector3.new(19, 10.5, 1), cframe * CFrame.new(0, 12, 0.4), rgb(26, 26, 40), model)
+		Builder.neon("Edge", Vector3.new(19.4, 0.3, 0.3), cframe * CFrame.new(0, 17.4, 0), rgb(60, 160, 255), model)
+		Builder.neon("Edge", Vector3.new(19.4, 0.3, 0.3), cframe * CFrame.new(0, 6.6, 0), rgb(60, 160, 255), model)
+		Builder.part("Screen", Vector3.new(18, 9.6, 0.2), cframe * CFrame.new(0, 12, -0.15), rgb(14, 14, 26), model)
+	end)
+end
+
+-- The fountain in the middle: a round basin, glowing water, a column and a ring of light.
+local function fountain(parent: Instance)
+	local model = Instance.new("Model")
+	model.Name = "Fountain"
+	local up = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's axis is its X: turn it upright
+	Builder.part("Basin", Vector3.new(2, 24, 24), CFrame.new(0, 1, 0) * up, CONCRETE, model, {
+		shape = Enum.PartType.Cylinder,
+		collide = true,
+	})
+	Builder.part("Water", Vector3.new(0.4, 21, 21), CFrame.new(0, 2.05, 0) * up, WATER, model, {
+		shape = Enum.PartType.Cylinder,
+		material = Enum.Material.Neon,
+		transparency = 0.3,
+	})
+	Builder.part("Column", Vector3.new(6.5, 2.4, 2.4), CFrame.new(0, 5.25, 0) * up, PAVING_LIGHT, model, {
+		shape = Enum.PartType.Cylinder,
+		collide = true,
+	})
+	Builder.part("Bowl", Vector3.new(1, 9, 9), CFrame.new(0, 9, 0) * up, PAVING_LIGHT, model, {
+		shape = Enum.PartType.Cylinder,
+		collide = true,
+	})
+	Builder.part("Spray", Vector3.new(4, 3, 3), CFrame.new(0, 11.5, 0) * up, rgb(150, 210, 255), model, {
+		shape = Enum.PartType.Cylinder,
+		material = Enum.Material.Neon,
+		transparency = 0.4,
+		light = { colour = rgb(120, 190, 255), brightness = 1.6, range = 30 },
+	})
+	Builder.part("LightRing", Vector3.new(0.3, 26, 26), CFrame.new(0, 0.2, 0) * up, rgb(255, 60, 170), model, {
+		shape = Enum.PartType.Cylinder,
+		material = Enum.Material.Neon,
+	})
+	model.Parent = parent
+end
+
+-- A new place's template comes with a baseplate and a spawn in the middle of the plaza.
+local function removeTemplateParts()
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local leftover = workspace:FindFirstChild(name)
+		if leftover then
+			leftover:Destroy()
+		end
+	end
+end
+
+-- Where plot `index` stands: on the ring, its local -Z facing the fountain.
+function Plaza.plotOrigin(index: number): CFrame
+	local angle = (index - 1) * (2 * math.pi / SLOTS)
+	local position = Vector3.new(math.sin(angle) * RING, PlotLayout.size.Y, math.cos(angle) * RING)
+	return CFrame.lookAt(position, Vector3.new(0, PlotLayout.size.Y, 0))
+end
+
+function Plaza.build(): { Model }
+	removeTemplateParts()
+	NightLook.apply()
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Plaza"
+	local plotsFolder = Builder.folder("Plots", folder)
+	local props = Builder.folder("Props", folder)
+
+	Builder.part(
+		"Ground",
+		Vector3.new(GROUND_HALF * 2, 1, GROUND_HALF * 2),
+		CFrame.new(0, -0.5, 0),
+		rgb(24, 26, 30),
+		folder,
+		{
+			collide = true,
+			material = Enum.Material.Asphalt,
+		}
+	)
+	local flat = CFrame.Angles(0, 0, math.rad(90))
+	-- The paved circle the towers stand round, and a lighter inner ring around the fountain.
+	Builder.part(
+		"Paving",
+		Vector3.new(0.1, RING * 2 + 40, RING * 2 + 40),
+		CFrame.new(0, 0.05, 0) * flat,
+		PAVING,
+		folder,
+		{
+			shape = Enum.PartType.Cylinder,
+			material = Enum.Material.Slate,
+		}
+	)
+	Builder.part("InnerRing", Vector3.new(0.12, 60, 60), CFrame.new(0, 0.06, 0) * flat, PAVING_LIGHT, folder, {
+		shape = Enum.PartType.Cylinder,
+		material = Enum.Material.Slate,
+	})
+	fountain(folder)
+
+	local plots = {}
+	for index = 1, math.min(Balance.World.plotCount, SLOTS) do
+		local origin = Plaza.plotOrigin(index)
+		local plot = Instance.new("Model")
+		plot.Name = "Plot" .. index
+		plot:SetAttribute("PlotIndex", index)
+		local size = PlotLayout.size
+		local base = Builder.part("Base", size, origin * CFrame.new(0, -size.Y / 2, 0), rgb(46, 48, 56), plot, {
+			collide = true,
+			material = Enum.Material.Concrete,
+		})
+		-- A model with a PrimaryPart pivots on that part and ignores WorldPivot, so the base carries
+		-- the offset to the origin (the middle of its top face), which everything on the plot uses.
+		base.PivotOffset = base.CFrame:ToObjectSpace(origin)
+		plot.PrimaryPart = base
+		plot.WorldPivot = origin
+		plot.Parent = plotsFolder
+		table.insert(plots, plot)
+	end
+
+	-- Between the plots: a lamp at the front of each gap, a tree further back, and on one gap the
+	-- leaderboard, all clear of the paths from the spawns to the elevators.
+	for gap = 1, SLOTS do
+		local angle = (gap - 0.5) * (2 * math.pi / SLOTS)
+		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
+		local facing = CFrame.lookAt(direction * 80, Vector3.zero)
+		lamp(CFrame.new(direction * 78), props)
+		tree(CFrame.new(direction * (RING + 30)), props)
+		if gap == 1 then
+			billboard(CFrame.lookAt(direction * 66, Vector3.zero), props)
+		else
+			bench(facing * CFrame.new(0, 0, 12), props)
+		end
+	end
+	-- Benches round the fountain, facing it.
+	for i = 0, 5 do
+		local angle = (i + 0.5) * (2 * math.pi / 6)
+		local at = Vector3.new(math.sin(angle) * 22, 0, math.cos(angle) * 22)
+		bench(CFrame.lookAt(at, Vector3.zero), props) -- the seat faces the fountain
+	end
+
+	Skyline.ring(folder, RING + 120)
+	folder.Parent = workspace
+	return plots
+end
+
+-- The billboard's screen part, where the leaderboard draws.
+function Plaza.screen(): BasePart?
+	local plaza = workspace:FindFirstChild("Plaza")
+	local props = if plaza then plaza:FindFirstChild("Props") else nil
+	local board = if props then props:FindFirstChild("street_billboard") else nil
+	local screen = if board then board:FindFirstChild("Screen", true) else nil
+	return if screen and screen:IsA("BasePart") then screen else nil
+end
+
+return Plaza

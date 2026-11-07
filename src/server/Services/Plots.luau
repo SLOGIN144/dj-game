@@ -1,5 +1,5 @@
 --!strict
--- Builds the street, loads each joining player's club (Services/PlayerData), gives them a free
+-- Builds the plaza, loads each joining player's club (Services/PlayerData), gives them a free
 -- plot with everything they had bought, and spawns them on it. When they leave, their club is
 -- saved and the plot is cleared.
 
@@ -10,7 +10,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local PlayerData = require(script.Parent.PlayerData)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotView = require(script.Parent.Parent.World.PlotView)
-local Street = require(script.Parent.Parent.World.Street)
+local Plaza = require(script.Parent.Parent.World.Plaza)
 local Travel = require(script.Parent.Travel)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -68,7 +68,7 @@ local function assign(player: Player, onAssigned: (PlayerState.State) -> ())
 
 	-- A character that already spawned somewhere else is moved to their location.
 	if player.Character then
-		task.spawn(Travel.place, player, Travel.spawnFrame(plot))
+		task.spawn(Travel.place, player, Travel.plazaFrame(plot))
 	end
 end
 
@@ -80,15 +80,15 @@ local function release(player: Player, onReleased: (PlayerState.State) -> ())
 	local snapshot = PlayerState.snapshot(state)
 	task.spawn(PlayerData.save, player.UserId, snapshot, true)
 	onReleased(state)
-	Travel.ejectVisitors(state.plot, player) -- anyone inside their floor goes back to the street
+	Travel.ejectVisitors(state.plot, player) -- anyone on their floor goes back down to the plaza
 	PlotView.clear(state.plot)
 	PlotView.setOwner(state.plot, nil)
 	PlayerState.remove(player)
 end
 
--- Builds the street and the empty plots. Call once, before `start`.
+-- Builds the plaza and the empty plots. Call once, before `start`.
 function Plots.build(): { Model }
-	plots = Street.build()
+	plots = Plaza.build()
 	for _, plot in plots do
 		PlotView.setup(plot)
 	end

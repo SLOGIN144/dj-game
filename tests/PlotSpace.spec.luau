@@ -2,64 +2,59 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
-local Balance = require(Shared.Config.Balance)
 local Blockouts = require(Shared.Config.Blockouts)
+local Locations = require(Shared.Config.Locations)
 local PlotLayout = require(Shared.Config.PlotLayout)
 local PlotSpace = require(Shared.Util.PlotSpace)
 local T = require(script.Parent.TestUtil)
 
--- How far a venue's world reaches from its origin along X: its widest shell part (the sea).
-local function venueReach(locationId: string): number
-	local reach = 0
-	for _, spec in Blockouts[locationId].shell do
-		reach = math.max(reach, math.abs(spec.offset.X) + spec.size.X / 2)
-	end
-	return reach
-end
+local TOWER = PlotLayout.tower
 
 return {
-	["the dorm is a floor behind the door, only Ibiza is reached by the jet"] = function()
-		T.equal(PlotSpace.isVenue("dorm"), true)
-		T.equal(PlotSpace.isDoor("dorm"), true)
-		T.equal(PlotSpace.isVenue("club"), false)
-		T.equal(PlotSpace.isDoor("club"), false)
-		T.equal(PlotSpace.isVenue("ibiza"), true)
-		T.equal(PlotSpace.isDoor("ibiza"), false)
-		T.equal(PlotSpace.isVenue(nil), false)
-		T.equal(PlotSpace.isDoor(nil), false)
+	["floors are numbered from the bottom, in the order of Config/Locations"] = function()
+		T.equal(PlotSpace.floorNumber("frat"), 1)
+		T.equal(PlotSpace.floorNumber(Locations[#Locations].id), #Locations)
+		T.equal(PlotSpace.floorNumber("dorm"), nil, "the old dorm is gone")
 	end,
 
-	["while away at Ibiza, the street keeps the club up"] = function()
-		T.equal(PlotSpace.showcaseFor("ibiza"), "club")
-		T.equal(PlotSpace.showcaseFor("dorm"), nil, "nothing before the first location")
+	["each floor stands one floor height above the last, over the tower's footprint"] = function()
+		local plot = CFrame.new(10, 0.5, -20) * CFrame.Angles(0, math.rad(60), 0)
+		local first = PlotSpace.floorOrigin(plot, 1)
+		local third = PlotSpace.floorOrigin(plot, 3)
+		T.near((third.Position - first.Position).Magnitude, 2 * TOWER.floorHeight, 1e-6)
+		local local1 = plot:PointToObjectSpace(first.Position)
+		T.near(local1.Y, 0, 1e-6)
+		T.near(local1.Z, TOWER.centreZ, 1e-6)
 	end,
 
-	["a venue sets its own layout; a floor behind the door has an arrival spot and an exit"] = function()
-		local ibiza = PlotSpace.layout("ibiza")
-		T.equal(ibiza, Blockouts.ibiza.layout)
-		T.truthy(ibiza.jet ~= nil, "Ibiza has a jet back to the street")
-		local dorm = PlotSpace.layout("dorm")
-		T.equal(dorm, Blockouts.dorm.layout)
-		T.truthy(dorm.exit ~= nil and dorm.jet == nil, "a door floor has an exit, not a jet")
-		local club = PlotSpace.layout("club")
-		T.equal(club.register, PlotLayout.register)
-		T.equal(#club.buttonSlots, #PlotLayout.buttonSlots)
+	["every floor's room fits inside the tower and leaves room for the floor above"] = function()
+		for _, location in Locations do
+			for _, spec in Blockouts[location.id].shell do
+				local top = spec.offset.Y + spec.size.Y / 2
+				T.truthy(top <= TOWER.floorHeight, location.id .. ": the room is lower than a floor")
+				T.truthy(
+					math.abs(spec.offset.X) + spec.size.X / 2 < TOWER.width / 2 + 0.01,
+					location.id .. " fits in width"
+				)
+				T.truthy(
+					math.abs(spec.offset.Z) + spec.size.Z / 2 < TOWER.depth / 2 + 0.01,
+					location.id .. " fits in depth"
+				)
+			end
+		end
 	end,
 
-	["venues never overlap each other or reach the street"] = function()
-		local reach = venueReach("ibiza")
-		local spacing = PlotLayout.venues.spacing.Magnitude
-		T.truthy(spacing >= 2 * reach, string.format("spacing %d, reach %d", spacing, reach))
-		local first = PlotSpace.venueOrigin(1).Position
-		-- The street and its skyline stay within a few hundred studs of the world's origin.
-		T.truthy(first.Magnitude - reach > 1000, "the first venue is far from the street")
-		local last = PlotSpace.venueOrigin(6).Position
-		T.truthy(last.Magnitude < 20000, "even the sixth venue stays where physics is precise")
-		T.truthy(Balance.World.plotCount <= 6, "a venue for every plot")
+	["the elevator stands beside the tower, on the plot"] = function()
+		local e = PlotLayout.elevator
+		T.truthy(e.centre.X - e.size.X / 2 >= TOWER.width / 2, "outside the tower")
+		T.truthy(e.centre.X + e.size.X / 2 <= PlotLayout.size.X / 2, "on the plot")
+		local front = TOWER.centreZ - TOWER.depth / 2
+		T.truthy(e.centre.Z - e.size.Z / 2 >= front - 0.01, "its door is level with or behind the tower's front")
 	end,
 
-	["a location covers its own space size"] = function()
-		T.equal(PlotSpace.size("ibiza"), Vector3.new(140, 60, 140))
-		T.equal(PlotSpace.size(nil), PlotLayout.size, "a free plot covers the plot")
+	["a floor covers the tower's footprint"] = function()
+		local size = PlotSpace.size("frat")
+		T.equal(size.X, TOWER.width)
+		T.equal(size.Z, TOWER.depth)
 	end,
 }

@@ -1,8 +1,8 @@
 --!strict
--- Everything visible on one plot: the spawn, the owner sign, the register, the location's room,
--- the bought items and the button pads. A location built in a venue (Ibiza) puts its room, pads,
--- register and spawn there instead (Shared/Util/PlotSpace), and the street plot keeps the last
--- club up as a showcase. Only the server changes these; they replicate to everyone.
+-- Everything visible on one plot: the spawn, the owner sign, the tower (World/Tower), the current
+-- floor's room on top of it with the bought items, the register and the Move On pad, and the
+-- elevator doors. The room is built at the current floor's height (Shared/Util/PlotSpace); the spawn
+-- stays on the plaza, facing the tower. Only the server changes these; they replicate to everyone.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -11,14 +11,12 @@ local Art = require(script.Parent.Art)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Bounds = require(ReplicatedStorage.Shared.Util.Bounds)
 local Builder = require(script.Parent.Builder)
-local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
-local Building = require(script.Parent.Building)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local PartFactory = require(script.Parent.PartFactory)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
-local StreetProps = require(script.Parent.StreetProps)
+local Tower = require(script.Parent.Tower)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local PlotView = {}
@@ -28,7 +26,7 @@ local REGISTER_TEXT = Color3.fromRGB(120, 255, 160)
 local REGISTER_FULL = Color3.fromRGB(255, 170, 60)
 local POP_IN = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
--- The street plot's own origin (the sign, the walkway, the building, the showcase).
+-- The plot's own origin on the plaza (the sign, the walkway, the tower).
 local function origin(plot: Model): CFrame
 	return plot:GetPivot()
 end
@@ -66,7 +64,7 @@ local function billboard(parent: BasePart, size: Vector2, height: number): Billb
 	return gui
 end
 
--- Defined below with the other door pieces; the street door is built in setup.
+-- Defined below with the other door pieces; the plaza's elevator door is built in setup.
 local doorway: (plot: Model, at: CFrame, folder: Instance, action: string, object: string, kind: string) -> ProximityPrompt
 
 function PlotView.setup(plot: Model)
@@ -109,11 +107,13 @@ function PlotView.setup(plot: Model)
 		post.Parent = plot
 	end
 
-	-- A path from the sidewalk to the room, under the spawn and the buttons.
+	-- A path from the plaza to the tower, under the spawn.
+	local towerFront = PlotLayout.tower.centreZ - PlotLayout.tower.depth / 2
+	local walkLength = towerFront - 0.5 + PlotLayout.size.Z / 2
 	Builder.part(
 		"Walkway",
-		Vector3.new(12, 0.06, PlotLayout.size.Z / 2 - 6),
-		root * CFrame.new(0, 0.03, -PlotLayout.size.Z / 4 - 3),
+		Vector3.new(12, 0.06, walkLength),
+		root * CFrame.new(0, 0.03, -PlotLayout.size.Z / 2 + walkLength / 2),
 		Color3.fromRGB(86, 86, 100),
 		plot,
 		{ material = Enum.Material.Concrete }
@@ -156,16 +156,17 @@ function PlotView.setup(plot: Model)
 		label("Hint", registerGui, UDim2.fromScale(0, 0.65), UDim2.fromScale(1, 0.35), Color3.new(0.86, 0.86, 0.9))
 	hint.Text = "Touch to collect"
 
-	for _, name in { "Shell", "Items", "Pads", "Showcase", "Door" } do
+	for _, name in { "Shell", "Items", "Pads", "Door" } do
 		local folder = Instance.new("Folder")
 		folder.Name = name
 		folder.Parent = plot
 	end
-	-- The building's front door on the street: anyone may go in once the plot has an owner.
-	local doorAt = origin(plot) * CFrame.new(0, 0.5, Buildings.dorm.frontZ - 0.1)
-	doorway(plot, doorAt, child(plot, "Door"), "Enter", "Free plot", "Enter")
+	-- The elevator's door on the plaza: anyone may ride up once the plot has an owner.
+	local elevator = PlotLayout.elevator
+	local doorAt = origin(plot) * CFrame.new(elevator.centre.X, 0, elevator.centre.Z - elevator.size.Z / 2 - 0.3)
+	doorway(plot, doorAt, child(plot, "Door"), "Ride up", "Free plot", "Enter")
 	PlotView.setOwner(plot, nil)
-	PlotView.setBuilding(plot, "free")
+	Tower.show(plot, 0)
 end
 
 -- A location's room into `folder` at `at`: its imported shell model, or its blockout.
@@ -219,15 +220,9 @@ local function buildItem(folder: Instance, locationId: string, item: Types.Item,
 	end
 end
 
--- Puts the register and the spawn where the layout has them, relative to `at`. A floor behind the
--- building's door keeps the spawn on the street (`keepSpawn`): the owner starts outside the door.
-local function placeFixtures(plot: Model, layout: PlotSpace.Layout, at: CFrame, keepSpawn: boolean?)
+-- Puts the register where the layout has it, relative to `at` (the current floor's origin).
+local function placeRegister(plot: Model, layout: PlotSpace.Layout, at: CFrame)
 	PlotView.register(plot):PivotTo(at * CFrame.new(layout.register + Vector3.new(0, 1.5, 0)))
-	if keepSpawn then
-		return
-	end
-	-- Turned to face the room: characters spawn looking the way their spawn does.
-	PlotView.spawn(plot).CFrame = at * CFrame.new(layout.spawn + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.pi, 0)
 end
 
 local DOOR_COLOUR = Color3.fromRGB(150, 90, 255)
@@ -284,60 +279,33 @@ function doorway(
 	return prompt
 end
 
--- The exit door of a floor behind the door, in its room.
+-- The elevator door in the current floor's room, which takes anyone back down to the plaza.
 local function exitDoor(plot: Model, layout: PlotSpace.Layout, at: CFrame, folder: Instance)
 	local exitAt = layout.exit
 	if not exitAt then
 		return
 	end
-	doorway(plot, at * CFrame.new(exitAt) * CFrame.Angles(0, math.pi, 0), folder, "Exit", "Back to the street", "Exit")
+	doorway(plot, at * exitAt, folder, "Ride down", "Elevator", "Exit")
 end
 
--- Turns the street door on while the plot has an owner whose floor is behind it.
+-- Turns the plaza's elevator door on while the plot has an owner.
 local function refreshDoor(plot: Model)
 	local prompt = child(plot, "Door"):FindFirstChild("EnterPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = plot:GetAttribute("OwnerUserId") ~= nil and PlotSpace.isDoor(PlotSpace.locationId(plot))
+		prompt.Enabled = plot:GetAttribute("OwnerUserId") ~= nil and PlotSpace.locationId(plot) ~= nil
 	end
 end
 
--- The jet at a venue that flies its owner back to the street (Services/Travel handles the prompt).
-local function venueJet(plot: Model, layout: PlotSpace.Layout, at: CFrame, folder: Instance)
-	local jetAt = layout.jet
-	if not jetAt then
-		return
-	end
-	local cframe = at * CFrame.new(jetAt)
-	StreetProps.jet(cframe, folder)
-	local door = Instance.new("Part")
-	door.Name = "JetDoor"
-	door.Anchored = true
-	door.CanCollide = false
-	door.Transparency = 1
-	door.Size = Vector3.new(2, 2, 2)
-	door.CFrame = cframe * CFrame.new(-11, 3, -6)
-	door.Parent = folder
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "TravelPrompt"
-	prompt.ActionText = "Fly to the city"
-	prompt.ObjectText = "Private jet"
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("Travel", "street")
-	prompt:SetAttribute("OwnerUserId", plot:GetAttribute("OwnerUserId")) -- clients hide it from everyone else
-	prompt.Parent = door
-end
-
--- Sets the plot up for a location: the building on the street, the room (on the plot, or at the
--- plot's venue), the register and the spawn where the location has them, and while the room is
--- away at the venue, the last club left standing on the street. Items and pads start empty;
--- Plots and Shop add the bought items and the buttons.
+-- Sets the plot up for a floor: the tower below it (World/Tower), its room at the floor's height,
+-- the elevator door inside and the register. Items and pads start empty; Plots and Shop add the
+-- bought items and the Move On pad.
 function PlotView.setLocation(plot: Model, locationId: string)
+	local number = PlotSpace.floorNumber(locationId) or 1
 	-- The origin first: clients read it when LocationId changes.
-	local venue = PlotSpace.isVenue(locationId)
-	plot:SetAttribute("SpaceOrigin", if venue then PlotSpace.venueOrigin(plotIndex(plot)) else nil)
+	plot:SetAttribute("SpaceOrigin", PlotSpace.floorOrigin(origin(plot), number))
 	plot:SetAttribute("LocationId", locationId)
-	PlotView.setBuilding(plot, locationId)
+	plot:SetAttribute("Floor", number)
+	Tower.show(plot, number)
 	child(plot, "Items"):ClearAllChildren()
 	child(plot, "Pads"):ClearAllChildren()
 
@@ -345,38 +313,9 @@ function PlotView.setLocation(plot: Model, locationId: string)
 	local layout = PlotSpace.layout(locationId)
 	local shell = child(plot, "Shell")
 	buildRoom(shell, locationId, at)
-	local door = PlotSpace.isDoor(locationId)
-	if venue then
-		venueJet(plot, layout, at, shell)
-	end
-	if door then
-		exitDoor(plot, layout, at, shell)
-	end
-
-	local showcase = child(plot, "Showcase")
-	showcase:ClearAllChildren()
-	local shown = if venue then PlotSpace.showcaseFor(locationId) else nil
-	if shown then
-		local room = Instance.new("Folder")
-		room.Name = "Room"
-		room.Parent = showcase
-		buildRoom(room, shown, origin(plot))
-		local items: { Types.Item } = Items[shown] or {}
-		for _, item in items do
-			-- The register works where the owner is; a second one on the street would only confuse.
-			if item.feature ~= "register" then
-				buildItem(showcase, shown, item, origin(plot), false)
-			end
-		end
-	end
-	placeFixtures(plot, layout, at, door)
+	exitDoor(plot, layout, at, shell)
+	placeRegister(plot, layout, at)
 	refreshDoor(plot)
-end
-
--- The building behind the room, for a location or "free" (Config/Buildings).
-function PlotView.setBuilding(plot: Model, stageId: string)
-	local index = plot:GetAttribute("PlotIndex")
-	Building.show(plot, stageId, if typeof(index) == "number" then index * 31 else 1)
 end
 
 function PlotView.setOwner(plot: Model, player: Player?)
@@ -385,7 +324,7 @@ function PlotView.setOwner(plot: Model, player: Player?)
 	owner.Text = if player then player.DisplayName .. "'s Club" else "Free plot"
 	local prompt = child(plot, "Door"):FindFirstChild("EnterPrompt", true)
 	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.ObjectText = if player then player.DisplayName .. "'s club" else "Free plot"
+		prompt.ObjectText = if player then player.DisplayName .. "'s tower" else "Free plot"
 	end
 	refreshDoor(plot)
 end
@@ -410,19 +349,21 @@ function PlotView.showItem(plot: Model, locationId: string, itemId: string, anim
 	end
 end
 
--- Removes the room, the items, the pads and the showcase, the plot's state attributes, puts the
--- register and the spawn back on the street and empties the register label.
+-- Removes the room, the items, the pads and the plot's state attributes, takes the tower down to a
+-- free plot's foundation and empties the register.
 function PlotView.clear(plot: Model)
-	for _, name in { "Shell", "Items", "Pads", "Showcase" } do
+	for _, name in { "Shell", "Items", "Pads" } do
 		PartFactory.clearTerrain(child(plot, name))
 		child(plot, name):ClearAllChildren()
 	end
-	for _, attribute in { "LocationId", "SpaceOrigin", "Guests", "Boost", "BoostEndsAt", "SpeakerBlown", "StarDj" } do
+	for _, attribute in
+		{ "LocationId", "SpaceOrigin", "Floor", "Guests", "Boost", "BoostEndsAt", "SpeakerBlown", "StarDj" }
+	do
 		plot:SetAttribute(attribute, nil)
 	end
-	placeFixtures(plot, PlotSpace.layout(nil), origin(plot))
+	placeRegister(plot, PlotSpace.layout(nil), PlotSpace.floorOrigin(origin(plot), 1))
 	PlotView.setRegister(plot, 0, false)
-	PlotView.setBuilding(plot, "free")
+	Tower.show(plot, 0)
 	refreshDoor(plot)
 end
 

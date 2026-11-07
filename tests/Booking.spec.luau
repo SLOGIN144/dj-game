@@ -26,10 +26,10 @@ end
 
 return {
 	["a DJ is bookable from their own location on, never before"] = function()
-		T.equal(Booking.isUnlocked(KIKO, "dorm"), false)
+		T.equal(Booking.isUnlocked(KIKO, "laundromat"), false)
 		T.equal(Booking.isUnlocked(KIKO, "house"), true)
-		T.equal(Booking.isUnlocked(KIKO, "ibiza"), true, "they carry over")
-		T.equal(Booking.isUnlocked(MIRA, "club"), false)
+		T.equal(Booking.isUnlocked(KIKO, "karaoke"), true, "they carry over")
+		T.equal(Booking.isUnlocked(MIRA, "neon"), false)
 	end,
 
 	["a booking goes ahead when nothing stands in the way"] = function()
@@ -37,7 +37,7 @@ return {
 	end,
 
 	["each thing that stands in the way is named"] = function()
-		T.equal(Booking.refusal(KIKO, situation({ locationId = "dorm" })), "locked")
+		T.equal(Booking.refusal(KIKO, situation({ locationId = "frat" })), "locked")
 		T.equal(Booking.refusal(KIKO, situation({ hasBoard = false })), "noBoard")
 		T.equal(Booking.refusal(KIKO, situation({ owned = false })), "notOwned")
 		T.equal(Booking.refusal(KIKO, situation({ playing = true })), "playing")
@@ -47,6 +47,6 @@ return {
 	end,
 
 	["the board explains a locked DJ with their location's name"] = function()
-		T.equal(Booking.explain("locked", MIRA), "Unlocks at the Ibiza Beach Club")
+		T.equal(Booking.explain("locked", MIRA), "Unlocks at the Karaoke")
 	end,
 }

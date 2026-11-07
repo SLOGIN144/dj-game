@@ -9,7 +9,7 @@ local Locations = require(Shared.Config.Locations)
 local StarDjs = require(Shared.Config.StarDjs)
 local T = require(script.Parent.TestUtil)
 
-local DORM = Goals.dorm
+local FRAT = Goals.frat
 
 local function ids(goals: { any }): string
 	local list = {}
@@ -25,7 +25,7 @@ return {
 		for _, location in Locations do
 			local host = Goals[location.id]
 			T.truthy(host, "a host for " .. location.id)
-			T.truthy(#host.goals >= 3 and #host.goals <= 5, "3-5 goals")
+			T.truthy(#host.goals >= 2 and #host.goals <= 5, "2-5 goals")
 			for _, goal in host.goals do
 				T.truthy(not seen[goal.id], "unique id " .. goal.id)
 				seen[goal.id] = true
@@ -50,25 +50,25 @@ return {
 	end,
 
 	["collecting finishes the collect goal"] = function()
-		T.equal(ids(GoalCheck.advance(DORM, {}, {}, { kind = "collect" })), "dorm_collect")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, {}, { kind = "collect" })), "frat_collect")
 	end,
 
 	["buying only counts for the goal's own item"] = function()
-		T.equal(ids(GoalCheck.advance(DORM, {}, {}, { kind = "buy", itemId = "dorm_lamp" })), "")
-		T.equal(ids(GoalCheck.advance(DORM, {}, {}, { kind = "buy", itemId = "dorm_speaker" })), "dorm_speaker")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, {}, { kind = "buy", itemId = "frat_lounge" })), "")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, {}, { kind = "buy", itemId = "frat_speakers" })), "frat_speakers")
 	end,
 
 	["catching a drop finishes the drop goal"] = function()
-		T.equal(ids(GoalCheck.advance(DORM, {}, {}, { kind = "drop" })), "dorm_drop")
+		T.equal(ids(GoalCheck.advance(FRAT, {}, {}, { kind = "drop" })), "frat_drop")
 	end,
 
 	["a finished goal never pays twice"] = function()
-		T.equal(ids(GoalCheck.advance(DORM, { dorm_collect = true }, {}, { kind = "collect" })), "")
+		T.equal(ids(GoalCheck.advance(FRAT, { frat_collect = true }, {}, { kind = "collect" })), "")
 	end,
 
-	["the dorm is done once all of Max's goals are"] = function()
-		T.equal(GoalCheck.allDone(DORM, { dorm_collect = true, dorm_speaker = true }), false)
-		T.equal(GoalCheck.allDone(DORM, { dorm_collect = true, dorm_speaker = true, dorm_drop = true }), true)
+	["the frat club is done once all of Max's goals are"] = function()
+		T.equal(GoalCheck.allDone(FRAT, { frat_collect = true, frat_speakers = true }), false)
+		T.equal(GoalCheck.allDone(FRAT, { frat_collect = true, frat_speakers = true, frat_drop = true }), true)
 	end,
 
 	["counted goals finish on their last count and show how far along they are"] = function()
@@ -83,15 +83,15 @@ return {
 	end,
 
 	["owning tracks counts what the player owns, not purchases"] = function()
-		local club = Goals.club
-		T.equal(ids(GoalCheck.advance(club, {}, {}, { kind = "tracks", tracksOwned = 4 })), "")
-		T.equal(ids(GoalCheck.advance(club, {}, {}, { kind = "tracks", tracksOwned = 5 })), "club_tracks")
-		T.equal(GoalCheck.count(club.goals[2], {}, 7), 5, "never past the goal")
+		local warehouse = Goals.warehouse
+		T.equal(ids(GoalCheck.advance(warehouse, {}, {}, { kind = "tracks", tracksOwned = 4 })), "")
+		T.equal(ids(GoalCheck.advance(warehouse, {}, {}, { kind = "tracks", tracksOwned = 5 })), "warehouse_tracks")
+		T.equal(GoalCheck.count(warehouse.goals[1], {}, 7), 5, "never past the goal")
 	end,
 
 	["booking counts any DJ, or only the goal's own one"] = function()
 		T.equal(ids(GoalCheck.advance(Goals.house, {}, {}, { kind = "book", djId = "dj_kiko" })), "house_book")
-		T.equal(ids(GoalCheck.advance(Goals.ibiza, {}, {}, { kind = "book", djId = "dj_kiko" })), "")
-		T.equal(ids(GoalCheck.advance(Goals.ibiza, {}, {}, { kind = "book", djId = "dj_mira" })), "ibiza_book")
+		T.equal(ids(GoalCheck.advance(Goals.karaoke, {}, {}, { kind = "book", djId = "dj_kiko" })), "")
+		T.equal(ids(GoalCheck.advance(Goals.karaoke, {}, {}, { kind = "book", djId = "dj_mira" })), "karaoke_book")
 	end,
 }

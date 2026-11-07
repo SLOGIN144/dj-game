@@ -109,16 +109,16 @@ return {
 		end
 	end,
 
-	["about ten hours from the dorm to a finished Ibiza"] = function()
+	["about seven and a half hours to the top of floor 10"] = function()
 		local minutes = 0
 		for _, location in Locations do
 			minutes += Balance.Pricing.locations[location.id].minutes
 		end
-		T.truthy(minutes >= 8 * 60 and minutes <= 12 * 60, tostring(minutes))
+		T.truthy(minutes >= 6 * 60 and minutes <= 9 * 60, tostring(minutes))
 	end,
 
 	["a new player can afford the first paid button"] = function()
-		T.truthy(Pricing.effects("dorm")[Items.dorm[2].id].cost <= Balance.Start.cash)
+		T.truthy(Pricing.effects("frat")[Items.frat[2].id].cost <= Balance.Start.cash)
 	end,
 
 	-- Register
@@ -140,16 +140,16 @@ return {
 
 	-- Unlocks
 	["buttons show the next items not bought yet, in order"] = function()
-		local shown = Unlocks.visible("dorm", boughtFirst("dorm", 2))
+		local shown = Unlocks.visible("frat", boughtFirst("frat", 2))
 		T.equal(#shown, Balance.Buttons.visible)
-		T.equal(shown[1].id, Items.dorm[3].id)
+		T.equal(shown[1].id, Items.frat[3].id)
 	end,
 
 	["only a shown button can be bought"] = function()
-		local bought = boughtFirst("dorm", 1)
-		T.equal(Unlocks.canBuy("dorm", bought, Items.dorm[2].id), true)
-		T.equal(Unlocks.canBuy("dorm", bought, Items.dorm[#Items.dorm].id), false)
-		T.equal(Unlocks.canBuy("dorm", bought, Items.dorm[1].id), false)
+		local bought = boughtFirst("frat", 1)
+		T.equal(Unlocks.canBuy("frat", bought, Items.frat[2].id), true)
+		T.equal(Unlocks.canBuy("frat", bought, Items.frat[#Items.frat].id), false)
+		T.equal(Unlocks.canBuy("frat", bought, Items.frat[1].id), false)
 	end,
 
 	["bought tracks, boosts and a blown speaker change the income"] = function()
@@ -174,17 +174,17 @@ return {
 	end,
 
 	-- Crowd
-	["the crowd grows from none to the location's maximum as the dorm is built"] = function()
-		T.equal(Crowd.count("dorm", 0), 0, "an empty room")
-		T.equal(Crowd.count("dorm", Income.perSecond("dorm", boughtFirst("dorm", 1))), 0, "just the laptop")
-		T.equal(Crowd.count("dorm", Income.perSecond("dorm", boughtFirst("dorm", #Items.dorm))), 5, "everything")
+	["the crowd grows from none to the floor's maximum as the frat club is built"] = function()
+		T.equal(Crowd.count("frat", 0), 0, "an empty room")
+		T.equal(Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", 1))), 0, "just the laptop")
+		T.equal(Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", #Items.frat))), 6, "everything")
 		local previous = 0
-		for count = 1, #Items.dorm do
-			local guests = Crowd.count("dorm", Income.perSecond("dorm", boughtFirst("dorm", count)))
+		for count = 1, #Items.frat do
+			local guests = Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", count)))
 			T.truthy(guests >= previous, "never fewer guests after a purchase")
 			previous = guests
 		end
-		T.equal(Crowd.count("dorm", 1e9), 5, "capped at the range")
+		T.equal(Crowd.count("frat", 1e9), 6, "capped at the range")
 	end,
 
 	["every location's crowd starts at its minimum and ends at its maximum"] = function()
@@ -196,10 +196,10 @@ return {
 	end,
 
 	["a location is complete once every item is bought"] = function()
-		T.equal(Unlocks.isComplete("dorm", boughtFirst("dorm", #Items.dorm - 1)), false)
-		T.equal(Unlocks.isComplete("dorm", boughtFirst("dorm", #Items.dorm)), true)
-		T.equal(Unlocks.nextLocation("dorm"), "house")
-		T.equal(Unlocks.nextLocation("club"), "ibiza")
-		T.equal(Unlocks.nextLocation("ibiza"), nil, "the world tour comes later")
+		T.equal(Unlocks.isComplete("frat", boughtFirst("frat", #Items.frat - 1)), false)
+		T.equal(Unlocks.isComplete("frat", boughtFirst("frat", #Items.frat)), true)
+		T.equal(Unlocks.nextLocation("frat"), "garage")
+		T.equal(Unlocks.nextLocation("neon"), "karaoke")
+		T.equal(Unlocks.nextLocation("karaoke"), nil, "more floors come in updates")
 	end,
 }

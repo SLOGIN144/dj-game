@@ -1,13 +1,13 @@
 --!strict
 -- Checks that the content config fits together: every location has its items, room, host,
--- pacing and building, and every id points at something real.
+-- pacing and outside look, and every id points at something real.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Balance = require(Shared.Config.Balance)
 local Blockouts = require(Shared.Config.Blockouts)
-local Buildings = require(Shared.Config.Buildings)
+local Floors = require(Shared.Config.Blockouts.Floors)
 local Goals = require(Shared.Config.Goals)
 local Items = require(Shared.Config.Items)
 local Locations = require(Shared.Config.Locations)
@@ -26,7 +26,7 @@ local function itemIndex(locationId: string, itemId: string): number?
 end
 
 return {
-	["every location has items, a room, a host, pacing and a building"] = function()
+	["every floor has items, a room, a host, pacing and an outside"] = function()
 		local seen = {}
 		for _, location in Locations do
 			local id = location.id
@@ -36,7 +36,7 @@ return {
 			T.truthy(Blockouts[id], "a blockout for " .. id)
 			T.truthy(Goals[id], "a host for " .. id)
 			T.truthy(Balance.Pricing.locations[id], "pacing for " .. id)
-			T.truthy(Buildings[id], "a building stage for " .. id)
+			T.truthy(Floors[id], "an inside and outside look for " .. id)
 			T.truthy(#location.lights > 0 and location.lights[1] == location.colour, "lights start with the colour")
 			T.truthy(location.guests.min <= location.guests.max, "guest range")
 			T.truthy(#location.events > 0, "at least one event")
@@ -155,7 +155,7 @@ return {
 			if layout then
 				T.truthy(#layout.buttonSlots >= Balance.Buttons.visible, location.id)
 			end
-			T.truthy(location.space == "plot" or layout ~= nil, "a venue sets its own layout: " .. location.id)
+			T.truthy(layout ~= nil and layout.exit ~= nil, "every floor has an elevator door: " .. location.id)
 		end
 	end,
 

@@ -1,5 +1,5 @@
 --!strict
--- The street's night look (GDD: visual style and lighting): a dark sky, soft purple haze, bloom on
+-- The plaza's night look (GDD: visual style and lighting): a dark sky, soft purple haze, bloom on
 -- the neon and a little extra contrast and colour. Game scripts can't write the lighting mode
 -- (LightingStyle, PrioritizeLightingQuality), so it lives in the place. A new place's template
 -- brings its own effects, and two Atmospheres or Blooms fight, so those go.

@@ -28,7 +28,7 @@ local CONFETTI_PER_COLOUR = 28
 local CONFETTI_HEIGHT = 9 -- studs above the dance floor
 local VIEW_DISTANCE = 220 -- studs within which a plot's drop payoffs fire
 local LATE = 0.4 -- seconds after a drop it still fires (a frame hitch shouldn't skip it)
-local FX_FOLDERS = { "Items", "Showcase" }
+local FX_FOLDERS = { "Items" }
 local WHITE = Color3.new(1, 1, 1)
 local ROCKET = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local LOW_SHARE = 0.4 -- particles drawn with low graphics, as a share of the full count
@@ -182,7 +182,7 @@ local function firework(part: BasePart, colour: Color3, audible: boolean)
 	end)
 end
 
--- Fires every feature payoff the plot has bought (and its street showcase), for one drop. Their
+-- Fires every feature payoff the plot has bought, for one drop. Their
 -- sounds only play for the club whose music you hear.
 local function dropPayoffs(plot: Model)
 	local here = PlotMusic.listening() == plot

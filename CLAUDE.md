@@ -5,7 +5,9 @@ Roblox DJ club tycoon: build your club button by button, from a dorm room to an 
 
 ## Current focus
 
-Milestone 1 (tycoon prototype): the dorm. Step 1 (tooling, track data, Track Tagger) is done and the 7 tracks are tagged. Steps 2–6 are written, but steps 3–6 haven't run in Roblox yet.
+**Grow a Club (2026-11-07, branch `grow-a-club`):** Filip redesigned the game: each player grows one tower on a round plaza, every finished floor builds a new one on top. The plan is `docs/superpowers/specs/2026-11-07-grow-a-club-design.md` and it overrides the GDD where they differ (the GDD isn't rewritten yet). Done: the plaza, 10 floors as room-kit blockouts, sealed shells, the elevator, Move On stacking, the B shop buying at once. The old street, dorm, rooms, jet and truck are gone (still on `prototype`). Next: the playtest with Filip, then real shell models in Blender. `tools/cloud/simulate.luau` still expects the old street and is broken.
+
+Before Grow a Club, Milestone 1 (tycoon prototype): the dorm. Step 1 (tooling, track data, Track Tagger) is done and the 7 tracks are tagged. Steps 2–6 are written, but steps 3–6 haven't run in Roblox yet.
 On 2026-11-04 Filip asked for the whole game to be finished while he slept. That autonomous run went on to Milestone 2's content as a prototype: Move on, the house party, the club, Ibiza and the jet, star DJs, the VIP and photographer events, the leaderboard and settings. That whole version is on the branch `prototype`; the dorm-only version is on `prototype-m1`. Every decision Filip still has to OK, including save schema v2, is in `docs/decisions.md`.
 Next: run `docs/studio-checklist.md` in Studio and fix what breaks, then Filip reviews `docs/decisions.md` and playtests. The old timing-set prototype is under the git tag `set-prototype`.
 Art references live in `docs/concept/`. The model sheets for every model are on the Claude Design canvas, and `docs/art-pipeline.md` explains how imported models replace the blockouts.

@@ -1,6 +1,6 @@
 --!strict
 -- A Studio-only check of the live map against the real movement numbers (Util/MapRules has the
--- rules, Config/MapCheck the numbers). It covers the street and every room that's built. To run it,
+-- rules, Config/MapCheck the numbers). It covers the plaza (with the towers) and every room that's built. To run it,
 -- on the Server during Play: workspace:SetAttribute("MapCheck", os.clock())
 -- The report goes to the Output, one line per finding, and ends with "[MapCheck] done".
 
@@ -34,7 +34,7 @@ local function solidRay(): RaycastParams
 	return params
 end
 
--- `skipShells`: a room's shell is a region of its own, so the street doesn't count it again.
+-- `skipShells`: a room's shell is a region of its own, so the plaza doesn't count it again.
 local function solidParts(root: Instance, skipShells: boolean?): { BasePart }
 	local parts = {}
 	for _, item in root:GetDescendants() do
@@ -335,12 +335,12 @@ end
 
 local function regions(): { Region }
 	local list: { Region } = {}
-	local street = workspace:FindFirstChild("Street")
-	if not street then
+	local plaza = workspace:FindFirstChild("Plaza")
+	if not plaza then
 		return list
 	end
-	local ground = street:FindFirstChild("Ground") :: BasePart?
-	local plots = street:FindFirstChild("Plots")
+	local ground = plaza:FindFirstChild("Ground") :: BasePart?
+	local plots = plaza:FindFirstChild("Plots")
 	local starts: { Vector3 } = {}
 	if plots then
 		for _, plot in plots:GetChildren() do
@@ -351,14 +351,15 @@ local function regions(): { Region }
 		end
 	end
 	if ground then
-		local half = ground.Size / 2
+		-- The plaza out to the backs of the plots; the skyline beyond is only backdrop.
+		local half = Config.plazaHalf
 		table.insert(list, {
-			name = "street",
-			min = Vector3.new(ground.Position.X - half.X, -2, ground.Position.Z - half.Z),
-			max = Vector3.new(ground.Position.X + half.X, 60, ground.Position.Z + half.Z),
-			step = Config.stepStreet,
+			name = "plaza",
+			min = Vector3.new(ground.Position.X - half, -2, ground.Position.Z - half),
+			max = Vector3.new(ground.Position.X + half, Config.plazaHeight, ground.Position.Z + half),
+			step = Config.stepPlaza,
 			starts = starts,
-			parts = solidParts(street, true),
+			parts = solidParts(plaza, true),
 		})
 	end
 	if plots then

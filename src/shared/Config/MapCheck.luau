@@ -12,9 +12,13 @@ return {
 	agentHeight = 5,
 	agentWidth = 2, -- guess: a default character's shoulders
 
-	-- Grid sizes for the search, in studs: fine in rooms, coarse on the big street.
+	-- Grid sizes for the search, in studs: fine in rooms, coarse on the big plaza.
 	stepRoom = 2,
-	stepStreet = 4,
+	stepPlaza = 4,
+	-- The plaza region: out to the backs of the plots (Config/PlotLayout: ring 110 + half a plot 36,
+	-- plus a margin), and up past a 10-floor tower with its crane (10 × 16 + 30).
+	plazaHalf = 160,
+	plazaHeight = 200,
 	surfacesPerColumn = 6, -- floors stacked over one spot before the search stops looking
 
 	-- What counts as a finding.
@@ -27,8 +31,8 @@ return {
 	sightClosed = 8, -- guess: a median view shorter than this feels shut in
 	sightOpen = 350, -- guess: a median view longer than this has nothing to look at
 
-	-- What each space must show from its start. The GDD wants the jet in sight from the street's start.
-	landmarks = { street = { "Airstrip" } },
+	-- What each space must show from its start: the fountain, the plaza's centre (vault: Lobby and Hub Design).
+	landmarks = { plaza = { "Fountain" } },
 
 	guesses = {
 		"safety",

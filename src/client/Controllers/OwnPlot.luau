@@ -10,8 +10,8 @@ function OwnPlot.get(): Model?
 	if typeof(index) ~= "number" then
 		return nil
 	end
-	local street = workspace:FindFirstChild("Street")
-	local plots = if street then street:FindFirstChild("Plots") else nil
+	local plaza = workspace:FindFirstChild("Plaza")
+	local plots = if plaza then plaza:FindFirstChild("Plots") else nil
 	local plot = if plots then plots:FindFirstChild("Plot" .. tostring(index)) else nil
 	return if plot and plot:IsA("Model") then plot else nil
 end
@@ -24,7 +24,7 @@ function OwnPlot.wait(): Model
 		player:GetAttributeChangedSignal("PlotIndex"):Wait()
 		index = player:GetAttribute("PlotIndex")
 	end
-	local plots = workspace:WaitForChild("Street"):WaitForChild("Plots")
+	local plots = workspace:WaitForChild("Plaza"):WaitForChild("Plots")
 	return plots:WaitForChild("Plot" .. tostring(index)) :: Model
 end
 

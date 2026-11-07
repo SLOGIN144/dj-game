@@ -1,10 +1,8 @@
 --!strict
 -- The sky and light where the player is (GDD: visual style and lighting). The server sets the
--- street's night look for everyone (World/NightLook). While this client's camera is inside a
--- location's room (or the club a plot keeps on the street while its owner is away), or at a
--- venue, Lighting blends to that location's look (Config/Skies: the dorm's purple, the club's
--- deep blue, Ibiza's sunset), and back to the night on leaving. Lighting changes made on a
--- client only affect that client.
+-- plaza's night look for everyone (World/NightLook). While this client's camera is inside a tower's
+-- top floor, Lighting blends to that floor's look (Config/Skies), and back to the night on leaving.
+-- Lighting changes made on a client only affect that client.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,9 +18,9 @@ local Skies = require(ReplicatedStorage.Shared.Config.Skies)
 local Ambience = {}
 
 local BLEND = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local VENUE_REACH = 700 -- studs from a venue's origin that count as being there (beach and sea too)
 local CHECK_EVERY = 0.25
 local ROOM_MARGIN = 1 -- studs around a room's walls that still count as inside
+local ROOM_ABOVE = 12 -- the rooms have no ceiling: a camera this far above the walls still counts as inside
 
 type Look = { lighting: { [string]: any }, haze: { [string]: any }, grade: { [string]: any } }
 
@@ -108,6 +106,8 @@ local function insideRoom(locationId: string, origin: CFrame, position: Vector3)
 		and at.X <= room.high.X + ROOM_MARGIN
 		and at.Z >= room.low.Z - ROOM_MARGIN
 		and at.Z <= room.high.Z + ROOM_MARGIN
+		and at.Y >= room.low.Y - ROOM_MARGIN
+		and at.Y <= room.high.Y + ROOM_ABOVE
 end
 
 local function skyOf(locationId: string?): string?
@@ -115,22 +115,14 @@ local function skyOf(locationId: string?): string?
 	return if location then location.sky else nil
 end
 
--- The look for where the camera is: a venue's, a room's, or nil for the street's night.
+-- The look for where the camera is: a floor's, or nil for the plaza's night.
 local function skyHere(position: Vector3): string?
 	for _, plot in PlotMixes.plots() do
 		local locationId = PlotSpace.locationId(plot)
 		if not locationId then
 			continue
 		end
-		if PlotSpace.away(plot) then
-			if (position - PlotSpace.origin(plot).Position).Magnitude <= VENUE_REACH then
-				return skyOf(locationId)
-			end
-			local shown = PlotSpace.showcaseFor(locationId)
-			if shown and insideRoom(shown, plot:GetPivot(), position) then
-				return skyOf(shown)
-			end
-		elseif insideRoom(locationId, plot:GetPivot(), position) then
+		if insideRoom(locationId, PlotSpace.origin(plot), position) then
 			return skyOf(locationId)
 		end
 	end

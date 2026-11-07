@@ -43,19 +43,19 @@ return {
 	end,
 
 	["a crate costs more further into the career, and the gold crate more than the street one"] = function()
-		T.truthy(Crates.price(STREET, "house") < Crates.price(STREET, "club"))
-		T.truthy(Crates.price(STREET, "club") < Crates.price(STREET, "ibiza"))
-		T.truthy(Crates.price(STREET, "club") < Crates.price(GOLD, "club"))
+		T.truthy(Crates.price(STREET, "house") < Crates.price(STREET, "warehouse"))
+		T.truthy(Crates.price(STREET, "warehouse") < Crates.price(STREET, "karaoke"))
+		T.truthy(Crates.price(STREET, "warehouse") < Crates.price(GOLD, "warehouse"))
 	end,
 
 	["a crate only gives DJs unlocked by the player's location"] = function()
-		T.equal(ids(Crates.pool("dorm")), "")
+		T.equal(ids(Crates.pool("frat")), "")
 		T.equal(ids(Crates.pool("house")), "dj_dusty", "the starter is not in the crates")
-		T.truthy(#Crates.pool("ibiza") == #StarDjs - 1, "everyone but the starter by Ibiza")
+		T.truthy(#Crates.pool("karaoke") == #StarDjs - 1, "everyone but the starter by the top floor")
 	end,
 
 	["the roll follows the odds: a low roll is common, a high one legendary"] = function()
-		local pool = Crates.pool("ibiza")
+		local pool = Crates.pool("karaoke")
 		local common = Crates.roll(STREET, pool, dice(0, 0)) :: any
 		T.equal(common.rarity, "common")
 		local legendary = Crates.roll(STREET, pool, dice(0.9999, 0)) :: any
@@ -65,7 +65,7 @@ return {
 	end,
 
 	["within a rarity the DJ is picked evenly"] = function()
-		local pool = Crates.pool("ibiza")
+		local pool = Crates.pool("karaoke")
 		local first = Crates.roll(STREET, pool, dice(0.8, 0)) :: any -- a rare one
 		local last = Crates.roll(STREET, pool, dice(0.8, 0.9999)) :: any
 		T.equal(first.id, "dj_tamsin")

@@ -1,8 +1,8 @@
 --!strict
--- Where a plot's current location is built: on the plot by the street, or at the plot's own
--- venue far from it (Ibiza, reached by the jet). The server mirrors a venue's origin on the plot
--- as its "SpaceOrigin" attribute. Everything that places or looks for a location's things (the
--- room, buttons, register, guests, decks, lights) goes through here, so it works the same in both.
+-- Where a plot's current floor is: floors stack up the plot's tower (Config/PlotLayout.tower), the
+-- newest one on top, and the floor you play on is always the newest. The server mirrors the current
+-- floor's origin on the plot as its "SpaceOrigin" attribute. Everything that places or looks for a
+-- floor's things (the room, the register, guests, decks, lights) goes through here.
 
 local Blockouts = require(script.Parent.Parent.Config.Blockouts)
 local Locations = require(script.Parent.Parent.Config.Locations)
@@ -12,14 +12,16 @@ local Types = require(script.Parent.Parent.Types)
 
 local PlotSpace = {}
 
--- Where the buttons, the register and the spawn go, relative to the location's origin, and for a
--- venue, its jet back to the street.
+local TOWER = PlotLayout.tower
+-- How far above a floor's surface still counts as "on the floor": its walls and a jump.
+local FLOOR_REACH = TOWER.wallHeight + 4
+
+-- Where the buttons, the register, the arrival spot and the elevator door go, relative to a floor's origin.
 export type Layout = {
 	buttonSlots: { Vector3 },
 	register: Vector3,
 	spawn: Vector3,
-	jet: Vector3?,
-	exit: Vector3?,
+	exit: CFrame?,
 }
 
 function PlotSpace.location(locationId: string?): Types.Location?
@@ -31,45 +33,32 @@ function PlotSpace.location(locationId: string?): Types.Location?
 	return nil
 end
 
--- The plot's current location, or nil while the plot is free.
+-- The floor's number, from 1 at the bottom, or nil for an unknown id.
+function PlotSpace.floorNumber(locationId: string?): number?
+	for index, location in Locations do
+		if location.id == locationId then
+			return index
+		end
+	end
+	return nil
+end
+
+-- The plot's current floor, or nil while the plot is free.
 function PlotSpace.locationId(plot: Model): string?
 	local id = plot:GetAttribute("LocationId")
 	return if typeof(id) == "string" then id else nil
 end
 
--- Whether the location is built in a venue of its own rather than on the plot.
-function PlotSpace.isVenue(locationId: string?): boolean
-	local location = PlotSpace.location(locationId)
-	return location ~= nil and location.space == "venue"
+-- The origin of floor `number` on a plot whose own origin is `plotOrigin`: the centre of the
+-- tower's footprint at that floor's level.
+function PlotSpace.floorOrigin(plotOrigin: CFrame, number: number): CFrame
+	return plotOrigin * CFrame.new(0, (number - 1) * TOWER.floorHeight, TOWER.centreZ)
 end
 
--- Whether the location is a floor behind the building's door (anyone may enter it) rather than
--- a venue reached by the jet.
-function PlotSpace.isDoor(locationId: string?): boolean
-	local location = PlotSpace.location(locationId)
-	return location ~= nil and location.space == "venue" and location.door == true
-end
-
--- Where the venue of the plot with this index goes: far from the street, one beside the other.
-function PlotSpace.venueOrigin(plotIndex: number): CFrame
-	return CFrame.new(PlotLayout.venues.start + PlotLayout.venues.spacing * (plotIndex - 1))
-end
-
--- The origin of the plot's current location: its venue's, or the plot's own.
+-- The origin of the plot's current floor (or of the first floor while the plot is free).
 function PlotSpace.origin(plot: Model): CFrame
-	local venue = plot:GetAttribute("SpaceOrigin")
-	return if typeof(venue) == "CFrame" then venue else plot:GetPivot()
-end
-
--- Whether the plot's location is built away from the street right now (a floor behind the door or a
--- jet venue).
-function PlotSpace.away(plot: Model): boolean
-	return typeof(plot:GetAttribute("SpaceOrigin")) == "CFrame"
-end
-
--- Whether the plot's location is a jet venue (Ibiza) the owner is away at.
-function PlotSpace.jetAway(plot: Model): boolean
-	return PlotSpace.away(plot) and not PlotSpace.isDoor(PlotSpace.locationId(plot))
+	local origin = plot:GetAttribute("SpaceOrigin")
+	return if typeof(origin) == "CFrame" then origin else PlotSpace.floorOrigin(plot:GetPivot(), 1)
 end
 
 function PlotSpace.layout(locationId: string?): Layout
@@ -77,47 +66,36 @@ function PlotSpace.layout(locationId: string?): Layout
 	if blockout and blockout.layout then
 		return blockout.layout
 	end
-	return { buttonSlots = PlotLayout.buttonSlots, register = PlotLayout.register, spawn = PlotLayout.spawn }
+	return {
+		buttonSlots = PlotLayout.buttonSlots,
+		register = PlotLayout.register,
+		spawn = Vector3.zero,
+	}
 end
 
--- The footprint (X by Z) the location covers around its origin.
-function PlotSpace.size(locationId: string?): Vector3
-	local location = PlotSpace.location(locationId)
-	return if location then location.spaceSize else PlotLayout.size
+-- The footprint (X by Z) a floor covers around its origin: the tower's.
+function PlotSpace.size(_locationId: string?): Vector3
+	return Vector3.new(TOWER.width, TOWER.floorHeight, TOWER.depth)
 end
 
--- Studs from `position` to the plot's current location: 0 inside it.
+-- Studs from `position` to the plot's current floor: 0 inside it. Below the floor or far above it
+-- counts as outside, so the plaza under a tall tower isn't "on" its top floor.
 function PlotSpace.distance(plot: Model, position: Vector3): number
-	return PlotArea.distance(PlotSpace.origin(plot), position, PlotSpace.size(PlotSpace.locationId(plot)))
+	local origin = PlotSpace.origin(plot)
+	local flat = PlotArea.distance(origin, position, PlotSpace.size(nil))
+	local height = origin:PointToObjectSpace(position).Y
+	local vertical = if height < -1 then -1 - height elseif height > FLOOR_REACH then height - FLOOR_REACH else 0
+	return math.sqrt(flat * flat + vertical * vertical)
 end
 
 function PlotSpace.contains(plot: Model, position: Vector3): boolean
 	return PlotSpace.distance(plot, position) <= 0
 end
 
--- Studs to the nearest place the plot's mix plays: its location, and while that is away at the
--- venue, the plot itself too (the building on the street keeps the last club open).
+-- Studs to the nearest place the plot's mix is heard: its current floor, or the plot on the plaza
+-- (the tower's base), so people walking past hear the party upstairs.
 function PlotSpace.hearingDistance(plot: Model, position: Vector3): number
-	local distance = PlotSpace.distance(plot, position)
-	if PlotSpace.away(plot) then
-		distance = math.min(distance, PlotArea.distance(plot:GetPivot(), position))
-	end
-	return distance
-end
-
--- The last location before `locationId` that is built on the plot: what the street shows while
--- the owner is away at a venue.
-function PlotSpace.showcaseFor(locationId: string): string?
-	local last = nil
-	for _, location in Locations do
-		if location.id == locationId then
-			return last
-		end
-		if location.space == "plot" then
-			last = location.id
-		end
-	end
-	return nil
+	return math.min(PlotSpace.distance(plot, position), PlotArea.distance(plot:GetPivot(), position))
 end
 
 return PlotSpace

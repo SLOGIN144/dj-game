@@ -1,6 +1,6 @@
 --!strict
--- The city around the street: dark towers with a few lit windows, neon roof edges and red aircraft
--- lights, far enough out that they're only ever backdrop (docs/concept/street.webp). The same
+-- The city around the plaza: dark towers with a few lit windows, neon roof edges and red aircraft
+-- lights, far enough out that they're only ever backdrop. The same
 -- seed builds the same skyline on every server.
 
 local Builder = require(script.Parent.Builder)
@@ -13,7 +13,7 @@ local COOL = Color3.fromRGB(150, 190, 255)
 local NEON = { Color3.fromRGB(255, 80, 200), Color3.fromRGB(60, 160, 255), Color3.fromRGB(150, 90, 255) }
 local RED = Color3.fromRGB(255, 50, 60)
 
--- One tower whose street-facing side looks along `facing` (a unit vector on the ground).
+-- One tower whose plaza-facing side looks along `facing` (a unit vector on the ground).
 local function tower(random: Random, base: Vector3, facing: Vector3, parent: Instance)
 	local width = random:NextNumber(16, 34)
 	local depth = random:NextNumber(16, 30)
@@ -28,7 +28,7 @@ local function tower(random: Random, base: Vector3, facing: Vector3, parent: Ins
 		parent
 	)
 
-	-- A few lit windows on the side facing the street.
+	-- A few lit windows on the side facing the plaza.
 	local front = frame * CFrame.new(0, 0, -depth / 2 - 0.05)
 	for _ = 1, random:NextInteger(4, 9) do
 		local x = random:NextNumber(-width / 2 + 2, width / 2 - 2)
@@ -46,26 +46,18 @@ local function tower(random: Random, base: Vector3, facing: Vector3, parent: Ins
 	end
 end
 
--- Towers in a band around the street's ground (`length` along X, `depth` along Z, centred on
--- the origin), plus a farther band past the airstrip at +X.
-function Skyline.build(parent: Instance, length: number, depth: number, airstripEnd: number)
+-- A ring of towers round the plaza, from `radius` outwards, each facing the middle.
+function Skyline.ring(parent: Instance, radius: number)
 	local folder = Builder.folder("Skyline", parent)
 	local random = Random.new(SEED)
-	local halfLength, halfDepth = length / 2, depth / 2
-
-	for _, side in { 1, -1 } do
-		local x = -halfLength - 120
-		while x < airstripEnd + 60 do
-			local z = side * (halfDepth + random:NextNumber(30, 90))
-			tower(random, Vector3.new(x, 0, z), Vector3.new(0, 0, -side), folder)
-			x += random:NextNumber(26, 40)
+	for _, band in { 0, 70 } do
+		local angle = random:NextNumber(0, 0.2)
+		while angle < 2 * math.pi do
+			local distance = radius + band + random:NextNumber(0, 40)
+			local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
+			tower(random, direction * distance, -direction, folder)
+			angle += random:NextNumber(32, 46) / distance
 		end
-	end
-	local z = -halfDepth
-	while z < halfDepth do
-		tower(random, Vector3.new(-halfLength - random:NextNumber(40, 100), 0, z), Vector3.new(1, 0, 0), folder)
-		tower(random, Vector3.new(airstripEnd + random:NextNumber(60, 140), 0, z), Vector3.new(-1, 0, 0), folder)
-		z += random:NextNumber(28, 42)
 	end
 end
 

@@ -19,7 +19,6 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(script.Parent.Shop)
 local StarDjs = require(script.Parent.StarDjs)
 local TrackShop = require(script.Parent.TrackShop)
-local Travel = require(script.Parent.Travel)
 
 local Goals = {}
 
@@ -122,12 +121,6 @@ function Goals.start()
 	end)
 	StarDjs.booked:connect(function(state: PlayerState.State, djId: string)
 		happen(state, { kind = "book", djId = djId })
-	end)
-	Travel.locked:connect(function(state: PlayerState.State)
-		local host = GoalsConfig[state.locationId]
-		if host and host.lines.jetLocked then
-			say(state, host.lines.jetLocked)
-		end
 	end)
 end
 

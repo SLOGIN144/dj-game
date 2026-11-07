@@ -68,7 +68,7 @@ local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (B
 	return nil, nil
 end
 
--- What to point at: outside a floor behind the door, the door; inside, Move On, else the first goal
+-- What to point at: off the current floor, the elevator door on the plaza; on it, Move On, else the first goal
 -- with a target. (Buying has nothing in the world to point at: the shop button pulses until the
 -- first purchase.)
 local function target(plot: Model, position: Vector3?): (BasePart?, string?)
@@ -76,8 +76,8 @@ local function target(plot: Model, position: Vector3?): (BasePart?, string?)
 	if not locationId then
 		return nil, nil
 	end
-	if PlotSpace.isDoor(locationId) and position and not PlotSpace.contains(plot, position) then
-		return find(plot:FindFirstChild("Door"), "DoorPanel"), "Go inside"
+	if position and not PlotSpace.contains(plot, position) then
+		return find(plot:FindFirstChild("Door"), "DoorPanel"), "Ride up"
 	end
 	local moveOn = find(plot:FindFirstChild("Pads"), "Pad_MoveOn")
 	if moveOn then

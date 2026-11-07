@@ -1,16 +1,36 @@
 --!strict
--- Where things sit on every plot, in studs, relative to the plot's origin (centre of its base's
--- top face). Local -Z points at the street; the room stands in the back half.
+-- Where things sit on every tower plot, in studs, relative to the plot's origin (the centre of its
+-- base's top face). Local -Z points at the plaza's fountain; the tower stands in the back half
+-- (docs/superpowers/specs/2026-11-07-grow-a-club-design.md).
 
 return {
-	size = Vector3.new(80, 0.5, 80),
-	spawn = Vector3.new(0, 0, -32),
-	sign = Vector3.new(-25, 3.4, -37), -- to the side, so it never blocks the view into the room
-	register = Vector3.new(12, 0, -22),
-	buttonSlots = { Vector3.new(-7, 0, -14), Vector3.new(0, 0, -14), Vector3.new(7, 0, -14) },
+	size = Vector3.new(72, 0.5, 72), -- the plot's base
+	-- The tower: every floor has the same footprint and height, so floors stack cleanly. Floor 1's
+	-- floor is the plot's top; floor n's is (n - 1) × floorHeight above it. The room inside a floor
+	-- is `width - 2 × wall` by `depth - 2 × wall`, with walls `wallHeight` high and no ceiling.
+	tower = {
+		width = 48, -- along X
+		depth = 40, -- along Z
+		centreZ = 10, -- the footprint's centre, behind the plot's middle
+		floorHeight = 16,
+		wallHeight = 14, -- the floor above's slab fills the rest
+		wall = 1,
+	},
+	-- The glass elevator on the outside of the tower, at its front right as seen from the plaza
+	-- (+X): a shaft `size` wide, its centre at `centre` on the plot (y = 0).
+	elevator = {
+		centre = Vector3.new(29, 0, -4),
+		size = Vector3.new(9, 0, 9),
+	},
+	spawn = Vector3.new(0, 0, -24), -- in front of the tower, facing it
+	sign = Vector3.new(-22, 3.4, -30), -- the owner's sign, at the plot's front left
+	register = Vector3.new(-18, 0, -14), -- relative to the current floor's origin (see PlotSpace)
+	buttonSlots = { Vector3.new(-8, 0, -12), Vector3.new(0, 0, -12), Vector3.new(8, 0, -12) },
 	padSize = 5, -- width and depth of a button pad
-	moveOnSlot = 2, -- the button slot the Move On pad takes once a location is finished
-	-- Venues (Ibiza) are far from the street, out of sight of it: the first plot's at `start`,
-	-- each next one `spacing` further on. World positions, not plot-relative.
-	venues = { start = Vector3.new(3000, 0, 0), spacing = Vector3.new(900, 0, 0) },
+	moveOnSlot = 2, -- the button slot the Move On pad takes once a floor is finished
+	-- The plaza: the plots stand on a ring around the fountain, facing it.
+	plaza = {
+		ringRadius = 110, -- from the fountain to a plot's centre
+		slots = 6,
+	},
 }

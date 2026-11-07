@@ -11,7 +11,7 @@ local STALE = 300
 
 return {
 	-- SaveSchema
-	["a new player starts with the starting cash, the dorm and the starter tracks"] = function()
+	["a new player starts with the starting cash, the first floor and the starter tracks"] = function()
 		local data = SaveSchema.migrate(nil)
 		T.equal(data.version, SaveSchema.VERSION)
 		T.equal(data.cash, Balance.Start.cash)
@@ -25,19 +25,19 @@ return {
 			version = 1,
 			cash = 1234.5,
 			totalEarned = 9000,
-			location = "dorm",
-			boughtItems = { "dorm_laptop", "dorm_lamp", "dorm_speaker" },
+			location = "frat",
+			boughtItems = { "frat_booth", "frat_speakers", "frat_lounge" },
 			ownedTracks = { "until_sunrise", "london_loves", "neon_ruins" },
-			goalsDone = { "dorm_collect" },
+			goalsDone = { "frat_collect" },
 			register = 42.25,
 			stats = { perfectDrops = 3, goodDrops = 1, eventsDone = 2, playSeconds = 600 },
 		}
 		local data = SaveSchema.migrate(saved)
 		T.equal(data.cash, 1234.5)
 		T.equal(data.totalEarned, 9000)
-		T.equal(table.concat(data.boughtItems, ","), "dorm_laptop,dorm_lamp,dorm_speaker")
+		T.equal(table.concat(data.boughtItems, ","), "frat_booth,frat_speakers,frat_lounge")
 		T.equal(table.concat(data.ownedTracks, ","), "until_sunrise,london_loves,neon_ruins")
-		T.equal(table.concat(data.goalsDone, ","), "dorm_collect")
+		T.equal(table.concat(data.goalsDone, ","), "frat_collect")
 		T.equal(data.register, 42.25)
 		T.equal(data.stats.perfectDrops, 3)
 		T.equal(data.stats.playSeconds, 600)
@@ -49,27 +49,26 @@ return {
 			cash = -50,
 			totalEarned = 0 / 0,
 			location = "moon_base",
-			boughtItems = { "dorm_laptop", "dorm_laptop", "dorm_rocket", 7 :: any },
+			boughtItems = { "frat_booth", "frat_booth", "frat_rocket", 7 :: any },
 			ownedTracks = { "not_a_track", "neon_ruins" },
-			goalsDone = { "dorm_drop", "fly_to_the_moon" },
+			goalsDone = { "frat_drop", "fly_to_the_moon" },
 			stats = { perfectDrops = "lots" },
 		})
 		T.equal(data.cash, 0, "never negative")
 		T.equal(data.totalEarned, 0, "NaN falls back")
 		T.equal(data.location, Balance.Start.locationId, "unknown location")
-		T.equal(table.concat(data.boughtItems, ","), "dorm_laptop")
+		T.equal(table.concat(data.boughtItems, ","), "frat_booth")
 		T.truthy(table.find(data.ownedTracks, "neon_ruins"), "a known track stays")
 		T.equal(table.find(data.ownedTracks, "not_a_track"), nil)
 		for _, trackId in Balance.Start.tracks do
 			T.truthy(table.find(data.ownedTracks, trackId), "starter tracks are always owned")
 		end
-		T.equal(table.concat(data.goalsDone, ","), "dorm_drop")
+		T.equal(table.concat(data.goalsDone, ","), "frat_drop")
 		T.equal(data.stats.perfectDrops, 0)
 	end,
 
 	["a version 1 save loads with no goal progress, rested DJs and full volume"] = function()
-		local data =
-			SaveSchema.migrate({ version = 1, cash = 10, location = "house", boughtItems = { "house_djtable" } })
+		local data = SaveSchema.migrate({ version = 1, cash = 10, location = "house", boughtItems = { "house_booth" } })
 		T.equal(data.version, SaveSchema.VERSION)
 		T.equal(data.location, "house")
 		T.equal(next(data.goalProgress), nil)
@@ -82,12 +81,12 @@ return {
 		local data = SaveSchema.migrate({
 			version = 2,
 			location = "house",
-			goalProgress = { house_perfect = 2.7, dorm_drop = 1, made_up = 4, house_fix = -3 },
+			goalProgress = { house_perfect = 2.7, frat_drop = 1, made_up = 4, house_fix = -3 },
 			djRestUntil = { dj_kiko = 1800000000, dj_nobody = 5 },
 			settings = { masterVolume = 0 / 0, musicVolume = 0.4, sfxVolume = 7, lowGraphics = "yes" },
 		})
 		T.equal(data.goalProgress.house_perfect, 2, "whole counts")
-		T.equal(data.goalProgress.dorm_drop, nil, "another location's goal")
+		T.equal(data.goalProgress.frat_drop, nil, "another location's goal")
 		T.equal(data.goalProgress.made_up, nil)
 		T.equal(data.goalProgress.house_fix, 0, "never negative")
 		T.equal(data.djRestUntil.dj_kiko, 1800000000)

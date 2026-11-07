@@ -1,5 +1,5 @@
 --!strict
--- Server entry point: builds the street, then starts the services and hands out plots.
+-- Server entry point: builds the plaza, then starts the services and hands out plots.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -21,7 +21,7 @@ local TrackShop = require(script.Parent.Services.TrackShop)
 local Travel = require(script.Parent.Services.Travel)
 local Wishes = require(script.Parent.Services.Wishes)
 local MapChecker = require(script.Parent.World.MapChecker)
-local StreetProps = require(script.Parent.World.StreetProps)
+local Plaza = require(script.Parent.World.Plaza)
 
 Remotes.createAll() -- before anything: clients wait for every remote when they start
 local plots = Plots.build()
@@ -40,7 +40,7 @@ Crates.start()
 Settings.start()
 DevTools.start()
 MapChecker.start()
-Leaderboard.start(StreetProps.screen(workspace:WaitForChild("Street")))
+Leaderboard.start(Plaza.screen())
 Plots.start(function(state)
 	Shop.refresh(state)
 	Music.begin(state)

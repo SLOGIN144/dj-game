@@ -1,8 +1,8 @@
 --!strict
--- Moving on (GDD: locations). Once every button of a location is bought, the Move On pad appears
--- (Services/Shop); stepping on it opens the next location: the building grows to its next stage,
--- the next room opens on the plot (or the venue opens, for Ibiza) and building starts again with
--- pricier parts that pay more. Cash, tracks, star DJs and finished goals carry over.
+-- Moving on (docs/superpowers/specs/2026-11-07-grow-a-club-design.md). Once every upgrade of a floor
+-- is bought, the Move On pad appears (Services/Shop); stepping on it builds the next floor on top of
+-- the tower: the finished floor is sealed into its outside shell and keeps paying, and building starts
+-- again with pricier parts that pay more. Cash, tracks, star DJs and finished goals carry over.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -34,9 +34,7 @@ function Progression.moveOn(state: PlayerState.State)
 		return
 	end
 	moving[player] = true
-	local text = if location.space == "venue" and not location.door
-		then "Flying to " .. location.name .. "..."
-		else "Moving on to the " .. location.name .. "..."
+	local text = string.format("Building floor %d: %s...", PlotSpace.floorNumber(nextId) or 0, location.name)
 	Travel.move(player, text, function(): CFrame?
 		if PlayerState.get(player) ~= state then
 			return nil -- they left while the screen faded
@@ -53,8 +51,8 @@ function Progression.moveOn(state: PlayerState.State)
 		Shop.refresh(state)
 		Progression.moved:fire(state, fromId)
 		task.spawn(PlayerData.save, player.UserId, PlayerState.snapshot(state), false)
-		return Travel.landingFrame(state.plot)
-	end, if location.space == "venue" and not location.door then "jet" else "moveOn")
+		return Travel.floorFrame(state.plot)
+	end, "moveOn")
 	moving[player] = nil
 end
 

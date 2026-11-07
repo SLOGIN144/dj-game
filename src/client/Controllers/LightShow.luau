@@ -4,8 +4,7 @@
 -- drop, and a white blast on the drop's first beat. It runs for every plot in view from the
 -- replicated plan, so visitors see the same show. Parts are found by their "LightRole" attribute
 -- (set from PartSpec.lightRole); lights a player hasn't bought don't exist, so they stay dark.
--- Spots with a beam (moving heads, lasers) sweep it across the room on the beat. While a plot's
--- location is away at its venue, the club left on the street (its showcase) keeps the show too.
+-- Spots with a beam (moving heads, lasers) sweep it across the room on the beat.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,7 +27,7 @@ local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local SWEEP_PAN = math.rad(24) -- how far a moving head swings either side on a drop
 local SWEEP_TILT = math.rad(9)
-local FOLDERS = { "Items", "Showcase" }
+local FOLDERS = { "Items" }
 
 local SECTION_INTENSITY: { [Types.SectionKind]: number } = {
 	intro = 0.35,
@@ -47,7 +46,6 @@ type LightPart = {
 	brightness: number, -- the light's own brightness, as built
 	beam: Beam?, -- a light beam out of it (moving heads, lasers)
 	beamBrightness: number,
-	showcase: boolean, -- part of the club left on the street, not the current location
 	wall: LedWall.Wall?, -- the picture on an LED wall
 	foundAt: number,
 	pivot: CFrame?, -- the disco ball's or moving head's resting CFrame
@@ -91,7 +89,6 @@ local function scan(plot: Model, entry: PlotLights)
 						beam = beam,
 						beamBrightness = if beam then beam.Brightness else 1,
 						wall = if role == "wall" then LedWall.build(descendant) else nil,
-						showcase = name == "Showcase",
 						foundAt = os.clock(),
 					}
 					entry.known[descendant] = item
@@ -224,16 +221,14 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 		return colours[1]
 	end
 	local colours = palette(locationId)
-	local showcaseColours = palette(if locationId then PlotSpace.showcaseFor(locationId) else nil)
 	local colour = wash(colours)
-	local showcaseColour = wash(showcaseColours)
 
 	for _, item in entry.parts do
 		if item.part.Parent == nil then
 			entry.dirty = true -- gone (moved on, or streamed out): rescan next frame
 			continue
 		end
-		local amount, tint = 1, if item.showcase then showcaseColour else colour
+		local amount, tint = 1, colour
 		local role = item.role
 		if role == "led" then
 			amount = 0.35 + 0.65 * intensity * (0.6 + 0.4 * kick)
@@ -284,7 +279,7 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 					kick = kick,
 					intensity = intensity,
 					drop = kind == "drop",
-					colours = if item.showcase then showcaseColours else colours,
+					colours = colours,
 					blast = blast,
 				})
 			end

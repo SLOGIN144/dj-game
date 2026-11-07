@@ -1,7 +1,7 @@
 --!strict
--- The board on the street (GDD: multiplayer and social): it ranks the players in this server by
+-- The board on the plaza (GDD: multiplayer and social): it ranks the players in this server by
 -- total cash earned, with the location each one has reached. It draws on the billboard's screen
--- at the near end of the street (World/StreetProps). The same number shows in Roblox's player list
+-- on the plaza, between two towers (World/Plaza). The same number shows in Roblox's player list
 -- ("leaderstats"). A global leaderboard comes later.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,7 +55,7 @@ end
 -- Draws the board on `screen` and keeps it up to date.
 function Leaderboard.start(screen: BasePart?)
 	if not screen then
-		warn("[Leaderboard] no billboard screen on the street")
+		warn("[Leaderboard] no billboard screen on the plaza")
 		return
 	end
 	local gui = Instance.new("SurfaceGui")

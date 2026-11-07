@@ -55,9 +55,6 @@ export type Item = {
 	replaces: string?, -- an item of the same location this one takes the place of (its parts are hidden)
 }
 
--- Where a location is built: on the plot by the street, or in a venue of its own (reached by the jet).
-export type Space = "plot" | "venue"
-
 -- Club events (GDD: club life). speaker: a speaker blows and has to be fixed; vip: a VIP waits
 -- at the entrance to be greeted; photographer: a photographer by the decks wants a caught drop.
 export type EventKind = "speaker" | "vip" | "photographer"
@@ -68,13 +65,8 @@ export type Location = {
 	colour: Color3, -- neon accent for this location's UI and lights
 	lights: { Color3 }, -- the light show's palette; the first is the location's own colour
 	guests: { min: number, max: number }, -- guests shown, from no income to a finished location
-	space: Space,
-	-- A floor behind the building's door: built in the plot's own space like a venue, but entered through the
-	-- door by anyone and left by its exit door; the owner's spawn stays on the street. No jet.
-	door: boolean?,
-	spaceSize: Vector3, -- the area the location's music and events cover, around its origin
 	events: { EventKind }, -- the club events that can happen here
-	sky: string?, -- a look from Config/Skies while the camera is in the location's room or venue
+	sky: string?, -- a look from Config/Skies while the camera is in the location's room
 }
 
 -- How rare a star DJ is: it sets which crates they come out of and how often (Config/Crates).
@@ -104,7 +96,7 @@ export type StarDjHat = "bucket" | "sun" | "visor"
 export type LightRole = "led" | "speaker" | "spot" | "disco" | "screen" | "neon" | "wall"
 
 -- One blockout part, placed relative to a plot's origin (centre of the plot base's top face,
--- local -Z towards the street).
+-- local -Z towards the plaza).
 export type PartSpec = {
 	size: Vector3,
 	offset: Vector3, -- centre of the part
@@ -130,7 +122,7 @@ export type PartSpec = {
 export type DropFx = "confetti" | "co2" | "fireworks"
 
 -- A location's look: the room that's always there, what each bought item adds, and where the
--- guests, the decks and the event props are. Positions are relative to the plot origin.
+-- guests, the decks and the event props are. Positions are relative to the floor's origin (PlotSpace).
 export type Blockout = {
 	shell: { PartSpec },
 	items: { [string]: { PartSpec } },
@@ -149,13 +141,9 @@ export type Blockout = {
 		photographer: Vector3?,
 	},
 	speakerItem: string?, -- the item the blown speaker event happens to
-	-- Where an ordered item goes, when its glowing outline shouldn't be the box of all its parts
-	-- (a strip that runs round the walls, lights in two corners): bottom centre and size, in plot space.
-	placements: { [string]: { at: Vector3, size: Vector3 } }?,
-	-- Where the buttons, the register and the spawn go, when not where Config/PlotLayout says,
-	-- and for a venue, where its jet back to the street stands (nose towards -X). For a floor behind a door,
-	-- `spawn` is where one arrives inside and `exit` is where its exit door stands.
-	layout: { buttonSlots: { Vector3 }, register: Vector3, spawn: Vector3, jet: Vector3?, exit: Vector3? }?,
+	-- Where the buttons and the register go, when not where Config/PlotLayout says. `spawn` is where one
+	-- arrives from the elevator and `exit` where the elevator door stands, facing out of the room.
+	layout: { buttonSlots: { Vector3 }, register: Vector3, spawn: Vector3, exit: CFrame }?,
 }
 
 -- What a goal counts: collecting from the register, buying a given item, catching a drop
@@ -186,7 +174,6 @@ export type Host = {
 		speakerFixed: string,
 		vip: string?, -- when a VIP arrives
 		photographer: string?, -- when a photographer turns up
-		jetLocked: string?, -- when the player asks for the jet before they've earned it
 	},
 }
 

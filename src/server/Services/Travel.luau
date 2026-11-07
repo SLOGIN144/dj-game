@@ -1,62 +1,50 @@
 --!strict
--- Moving an owner's character between the street and their location (GDD: plots). The gate at
--- the end of the street flies an owner whose location is a venue (Ibiza) there, and the jet at the
--- venue flies them back; moving on also lands them at the new location. While the character
--- moves, their screen fades (client UI/Fade), so a room appearing or a jump far away isn't seen.
+-- Moving characters between the plaza and a tower's top floor (docs/superpowers/specs/2026-11-07-
+-- grow-a-club-design.md). The glass elevator at a tower's base takes anyone up to its owner's newest
+-- floor, and the elevator door in that floor's room takes them back down; moving on also lands the
+-- owner in the new floor. While a character moves, their screen fades (client UI/Fade) and the cabin
+-- rides up or down the shaft, so everyone on the plaza sees the elevator move.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
-local PlayerState = require(script.Parent.PlayerState)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local Tower = require(script.Parent.Parent.World.Tower)
 
 local Travel = {}
 
--- Fires (state) when someone without a venue asks the jet to fly them (their host says why).
-Travel.locked = Signal.new()
-
 local FADE_SECONDS = 0.7 -- the client's fade to dark; the character moves once it's dark
 local STREAM_TIMEOUT = 6 -- seconds to wait for the destination to stream in, with streaming on
+local RIDE_SECONDS = 2.4 -- the cabin's trip up or down the shaft
 
 local busy: { [Player]: boolean } = {}
 
--- Where a character lands at the plot's location: on its spawn, facing the room.
-function Travel.spawnFrame(plot: Model): CFrame
+-- Where a character lands on the plaza: on the plot's spawn, facing its tower.
+function Travel.plazaFrame(plot: Model): CFrame
 	local spawn = plot:FindFirstChild("Spawn")
 	if spawn and spawn:IsA("BasePart") then
 		return spawn.CFrame * CFrame.new(0, 3.2, 0)
 	end
-	return PlotSpace.origin(plot) * CFrame.new(0, 4, 0)
-end
-
--- Where a character lands on the street: in front of the plot, facing its building.
-function Travel.streetFrame(plot: Model): CFrame
 	return plot:GetPivot() * CFrame.new(PlotLayout.spawn + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, math.pi, 0)
 end
 
--- Where a character lands inside the plot's current floor behind the door: its arrival spot, facing
--- the room.
+-- Where a character lands in the plot's current floor: just out of the elevator, facing the room.
 function Travel.floorFrame(plot: Model): CFrame
 	local layout = PlotSpace.layout(PlotSpace.locationId(plot))
-	return PlotSpace.origin(plot) * CFrame.new(layout.spawn + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, math.pi, 0)
+	local origin = PlotSpace.origin(plot)
+	local at = origin * (layout.spawn + Vector3.new(0, 3.2, 0))
+	local centre = origin * Vector3.new(0, layout.spawn.Y + 3.2, 0)
+	return CFrame.lookAt(at, centre)
 end
 
--- Where the owner lands after moving on: inside a floor behind the door, else on the plot's spawn.
-function Travel.landingFrame(plot: Model): CFrame
-	if PlotSpace.isDoor(PlotSpace.locationId(plot)) then
-		return Travel.floorFrame(plot)
-	end
-	return Travel.spawnFrame(plot)
-end
-
--- The plot with this index, if the street has it.
+-- The plot with this index, if the plaza has it.
 local function plotByIndex(index: unknown): Model?
-	local street = workspace:FindFirstChild("Street")
-	local plots = if street then street:FindFirstChild("Plots") else nil
+	local plaza = workspace:FindFirstChild("Plaza")
+	local plots = if plaza then plaza:FindFirstChild("Plots") else nil
 	local plot = if plots and typeof(index) == "number" then plots:FindFirstChild("Plot" .. index) else nil
 	return if plot and plot:IsA("Model") then plot else nil
 end
@@ -87,6 +75,35 @@ function Travel.place(player: Player, target: CFrame)
 	end
 end
 
+-- Rides the plot's elevator cabin to `height` studs above the plot (0 is the plaza), so everyone
+-- sees it move. Doesn't yield.
+local function ride(plot: Model, height: number)
+	local cabin = Tower.cabin(plot)
+	local floor = if cabin then cabin.PrimaryPart else nil
+	if not cabin or not floor then
+		return
+	end
+	local target = plot:GetPivot() * CFrame.new(PlotLayout.elevator.centre + Vector3.new(0, height + 0.2, 0))
+	-- Tween a value and pivot the whole cabin along with it.
+	local value = Instance.new("CFrameValue")
+	value.Value = floor.CFrame
+	value:GetPropertyChangedSignal("Value"):Connect(function()
+		if cabin.Parent then
+			cabin:PivotTo(value.Value)
+		end
+	end)
+	local tween = TweenService:Create(value, TweenInfo.new(RIDE_SECONDS, Enum.EasingStyle.Sine), { Value = target })
+	tween.Completed:Connect(function()
+		value:Destroy()
+	end)
+	tween:Play()
+end
+
+-- The current floor's height above the plot.
+local function floorHeight(plot: Model): number
+	return plot:GetPivot():PointToObjectSpace(PlotSpace.origin(plot).Position).Y
+end
+
 -- Fades the player's screen to `text` with an optional `sound` (Config/Sounds), runs `prepare`
 -- while it's dark (it returns where the character goes, or nil to stay put), moves the character
 -- there and fades back in. Yields. Returns false if the player is already on their way somewhere.
@@ -113,11 +130,11 @@ function Travel.move(player: Player, text: string, prepare: () -> CFrame?, sound
 	return true
 end
 
--- Moves everyone but `except` who is inside the plot's floor out to the street in front of the
--- building, before the floor is cleared (the owner moves on or leaves). Yields until they're out.
+-- Moves everyone but `except` who is on the plot's current floor down to the plaza, before the floor
+-- is cleared (the owner moves on or leaves). Yields until they're out.
 function Travel.ejectVisitors(plot: Model, except: Player?)
-	if not PlotSpace.away(plot) then
-		return -- the room is on the plot itself: nobody is inside anything
+	if not PlotSpace.locationId(plot) then
+		return
 	end
 	local pending = 0
 	for _, other in Players:GetPlayers() do
@@ -126,7 +143,7 @@ function Travel.ejectVisitors(plot: Model, except: Player?)
 		if other ~= except and root and root:IsA("BasePart") and PlotSpace.contains(plot, root.Position) then
 			pending += 1
 			task.spawn(function()
-				Travel.place(other, Travel.streetFrame(plot))
+				Travel.place(other, Travel.plazaFrame(plot))
 				pending -= 1
 			end)
 		end
@@ -137,59 +154,34 @@ function Travel.ejectVisitors(plot: Model, except: Player?)
 	end
 end
 
--- The street door and a floor's exit door: anyone may use them while the plot has an owner whose
--- floor is behind the door.
-local function onDoor(prompt: ProximityPrompt, player: Player): boolean
-	local enter = prompt:GetAttribute("Enter")
-	local exit = prompt:GetAttribute("Exit")
-	if typeof(enter) ~= "number" and typeof(exit) ~= "number" then
-		return false
+-- The elevator doors: anyone may ride while the plot has an owner.
+local function onPrompt(prompt: ProximityPrompt, player: Player)
+	local up = prompt:GetAttribute("Enter")
+	local down = prompt:GetAttribute("Exit")
+	if typeof(up) ~= "number" and typeof(down) ~= "number" then
+		return
 	end
-	local plot = plotByIndex(if typeof(enter) == "number" then enter else exit)
+	local plot = plotByIndex(if typeof(up) == "number" then up else down)
 	if not plot or not near(player, prompt, 20) then
-		return true
+		return
 	end
-	if typeof(enter) == "number" then
+	if typeof(up) == "number" then
 		local function open(): boolean
-			return plot:GetAttribute("OwnerUserId") ~= nil and PlotSpace.isDoor(PlotSpace.locationId(plot))
+			return plot:GetAttribute("OwnerUserId") ~= nil and PlotSpace.locationId(plot) ~= nil
 		end
 		if open() then
-			task.spawn(Travel.move, player, "Going inside...", function()
+			local number = PlotSpace.floorNumber(PlotSpace.locationId(plot)) or 1
+			ride(plot, floorHeight(plot))
+			task.spawn(Travel.move, player, string.format("Going up to floor %d...", number), function()
 				-- The owner may have left while the screen faded.
-				return if open() then Travel.floorFrame(plot) else Travel.streetFrame(plot)
+				return if open() then Travel.floorFrame(plot) else Travel.plazaFrame(plot)
 			end, "moveOn")
 		end
 	else
-		task.spawn(Travel.move, player, "Back to the street...", function()
-			return Travel.streetFrame(plot)
+		ride(plot, 0)
+		task.spawn(Travel.move, player, "Going down...", function()
+			return Travel.plazaFrame(plot)
 		end, "moveOn")
-	end
-	return true
-end
-
-local function onPrompt(prompt: ProximityPrompt, player: Player)
-	if onDoor(prompt, player) then
-		return
-	end
-	local where = prompt:GetAttribute("Travel")
-	local state = PlayerState.get(player)
-	if typeof(where) ~= "string" or not state then
-		return
-	end
-	if where == "venue" then
-		if not PlotSpace.jetAway(state.plot) then
-			Travel.locked:fire(state)
-			return
-		end
-		local location = PlotSpace.location(state.locationId)
-		local name = if location then location.name else "the venue"
-		task.spawn(Travel.move, player, "Flying to " .. name .. "...", function()
-			return Travel.spawnFrame(state.plot)
-		end, "jet")
-	elseif where == "street" and prompt:GetAttribute("OwnerUserId") == player.UserId then
-		task.spawn(Travel.move, player, "Flying back to the city...", function()
-			return Travel.streetFrame(state.plot)
-		end, "jet")
 	end
 end
 

@@ -42,14 +42,14 @@ local function watch(plot: Instance)
 end
 
 function PlotMixes.start()
-	local plots = workspace:WaitForChild("Street"):WaitForChild("Plots")
+	local plots = workspace:WaitForChild("Plaza"):WaitForChild("Plots")
 	plots.ChildAdded:Connect(watch)
 	for _, plot in plots:GetChildren() do
 		watch(plot)
 	end
 end
 
--- Every plot on the street, with or without a mix.
+-- Every plot on the plaza, with or without a mix.
 function PlotMixes.plots(): { Model }
 	return plotList
 end

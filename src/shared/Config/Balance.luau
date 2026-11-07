@@ -52,11 +52,11 @@ Balance.Music = {
 
 Balance.Start = {
 	cash = 50, -- enough for the first paid button right away
-	locationId = "dorm",
+	locationId = "frat",
 	tracks = { "until_sunrise", "london_loves" }, -- the tracks a new player owns
 }
 
--- Pacing per location. Buying a location's items in order takes its income from startIncome to
+-- Pacing per floor (proposed 2026-11-07: about 7.5 hours of active play to the top of floor 10). Buying a location's items in order takes its income from startIncome to
 -- startIncome × incomeGrowth, and saving for all of them takes about `minutes` of active play.
 -- Only the first location sets startIncome; later ones start from the previous one's end.
 Balance.Pricing = {
@@ -64,10 +64,16 @@ Balance.Pricing = {
 	timeGrowth = 1.15, -- each button takes this much longer to save for than the one before
 	carryOver = 1.0, -- a location's free first item earns this share of the previous location's end income
 	locations = {
-		dorm = { minutes = 10, startIncome = 1, incomeGrowth = 12 },
-		house = { minutes = 40, incomeGrowth = 15 },
-		club = { minutes = 150, incomeGrowth = 20 },
-		ibiza = { minutes = 330, incomeGrowth = 25 },
+		frat = { minutes = 5, startIncome = 1, incomeGrowth = 10 },
+		garage = { minutes = 10, incomeGrowth = 3 },
+		laundromat = { minutes = 15, incomeGrowth = 3 },
+		house = { minutes = 25, incomeGrowth = 3 },
+		gym = { minutes = 35, incomeGrowth = 3 },
+		warehouse = { minutes = 50, incomeGrowth = 3 },
+		roller = { minutes = 60, incomeGrowth = 3 },
+		arcade = { minutes = 70, incomeGrowth = 3 },
+		neon = { minutes = 80, incomeGrowth = 3 },
+		karaoke = { minutes = 90, incomeGrowth = 3 },
 	} :: { [string]: { minutes: number, incomeGrowth: number, startIncome: number? } },
 }
 
@@ -152,7 +158,7 @@ Balance.Wishes = {
 }
 
 Balance.World = {
-	plotCount = 2, -- 6 at launch; 2 for the prototype's two-player test
+	plotCount = 6, -- one tower per player; a server holds at most 6 (GDD)
 }
 
 return Balance

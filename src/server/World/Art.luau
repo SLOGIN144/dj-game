@@ -53,4 +53,26 @@ function Art.hideBlockout(blockout: Instance)
 	end
 end
 
+-- A prop: a model named `name` (or `id`) holding the blockout `build` makes, replaced by the imported
+-- model `id` from ServerStorage › Art › `folderName` if there is one, pivoted at `cframe`.
+function Art.prop(
+	folderName: string,
+	id: string,
+	cframe: CFrame,
+	parent: Instance,
+	build: (Model) -> (),
+	name: string?
+): Model
+	local model = Instance.new("Model")
+	model.Name = name or id
+	build(model)
+	local art = Art.find(folderName, id)
+	if art then
+		Art.hideBlockout(model)
+		Art.place(art, cframe, model)
+	end
+	model.Parent = parent
+	return model
+end
+
 return Art

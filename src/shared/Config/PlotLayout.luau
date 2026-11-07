@@ -36,5 +36,42 @@ return {
 	plaza = {
 		ringRadius = 110, -- from the fountain to a plot's centre
 		slots = 6,
+		lampRadius = 78, -- the lamp at the front of each gap between plots
+		-- The dressing after Filip's references (docs/concept/grow-a-club/08-, 09-plaza-ref-*), kept sparse
+		-- on his word ("not too crowded"): one small group per gap, nothing on the walk from the fountain to
+		-- a plot. tools/models/plaza_life.py builds the festoon and the road from these same numbers.
+		corners = {
+			radius = 50, -- from the fountain: the empty ring between the fountain's benches (22) and the plots (74)
+			groups = { [2] = "popcorn", [3] = "taco", [4] = "cafe", [5] = "icecream", [6] = "bikes" },
+		},
+		-- String lights from a pole in front of each plot to the lamps of the gaps beside it.
+		-- The pole stands `poleShift` studs to the side, off the straight walk (and view) from a plot to the
+		-- fountain: on the axis it hid the fountain from every spawn (MapCheck, 2026-11-07).
+		festoon = { poleRadius = 46, poleShift = 8, skipGap = 1 }, -- not over gap 1: the leaderboard stands there
+		-- Low hedges round each plot's sides and back, on the plot (its local numbers); the front stays open.
+		hedge = { length = 24, side = 35, back = 35, sideCentres = { -2, 22 }, backCentres = { -24, 0, 24 } },
+		-- The ring road round the plots: sidewalk from the paving's edge (130) to `inner`, two lanes to
+		-- `outer`, a far sidewalk to `walk`. The skyline starts at ringRadius + 120 = 230.
+		road = { inner = 160, outer = 184, walk = 194, crossings = { 2, 4, 6 } },
+		-- Cars waiting at the red lights, by crossing gap and lane (the inner lane drives towards a larger
+		-- angle round the plaza, the outer one back).
+		cars = {
+			{ gap = 2, lane = "inner", id = "plaza_taxi" },
+			{ gap = 2, lane = "outer", id = "plaza_car_pink" },
+			{ gap = 4, lane = "inner", id = "plaza_car_cyan" },
+			{ gap = 6, lane = "outer", id = "plaza_taxi" },
+		},
+		-- The skyline's dressing, by angle in degrees round the plaza (0 = plot 1): LED boards on the
+		-- nearest wide tower's face, searchlight beams from roofs, and a wire disco globe on one roof.
+		city = {
+			boards = {
+				{ angle = 20, id = "plaza_led_dj" },
+				{ angle = 140, id = "plaza_led_crowd" },
+				{ angle = 215, id = "plaza_led_dj" },
+				{ angle = 300, id = "plaza_led_crowd" },
+			},
+			searchlights = { 60, 175, 255, 340 },
+			globe = 100,
+		},
 	},
 }

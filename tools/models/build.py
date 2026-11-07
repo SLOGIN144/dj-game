@@ -13,11 +13,12 @@ import elevator  # noqa: E402
 import frat  # noqa: E402
 import kit  # noqa: E402
 import plaza  # noqa: E402
+import plaza_life  # noqa: E402
 import street  # noqa: E402
 from kit import Space, Vector, rgb  # noqa: E402
 
 # Triangles a whole model may use; the skill's classes, with the room as a hero piece.
-BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "elevator_cabin": 6000, "elevator_base": 5000, "elevator_segment": 5000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
+BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "elevator_cabin": 6000, "elevator_base": 5000, "elevator_segment": 5000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000, "plaza_taco_truck": 6000, "plaza_icecream_truck": 6000, "plaza_popcorn": 6000, "plaza_bikes": 6000, "plaza_festoon": 9000, "plaza_road": 8000, "plaza_globe": 9000, "plaza_led_dj": 5000, "plaza_led_crowd": 5000, "plaza_taxi": 5000}
 DEFAULT_BUDGET = 4000
 
 
@@ -30,6 +31,7 @@ def catalogue():
     models += [(i, "frat", build, frat.ANCHORS[i]) for i, build in frat.ITEMS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza.MODELS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in elevator.MODELS.items()]
+    models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza_life.MODELS.items()]
     return models
 
 
@@ -111,6 +113,48 @@ def plaza_scene():
     for at, colour, energy in (((0, 14, 0), rgb(160, 90, 255), 6000), ((0, 8, 54), rgb(255, 180, 110), 6000), ((-40, 15, 30), rgb(255, 180, 110), 1500), ((40, 15, 30), rgb(255, 180, 110), 1500)):
         kit.point(Space().at(at), colour, energy, radius=2)
     kit.render(os.path.join(kit.REVIEW, "_plaza.png"), Space().at((0, 14, -42)), Space().at((0, 8, 40)), lens=24, size=(1440, 860), samples=96)
+
+
+def plaza_life_scene():
+    """The whole plaza as World/Plaza and World/PlazaLife lay it out, from high over the far side, to judge
+    whether it reads full but not crowded (Filip, 2026-11-07)."""
+    kit.clear()
+    s = Space()
+    for name, radius, top, colour in (
+        ("StageWalk", 194, 0.04, rgb(96, 92, 104)),
+        ("StageRoad", 184, 0.08, rgb(40, 40, 48)),
+        ("StageSidewalk", 160, 0.12, rgb(96, 92, 104)),
+        ("StagePaving", 130, 0.16, rgb(150, 100, 90)),
+        ("StageInner", 30, 0.2, rgb(170, 130, 120)),
+    ):
+        s.lathe(name, [(0.001, 0), (radius, 0), (radius, top), (0.001, top)], (0, 0, 0), colour, steps=96)
+    kit.stage()
+    for index in range(1, 7):
+        a = math.radians((index - 1) * 60)
+        s.boxes("StagePlot", [((72, 0.5, 72), (math.sin(a) * 110, 0.25, math.cos(a) * 110), (0, math.degrees(a), 0))], rgb(84, 82, 94), bevel=0)
+    _place(plaza.shell_frat, 0, 0.5, 120, 0)
+    s.boxes("StageTowerBody", [((48, 15, 40), (0, 8, 120))], rgb(60, 40, 36), bevel=0)
+    _place(plaza.plaza_fountain, 0, 0.2, 0)
+    for i in range(6):
+        a = (i + 0.5) * math.pi / 3
+        _place(plaza.plaza_bench, math.sin(a) * 22, 0.2, math.cos(a) * 22, math.degrees(a))
+        b = i * math.pi / 3
+        _place(plaza.plaza_planter, math.sin(b) * 19, 0.2, math.cos(b) * 19, math.degrees(b))
+    for gap in range(1, 7):
+        a = (gap - 0.5) * math.pi / 3
+        _place(plaza.plaza_lamp, math.sin(a) * 78, 0.2, math.cos(a) * 78)
+        _place(plaza.plaza_palm, math.sin(a) * 140, 0.12, math.cos(a) * 140)
+        if gap == 1:
+            _place(plaza.plaza_billboard, math.sin(a) * 66, 0.2, math.cos(a) * 66, math.degrees(a))
+        else:
+            _place(plaza.plaza_bench, math.sin(a) * 68, 0.2, math.cos(a) * 68, math.degrees(a))
+        kit.point(Space().at((math.sin(a) * 78, 14, math.cos(a) * 78)), rgb(255, 180, 110), 2500, radius=1)
+    for build, (x, y, z), yaw in plaza_life.layout():
+        _place(build, x, y, z, yaw)
+    kit.light(Space().at((0, 300, 0)), rgb(110, 100, 200), 2400000, size=400)
+    kit.point(Space().at((0, 14, 0)), rgb(160, 90, 255), 8000, radius=2)
+    kit.render(os.path.join(kit.REVIEW, "_plaza_life.png"), Space().at((0, 170, -250)), Space().at((0, 0, 30)), lens=30, size=(1600, 960), samples=64)
+    kit.render(os.path.join(kit.REVIEW, "_plaza_life_ground.png"), Space().at((40, 9, -10)), Space().at((10, 4, 60)), lens=22, size=(1600, 960), samples=64)
 
 
 def elevator_scene():
@@ -225,6 +269,8 @@ def main():
         frat_room()
     if "_plaza" in only:
         plaza_scene()
+    if "_plaza_life" in only:
+        plaza_life_scene()
     if "_elevator" in only:
         elevator_scene()
     if not only:

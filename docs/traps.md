@@ -65,3 +65,15 @@ plaza no key light at all, whatever the ambient: it looked black. At 17.8 the su
 horizon and the plaza reads. Near-black surfaces (the old 24-62 grey ground) also stay black under any
 light; keep big surfaces at mid values. Inside, a warm ambient on red brick turned the frat room red; a
 near-neutral ambient with warm lights reads better.
+
+## A thin pole on a plot's axis hides the fountain (2026-11-07)
+
+The string lights' poles first stood in front of each plot, exactly on the line from its spawn to the
+fountain. MapCheck casts one ray per start, so a 0.5-stud pole there reported "Fountain NOT in sight" from
+every spawn, and players walking straight to the fountain bumped it. Keep props off the line from a spawn
+to the fountain (`festoon.poleShift`).
+
+## Python on Windows writes CRLF (2026-11-07)
+
+`open(p, 'w')` in `py` turns `\n` into `\r\n`, and StyLua then reports the whole file as changed. Pass
+`newline=''` (or run `sed -i 's/\r$//'` after) when a script rewrites a source file.

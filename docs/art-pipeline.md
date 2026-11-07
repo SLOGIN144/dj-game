@@ -75,6 +75,14 @@ holds the plaza's props (folder `plaza`: `plaza_fountain`, `plaza_bench`, `plaza
 
 Uploaded and installed in the place on 2026-11-07; their ids are in `art/models/assets.json`.
 
+`tools/models/plaza_life.py` holds the plaza's dressing after Filip's references of 2026-11-07
+(`docs/concept/grow-a-club/08-`, `09-plaza-ref-*`), placed by `World/PlazaLife` from `Config/PlotLayout.plaza`:
+`plaza_taco_truck`, `plaza_icecream_truck`, `plaza_popcorn`, `plaza_cafe_pink`, `plaza_cafe_cyan`, `plaza_bikes`,
+`plaza_hedge`, `plaza_festoon` and `plaza_road` (both in plaza numbers, pivot at the fountain),
+`plaza_traffic_light`, `plaza_taxi`, `plaza_car_pink`, `plaza_car_cyan`, and for the skyline `plaza_led_dj`,
+`plaza_led_crowd` and `plaza_globe`. `_plaza_life` renders the whole plaza to judge how full it reads. Built and
+gated 2026-11-07; **not uploaded yet**, so the game shows their blockouts until they are.
+
 The elevator (`tools/models/elevator.py`, folder `tower`) comes in pieces because the shaft grows with the
 tower: `elevator_base`, `elevator_segment` (one per floor), `elevator_cap` and `elevator_cabin`.
 World/Tower stacks them. Meshes named `...__Glass` are made see-through (0.6) by the installer.

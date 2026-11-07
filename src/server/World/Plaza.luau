@@ -12,6 +12,7 @@ local Art = require(script.Parent.Art)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Builder = require(script.Parent.Builder)
 local NightLook = require(script.Parent.NightLook)
+local PlazaLife = require(script.Parent.PlazaLife)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local Skyline = require(script.Parent.Skyline)
 
@@ -38,15 +39,7 @@ local GROUND_HALF = RING + 260 -- the ground reaches under the skyline
 -- Uses the imported model for a prop if there is one (ServerStorage › Art › plaza, built by
 -- tools/models/plaza.py), else the blockout. The blockout's solid parts and lights stay, invisibly.
 local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Model) -> (), name: string?)
-	local model = Instance.new("Model")
-	model.Name = name or id
-	blockout(model)
-	local art = Art.find("plaza", id)
-	if art then
-		Art.hideBlockout(model)
-		Art.place(art, cframe, model)
-	end
-	model.Parent = parent
+	Art.prop("plaza", id, cframe, parent, blockout, name)
 end
 
 local function palm(cframe: CFrame, parent: Instance)
@@ -232,11 +225,12 @@ function Plaza.build(): { Model }
 		material = Enum.Material.Asphalt,
 	})
 	local flat = CFrame.Angles(0, 0, math.rad(90))
-	-- The paved circle the towers stand round, and a lighter inner ring around the fountain.
+	-- The paved circle the towers stand round, and a lighter inner ring around the fountain. Their tops
+	-- (0.16, 0.2) sit over the road's discs (World/PlazaLife: 0.04 to 0.12).
 	Builder.part(
 		"Paving",
 		Vector3.new(0.1, RING * 2 + 40, RING * 2 + 40),
-		CFrame.new(0, 0.05, 0) * flat,
+		CFrame.new(0, 0.11, 0) * flat,
 		PAVING,
 		folder,
 		{
@@ -244,7 +238,7 @@ function Plaza.build(): { Model }
 			material = Enum.Material.Slate,
 		}
 	)
-	Builder.part("InnerRing", Vector3.new(0.12, 60, 60), CFrame.new(0, 0.06, 0) * flat, PAVING_LIGHT, folder, {
+	Builder.part("InnerRing", Vector3.new(0.1, 60, 60), CFrame.new(0, 0.15, 0) * flat, PAVING_LIGHT, folder, {
 		shape = Enum.PartType.Cylinder,
 		material = Enum.Material.Slate,
 	})
@@ -280,7 +274,7 @@ function Plaza.build(): { Model }
 		local angle = (gap - 0.5) * (2 * math.pi / SLOTS)
 		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
 		local facing = CFrame.lookAt(direction * 80, Vector3.zero)
-		lamp(CFrame.new(direction * 78), props)
+		lamp(CFrame.new(direction * PlotLayout.plaza.lampRadius), props)
 		palm(CFrame.new(direction * (RING + 30)), props)
 		if gap == 1 then
 			billboard(CFrame.lookAt(direction * 66, Vector3.zero), props)
@@ -304,7 +298,9 @@ function Plaza.build(): { Model }
 		end
 	end
 
-	Skyline.ring(folder, RING + 120)
+	PlazaLife.road(folder, props)
+	PlazaLife.dress(props, Plaza.plotOrigin)
+	PlazaLife.city(Skyline.ring(folder, RING + 120), folder)
 	folder.Parent = workspace
 	return plots
 end

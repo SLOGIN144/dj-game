@@ -42,6 +42,9 @@ def material(ob, colour, glow=0.0, roughness=0.6, metallic=0.0):
     node.inputs["Base Color"].default_value = linear
     node.inputs["Roughness"].default_value = roughness
     node.inputs["Metallic"].default_value = metallic
+    if "__Glass" in ob.name:  # see-through in the review renders; install.luau makes it see-through in Roblox
+        node.inputs["Transmission Weight"].default_value = 0.95
+        node.inputs["Roughness"].default_value = 0.02
     if glow > 0:
         node.inputs["Emission Color"].default_value = linear
         node.inputs["Emission Strength"].default_value = glow
@@ -281,6 +284,12 @@ class Space:
         """Letters on a face looking along Roblox -z (yaw 0); yaw -90 looks along Roblox +x."""
         return text(name, body, height, self.at(at), colour, yaw=yaw, **options)
 
+    def prism(self, name, outline, low, high, colour, **options):
+        """An upright solid from a floor outline of Roblox (x, z) points, from y = low to y = high."""
+        a = self.anchor
+        flat = [(-(x - a[0]), z - a[2]) for x, z in outline]
+        return prism(name, flat, low - a[1], high - a[1], colour, **options)
+
     def slab(self, name, outline, depth, at, colour, yaw=0.0, **options):
         """An outline cut out flat, facing like text(); outline x runs to the viewer's right."""
         return slab(name, outline, depth, self.at(at), colour, yaw=yaw, **options)
@@ -476,3 +485,25 @@ def loop(name, path, radius, colour, corner=0.0, **look):
     bake(ob)
     material(ob, colour, **look)
     return style(ob)
+
+
+def prism(name, outline, low, high, colour, **look):
+    """An upright solid from a floor outline (Blender x, y points), from z = low to z = high."""
+    bm = bmesh.new()
+    bottom = [bm.verts.new((x, y, low)) for x, y in outline]
+    top = [bm.verts.new((x, y, high)) for x, y in outline]
+    n = len(outline)
+    for a, b, c in lc.ear_clip(outline):
+        bm.faces.new((top[a], top[b], top[c]))
+        bm.faces.new((bottom[c], bottom[b], bottom[a]))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((bottom[i], bottom[j], top[j], top[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    material(ob, colour, **look)
+    return ob

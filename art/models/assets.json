@@ -50,7 +50,11 @@
     "plaza_planter": 113439809892191,
     "plaza_palm": 95495226794263,
     "plaza_billboard": 79769517079877,
-    "shell_frat": 82870980400231
+    "shell_frat": 82870980400231,
+    "elevator_base": 126215709995510,
+    "elevator_segment": 118514950596204,
+    "elevator_cap": 112894788485035,
+    "elevator_cabin": 122793797768476
   },
   "uploaded_frat_plaza": "2026-11-07"
 }

@@ -9,6 +9,7 @@ import sys
 
 sys.path.append(os.path.dirname(__file__))
 import dorm  # noqa: E402
+import elevator  # noqa: E402
 import frat  # noqa: E402
 import kit  # noqa: E402
 import plaza  # noqa: E402
@@ -16,7 +17,7 @@ import street  # noqa: E402
 from kit import Space, Vector, rgb  # noqa: E402
 
 # Triangles a whole model may use; the skill's classes, with the room as a hero piece.
-BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
+BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "elevator_cabin": 6000, "elevator_base": 5000, "elevator_segment": 5000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
 DEFAULT_BUDGET = 4000
 
 
@@ -28,6 +29,7 @@ def catalogue():
     models += [("frat_Shell", "frat", frat.shell, (0, 0, 0))]
     models += [(i, "frat", build, frat.ANCHORS[i]) for i, build in frat.ITEMS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza.MODELS.items()]
+    models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in elevator.MODELS.items()]
     return models
 
 
@@ -109,6 +111,23 @@ def plaza_scene():
     for at, colour, energy in (((0, 14, 0), rgb(160, 90, 255), 6000), ((0, 8, 54), rgb(255, 180, 110), 6000), ((-40, 15, 30), rgb(255, 180, 110), 1500), ((40, 15, 30), rgb(255, 180, 110), 1500)):
         kit.point(Space().at(at), colour, energy, radius=2)
     kit.render(os.path.join(kit.REVIEW, "_plaza.png"), Space().at((0, 14, -42)), Space().at((0, 8, 40)), lens=24, size=(1440, 860), samples=96)
+
+
+def elevator_scene():
+    """The elevator on a three-floor tower, the cabin at the second floor, like the concept's close-up."""
+    kit.clear()
+    s = Space()
+    s.boxes("StageTower", [((48, 48, 40), (-28.5, 24, 14))], rgb(120, 70, 56), bevel=0)
+    kit.stage(figure_at=None)
+    _place(elevator.elevator_base, 0, 0, 0)
+    for floor in (1, 2):
+        _place(elevator.elevator_segment, 0, floor * 16, 0)
+    _place(elevator.elevator_cap, 0, 48, 0)
+    _place(elevator.elevator_cabin, 0, 16.2, 0)
+    kit.light(Space().at((20, 60, -40)), rgb(150, 120, 220), 30000, size=60)
+    for at, colour, energy in (((0, 24, -8), rgb(80, 150, 255), 3000), ((0, 24.5, 0), rgb(255, 200, 140), 600)):
+        kit.point(Space().at(at), colour, energy, radius=1)
+    kit.render(os.path.join(kit.REVIEW, "_elevator.png"), Space().at((22, 30, -44)), Space().at((-4, 22, 0)), lens=30, size=(900, 1200), samples=96)
 
 
 def _place(build, x, y, z, yaw=0.0):
@@ -206,6 +225,8 @@ def main():
         frat_room()
     if "_plaza" in only:
         plaza_scene()
+    if "_elevator" in only:
+        elevator_scene()
     if not only:
         whole_room()
         whole_street()

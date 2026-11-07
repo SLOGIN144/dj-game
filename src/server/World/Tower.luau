@@ -290,6 +290,36 @@ local function shell(number: number, base: CFrame, random: Random, parent: Insta
 	end
 end
 
+-- The imported shaft (tools/models/elevator.py), if there is one: `elevator_base` on the first floor,
+-- `elevator_segment` on each floor above, `elevator_cap` on top, each pivoting on the shaft's centre at
+-- its floor. The blockout's glass stays as invisible walls; its neon posts and rings go. The floor
+-- numbers stay: the art has a frame for them.
+local function shaftArt(model: Model, centre: CFrame, floors: number)
+	local base, segment, cap =
+		Art.find("tower", "elevator_base"), Art.find("tower", "elevator_segment"), Art.find("tower", "elevator_cap")
+	if not (base and segment and cap) then
+		return
+	end
+	for _, part in model:GetChildren() do
+		if part.Name == "Glass" and part:IsA("BasePart") then
+			part.Transparency = 1
+		elseif part.Name == "Post" or part.Name == "Ring" then
+			part:Destroy()
+		end
+	end
+	local shaft = Instance.new("Model")
+	shaft.Name = "Shaft"
+	shaft.Parent = model
+	for number = 1, floors do
+		Art.place(
+			if number == 1 then base else segment,
+			centre * CFrame.new(0, (number - 1) * TOWER.floorHeight, 0),
+			shaft
+		)
+	end
+	Art.place(cap, centre * CFrame.new(0, floors * TOWER.floorHeight, 0), shaft)
+end
+
 -- The glass elevator up the outside, from the plaza to `top` studs above the plot.
 local function elevator(origin: CFrame, top: number, floors: number, parent: Instance)
 	local model = Instance.new("Model")
@@ -352,10 +382,18 @@ local function elevator(origin: CFrame, top: number, floors: number, parent: Ins
 	cabin.Name = "Cabin"
 	local floorPart =
 		Builder.part("CabinFloor", Vector3.new(7.4, 0.4, 7.4), centre * CFrame.new(0, 0.2, 0), STEEL, cabin)
-	Builder.part("CabinRoof", Vector3.new(7.4, 0.4, 7.4), centre * CFrame.new(0, 8.8, 0), STEEL, cabin)
-	Builder.neon("CabinLight", Vector3.new(5, 0.2, 5), centre * CFrame.new(0, 8.5, 0), rgb(255, 230, 190), cabin)
+	local cabinArt = Art.find("tower", "elevator_cabin")
+	if cabinArt then
+		-- The floor part stays, invisible, as the cabin's PrimaryPart: the ride pivots on it.
+		floorPart.Transparency = 1
+		Art.place(cabinArt, centre, cabin)
+	else
+		Builder.part("CabinRoof", Vector3.new(7.4, 0.4, 7.4), centre * CFrame.new(0, 8.8, 0), STEEL, cabin)
+		Builder.neon("CabinLight", Vector3.new(5, 0.2, 5), centre * CFrame.new(0, 8.5, 0), rgb(255, 230, 190), cabin)
+	end
 	cabin.PrimaryPart = floorPart
 	cabin.Parent = model
+	shaftArt(model, centre, floors)
 end
 
 -- Scaffolding and a crane on top of the newest floor: there's always another floor to build.

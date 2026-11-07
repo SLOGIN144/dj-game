@@ -57,10 +57,13 @@ local function setUp(part: BasePart, looks: { [string]: { number } }?)
 		end)
 		if ok then
 			part.Material = material
+			if material == Enum.Material.Glass then
+				part.Transparency = 0.6 -- a GLB brings no transparency
+			end
 		end
 	end
 	part.Anchored = true
-	part.CastShadow = part.Size.Magnitude > 3
+	part.CastShadow = part.Size.Magnitude > 3 and part.Material ~= Enum.Material.Glass
 end
 
 local installed = 0

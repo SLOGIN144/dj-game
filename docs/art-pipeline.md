@@ -75,6 +75,10 @@ holds the plaza's props (folder `plaza`: `plaza_fountain`, `plaza_bench`, `plaza
 
 Uploaded and installed in the place on 2026-11-07; their ids are in `art/models/assets.json`.
 
+The elevator (`tools/models/elevator.py`, folder `tower`) comes in pieces because the shaft grows with the
+tower: `elevator_base`, `elevator_segment` (one per floor), `elevator_cap` and `elevator_cabin`.
+World/Tower stacks them. Meshes named `...__Glass` are made see-through (0.6) by the installer.
+
 ## Importing the models into the game
 
 Uploads are permanent assets owned by the game's owner. All 30 were uploaded on 2026-11-06; their ids are in `art/models/assets.json`.

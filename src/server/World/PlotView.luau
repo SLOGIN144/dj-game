@@ -227,6 +227,7 @@ local function placeRegister(plot: Model, layout: PlotSpace.Layout, at: CFrame)
 end
 
 local DOOR_COLOUR = Color3.fromRGB(150, 90, 255)
+local GLASS_DOOR = Color3.fromRGB(170, 200, 235)
 
 -- A door with a prompt: a dark frame, a glowing panel and a light, standing at `at` (bottom centre,
 -- facing along -Z). The prompt's attribute `kind` holds the plot's index.
@@ -238,21 +239,29 @@ function doorway(
 	object: string,
 	kind: string
 ): ProximityPrompt
+	-- On the plaza the door is glass, so the cabin waiting inside the glass shaft shows through it
+	-- (concept 07-elevator-closeup); inside a room it's the glowing panel.
+	local glass = kind == "Enter"
 	Builder.part(
 		"DoorFrame",
 		Vector3.new(7, 9, 0.6),
 		at * CFrame.new(0, 4.5, 0.2),
 		Color3.fromRGB(34, 30, 44),
 		folder,
-		{ collide = true } -- solid, so the camera never slips out through a doorway
+		-- Solid, so the camera never slips out through a doorway; unseen behind the plaza's glass door.
+		{ collide = true, transparency = if glass then 1 else 0 }
 	)
 	local panel = Builder.part(
 		"DoorPanel",
 		Vector3.new(5, 8, 0.4),
 		at * CFrame.new(0, 4.2, -0.2),
-		DOOR_COLOUR,
+		if glass then GLASS_DOOR else DOOR_COLOUR,
 		folder,
-		{ material = Enum.Material.Neon, transparency = 0.25, collide = true }
+		{
+			material = if glass then Enum.Material.Glass else Enum.Material.Neon,
+			transparency = if glass then 0.65 else 0.25,
+			collide = true,
+		}
 	)
 	local lamp = Builder.neon(
 		"DoorLamp",

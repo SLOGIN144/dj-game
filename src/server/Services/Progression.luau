@@ -44,6 +44,7 @@ function Progression.moveOn(state: PlayerState.State)
 		state.locationId = nextId
 		state.bought = {}
 		state.goalProgress = {}
+		state.staff = {} -- staff stays with the sealed floor (Filip, 2026-11-07)
 		state.speakerBlown = false
 		PlotView.setLocation(state.plot, nextId)
 		PlayerState.updateIncome(state)

@@ -9,18 +9,21 @@
 --   Version 3 (2026-11-05, written while Filip was away; waiting for his OK, see docs/decisions.md):
 --   the star DJs the player has found in crates. Older saves load with none (starter DJs are always
 --   theirs).
+--   Version 4 (approved by Filip on 2026-11-07): the staff hired on the current floor (role id ->
+--   level; docs/superpowers/specs/2026-11-07-guests-and-staff-design.md). Older saves load with none.
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Goals = require(script.Parent.Parent.Config.Goals)
 local Items = require(script.Parent.Parent.Config.Items)
 local Locations = require(script.Parent.Parent.Config.Locations)
+local Staff = require(script.Parent.Parent.Economy.Staff)
 local StarDjs = require(script.Parent.Parent.Config.StarDjs)
 local Tracks = require(script.Parent.Parent.Config.Tracks)
 local Types = require(script.Parent.Parent.Types)
 
 local SaveSchema = {}
 
-SaveSchema.VERSION = 3
+SaveSchema.VERSION = 4
 
 export type Stats = { perfectDrops: number, goodDrops: number, eventsDone: number, playSeconds: number }
 
@@ -38,6 +41,7 @@ export type SaveData = {
 	djRestUntil: { [string]: number }, -- star DJ id -> when they can be booked again (os.time)
 	ownedDjs: { string }, -- star DJs found in crates (a starter is always owned)
 	settings: Settings,
+	staff: { [string]: number }, -- role id -> level, hired on the current floor
 }
 
 -- Volumes are 0..1; low graphics draws fewer guests, no beams and fewer particles.
@@ -58,6 +62,7 @@ function SaveSchema.default(): SaveData
 		djRestUntil = {},
 		ownedDjs = {},
 		settings = { masterVolume = 1, musicVolume = 1, sfxVolume = 1, lowGraphics = false },
+		staff = {},
 	}
 end
 
@@ -190,6 +195,7 @@ function SaveSchema.sanitize(raw: { [string]: any }): SaveData
 		djRestUntil = counts(raw.djRestUntil, isDj, false),
 		ownedDjs = strings(raw.ownedDjs, isDj),
 		settings = SaveSchema.cleanSettings(raw.settings),
+		staff = Staff.clean(raw.staff),
 	}
 end
 
@@ -208,6 +214,9 @@ function SaveSchema.migrate(raw: any): SaveData
 	end
 	if version < 3 then
 		raw.ownedDjs = {} -- version 3 added the DJs from crates; none yet
+	end
+	if version < 4 then
+		raw.staff = {} -- version 4 added staff; nobody hired yet
 	end
 	return SaveSchema.sanitize(raw)
 end

@@ -26,21 +26,28 @@ local function showRegister(state: PlayerState.State)
 	PlotView.setRegister(state.plot, state.register, state.income > 0 and state.register >= cap)
 end
 
-local function collect(state: PlayerState.State, collected: RemoteEvent)
-	local now = os.clock()
-	if now - (lastCollect[state.player] or 0) < COLLECT_LOCK then
-		return
-	end
+-- Empties the owner's register into their cash (the owner walked into it, or their cashier did).
+-- Returns what was collected.
+function Economy.collectFor(state: PlayerState.State): number
 	local amount = math.floor(state.register)
 	if amount <= 0 then
-		return
+		return 0
 	end
-	lastCollect[state.player] = now
 	state.register -= amount
 	PlayerState.earn(state, amount)
 	showRegister(state)
-	collected:FireClient(state.player, amount)
+	Remotes.event("Collected"):FireClient(state.player, amount)
 	Economy.collected:fire(state, amount)
+	return amount
+end
+
+local function collect(state: PlayerState.State)
+	local now = os.clock()
+	if now - (lastCollect[state.player] or 0) < COLLECT_LOCK or state.register < 1 then
+		return
+	end
+	lastCollect[state.player] = now
+	Economy.collectFor(state)
 end
 
 -- Gives the player cash outside the register (goal rewards, tips) and shows the "+$".
@@ -55,15 +62,13 @@ end
 
 -- Fills the registers and lets each plot's owner collect from theirs.
 function Economy.start(plots: { Model })
-	local collected = Remotes.event("Collected")
-
 	for _, plot in plots do
 		PlotView.register(plot).Touched:Connect(function(hit)
 			local character = hit:FindFirstAncestorOfClass("Model")
 			local player = if character then Players:GetPlayerFromCharacter(character) else nil
 			local state = if player then PlayerState.get(player) else nil
 			if state and state.plot == plot then
-				collect(state, collected)
+				collect(state)
 			end
 		end)
 	end

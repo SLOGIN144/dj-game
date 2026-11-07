@@ -403,7 +403,18 @@ function PlotView.clear(plot: Model)
 		child(plot, name):ClearAllChildren()
 	end
 	for _, attribute in
-		{ "LocationId", "SpaceOrigin", "Floor", "Guests", "Boost", "BoostEndsAt", "SpeakerBlown", "StarDj" }
+		{
+			"LocationId",
+			"SpaceOrigin",
+			"Floor",
+			"Guests",
+			"Queue",
+			"Staff",
+			"Boost",
+			"BoostEndsAt",
+			"SpeakerBlown",
+			"StarDj",
+		}
 	do
 		plot:SetAttribute(attribute, nil)
 	end

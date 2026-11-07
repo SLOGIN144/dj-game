@@ -37,6 +37,7 @@ export type State = {
 	starDj: StarDjSet?, -- the star DJ playing a guest set right now
 	settings: SaveSchema.Settings,
 	stats: Stats,
+	staff: { [string]: number }, -- role id -> level, hired on the current floor (Services/Staff)
 }
 
 -- A star DJ's guest set: who, their income multiplier, and when it ends (server time).
@@ -75,6 +76,7 @@ function PlayerState.create(player: Player, plot: Model, saved: SaveSchema.SaveD
 		starDj = nil,
 		settings = table.clone(saved.settings),
 		stats = table.clone(saved.stats),
+		staff = table.clone(saved.staff),
 	}
 	states[player] = state
 	PlayerState.setCash(state, state.cash)
@@ -107,6 +109,7 @@ function PlayerState.snapshot(state: State): SaveSchema.SaveData
 		djRestUntil = table.clone(state.djRestUntil),
 		ownedDjs = list(state.ownedDjs),
 		settings = table.clone(state.settings),
+		staff = table.clone(state.staff),
 	}
 end
 
@@ -166,6 +169,8 @@ function PlayerState.mirror(state: State)
 	state.player:SetAttribute("GoalsDone", ids(state.goalsDone))
 	state.player:SetAttribute("OwnedDjs", ids(state.ownedDjs))
 	state.player:SetAttribute("GoalProgress", pairsText(state.goalProgress))
+	-- Staff shows on the plot, so visitors see who works there.
+	state.plot:SetAttribute("Staff", pairsText(state.staff))
 	local rests = {}
 	for djId, at in state.djRestUntil do
 		rests[djId] = math.floor(at)

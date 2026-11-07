@@ -33,6 +33,7 @@ local function snapshot(state: PlayerState.State): { [string]: number }
 		bought = count(state.bought),
 		tracks = count(state.ownedTracks),
 		djs = count(state.ownedDjs),
+		staff = count(state.staff),
 	}
 end
 

@@ -44,7 +44,7 @@ local Floors: { [string]: Floor } = {
 			trim = rgb(70, 50, 40),
 			wood = rgb(140, 100, 70),
 			fabric = rgb(120, 70, 60),
-			slogan = "FRAT CLUB",
+			slogan = "PARTY TIME", -- not the floor's name: that's on the back wall already
 			propA = "banner",
 			propB = "balloons",
 		},
@@ -108,7 +108,7 @@ local Floors: { [string]: Floor } = {
 			trim = rgb(110, 80, 150),
 			wood = rgb(150, 110, 80),
 			fabric = rgb(90, 120, 200),
-			slogan = "HOUSE PARTY",
+			slogan = "TURN IT UP",
 			propA = "balloons",
 			propB = "banner",
 		},

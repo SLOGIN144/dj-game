@@ -25,6 +25,8 @@ local NAMES = {
 	"SetSettings", -- client -> server: the player's settings changed (volumes, low graphics)
 	"BuyItem", -- client -> server: buy one item of the shop's list
 	"BuyResult", -- server -> owner: whether a purchase went through, and if not why
+	"HireStaff", -- client -> server: hire the next level of a staff role on the current floor
+	"StaffResult", -- server -> owner: whether a hire went through, and if not why
 	"DevCheat", -- client -> server, Studio only: a testing shortcut (Services/DevTools)
 }
 

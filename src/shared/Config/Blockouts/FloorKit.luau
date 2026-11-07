@@ -625,8 +625,8 @@ function FloorKit.build(
 			-- and Roblox shows only one per key, so they stand well apart (docs/traps.md). Guests queue
 			-- along the front wall towards the middle, the first one in front of the stand.
 			door = {
-				stand = v(-hx + 12, 0, -hz + 6),
-				queue = v(-hx + 12, TOP, -hz + 2.5),
+				stand = v(-hx + 16, 0, -hz + 6), -- clear of the register in the corner, and its staff
+				queue = v(-hx + 16, TOP, -hz + 2.5),
 				step = v(2.4, 0, 0),
 			},
 		},

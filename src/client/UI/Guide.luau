@@ -54,8 +54,7 @@ local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (B
 		local register = find(plot, "Register")
 		return register, "Collect"
 	elseif goal.kind == "buy" and goal.target then
-		-- The shop does the ordering; once the box is in hand the outline is the thing to find.
-		return find(plot:FindFirstChild("Outlines"), "Outline_" .. goal.target), "Place here"
+		return nil, nil -- bought in the shop, which pulses on its own
 	elseif (goal.kind == "drop" or goal.kind == "perfect") and blockout then
 		return find(items, blockout.decks.itemId), "Play"
 	elseif goal.kind == "book" then
@@ -69,37 +68,20 @@ local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (B
 	return nil, nil
 end
 
--- What to point at: outside a floor behind the door, the box to pick up (or the door, once there is
--- something to carry in); inside, Move On, else the outline to put the box on, else the first goal
--- with a target. (Waiting for the truck, or choosing in the shop, has nothing in the world to
--- point at: the shop button pulses until the first order.)
+-- What to point at: outside a floor behind the door, the door; inside, Move On, else the first goal
+-- with a target. (Buying has nothing in the world to point at: the shop button pulses until the
+-- first purchase.)
 local function target(plot: Model, position: Vector3?): (BasePart?, string?)
 	local locationId = PlotSpace.locationId(plot)
 	if not locationId then
 		return nil, nil
 	end
-	local order = player:GetAttribute("OrderState")
 	if PlotSpace.isDoor(locationId) and position and not PlotSpace.contains(plot, position) then
-		if order == "ready" then
-			return find(plot:FindFirstChild("Boxes"), "Body"), "Pick up"
-		elseif order == "transit" then
-			return nil, nil
-		end
 		return find(plot:FindFirstChild("Door"), "DoorPanel"), "Go inside"
 	end
 	local moveOn = find(plot:FindFirstChild("Pads"), "Pad_MoveOn")
 	if moveOn then
 		return moveOn, "Move on"
-	end
-	if order == "ready" then
-		return find(plot:FindFirstChild("Boxes"), "Body"), "Pick up"
-	elseif order == "carrying" then
-		local carrying = player:GetAttribute("Carrying")
-		if typeof(carrying) == "string" then
-			return find(plot:FindFirstChild("Outlines"), "Outline_" .. carrying), "Place here"
-		end
-	elseif order == "transit" then
-		return nil, nil
 	end
 	local host = GoalsConfig[locationId]
 	if not host then

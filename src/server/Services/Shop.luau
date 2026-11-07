@@ -1,9 +1,8 @@
 --!strict
--- What the owner can order next, and what happens when an ordered item is placed. The next few
--- items of the location are the "shelf" the shop panel lists (mirrored on the player as "Shelf");
--- Services/Delivery takes the cash when they order and calls `place` once the box is at its outline.
--- The server checks everything: only a shelf item can be placed, once. Once a location is finished,
--- the Move On pad stands on the floor (Services/Progression moves the plot on).
+-- What the owner can buy next, and buying it. The next few items of the floor are the "shelf" the
+-- shop panel lists (mirrored on the player as "Shelf"); the "BuyItem" remote takes the cash and the
+-- item appears at once. The server checks everything: only a shelf item can be bought, once. Once a
+-- floor is finished, the Move On pad stands on the floor (Services/Progression moves the plot on).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +13,7 @@ local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local PlotView = require(script.Parent.Parent.World.PlotView)
 local Pricing = require(ReplicatedStorage.Shared.Economy.Pricing)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Unlocks = require(ReplicatedStorage.Shared.Economy.Unlocks)
 
@@ -29,6 +29,7 @@ local MOVE_ON = "MoveOn" -- what `blocked` holds while the Move On pad is under 
 
 local STAND_RADIUS = PlotLayout.padSize / 2 + 1 -- a character this close to a pad's centre stands on it
 local CHECK_EVERY = 0.1
+local REQUEST_LOCK = 0.2 -- seconds between two purchases from one player
 
 -- Whether the Move On pad appeared under its owner's feet. It only works once they step off, so
 -- finishing the location never moves them on by accident.
@@ -90,8 +91,8 @@ function Shop.refresh(state: PlayerState.State)
 	blocked[state.player] = nil
 end
 
--- Builds an item the owner ordered (its cash is already taken) if it's on the shelf and not built
--- yet. Returns whether it was built.
+-- Builds an item (its cash is already taken) if it's on the shelf and not built yet. Returns whether
+-- it was built.
 function Shop.place(state: PlayerState.State, itemId: string, animate: boolean?): boolean
 	if state.bought[itemId] or not Unlocks.canBuy(state.locationId, state.bought, itemId) then
 		return false
@@ -108,22 +109,37 @@ function Shop.place(state: PlayerState.State, itemId: string, animate: boolean?)
 	return true
 end
 
--- Buys and builds an item at once, with no order, truck or boxes. The game itself never calls this:
--- it's for the Studio shortcuts and the simulation. Returns whether it worked.
-function Shop.buy(state: PlayerState.State, itemId: string): boolean
+-- Buys and builds a shelf item at once. Returns whether it worked, and why not ("locked", "cash").
+function Shop.buy(state: PlayerState.State, itemId: string): (boolean, string?)
 	if state.bought[itemId] or not Unlocks.canBuy(state.locationId, state.bought, itemId) then
-		return false
+		return false, "locked"
 	end
 	local cost = Pricing.effects(state.locationId)[itemId].cost
 	if state.cash < cost then
-		return false
+		return false, "cash"
 	end
 	PlayerState.setCash(state, state.cash - cost)
-	return Shop.place(state, itemId, true)
+	return Shop.place(state, itemId, true), nil
 end
 
--- Unblocks the Move On pad once its owner has stepped off it.
+-- Listens for purchases, and unblocks the Move On pad once its owner has stepped off it.
 function Shop.start()
+	local lastRequest: { [Player]: number } = {}
+	local result = Remotes.event("BuyResult")
+	Remotes.event("BuyItem").OnServerEvent:Connect(function(player, itemId: unknown)
+		local state = PlayerState.get(player)
+		local now = os.clock()
+		if not state or typeof(itemId) ~= "string" or now - (lastRequest[player] or 0) < REQUEST_LOCK then
+			return
+		end
+		lastRequest[player] = now
+		local ok, why = Shop.buy(state, itemId)
+		result:FireClient(player, ok, why)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		lastRequest[player] = nil
+	end)
+
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt

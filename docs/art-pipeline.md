@@ -73,7 +73,7 @@ holds the plaza's props (folder `plaza`: `plaza_fountain`, `plaza_bench`, `plaza
 "/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/build.py -- frat_Shell frat_booth frat_gear frat_speakers frat_lounge frat_lights frat_counter frat_dancefloor frat_propA frat_neon frat_register plaza_fountain plaza_bench plaza_lamp plaza_bollard plaza_planter plaza_palm plaza_billboard shell_frat _frat_room _plaza
 ```
 
-They aren't uploaded yet: on 2026-11-07 the MCP had no `asset:read`/`asset:write` grant.
+Uploaded and installed in the place on 2026-11-07; their ids are in `art/models/assets.json`.
 
 ## Importing the models into the game
 

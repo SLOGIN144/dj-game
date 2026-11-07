@@ -23,8 +23,12 @@ local IRON = rgb(46, 46, 58)
 local LEAF = rgb(47, 94, 62)
 local LEAF_LIGHT = rgb(55, 107, 70)
 local CONCRETE = rgb(74, 74, 86)
-local PAVING = rgb(62, 60, 72)
-local PAVING_LIGHT = rgb(84, 80, 96)
+-- Mid values, not near black: no light makes a near-black surface read (vault: Stylized Lighting
+-- Recipes), and the plaza looked like a void at dusk with the old (24-62) greys.
+local GROUND = rgb(66, 62, 74)
+local PAVING = rgb(110, 102, 122)
+local PAVING_LIGHT = rgb(140, 132, 152)
+local PLOT_BASE = rgb(84, 82, 94)
 local WATER = rgb(40, 120, 200)
 
 local RING = PlotLayout.plaza.ringRadius
@@ -223,17 +227,10 @@ function Plaza.build(): { Model }
 	local plotsFolder = Builder.folder("Plots", folder)
 	local props = Builder.folder("Props", folder)
 
-	Builder.part(
-		"Ground",
-		Vector3.new(GROUND_HALF * 2, 1, GROUND_HALF * 2),
-		CFrame.new(0, -0.5, 0),
-		rgb(24, 26, 30),
-		folder,
-		{
-			collide = true,
-			material = Enum.Material.Asphalt,
-		}
-	)
+	Builder.part("Ground", Vector3.new(GROUND_HALF * 2, 1, GROUND_HALF * 2), CFrame.new(0, -0.5, 0), GROUND, folder, {
+		collide = true,
+		material = Enum.Material.Asphalt,
+	})
 	local flat = CFrame.Angles(0, 0, math.rad(90))
 	-- The paved circle the towers stand round, and a lighter inner ring around the fountain.
 	Builder.part(
@@ -260,7 +257,7 @@ function Plaza.build(): { Model }
 		plot.Name = "Plot" .. index
 		plot:SetAttribute("PlotIndex", index)
 		local size = PlotLayout.size
-		local base = Builder.part("Base", size, origin * CFrame.new(0, -size.Y / 2, 0), rgb(46, 48, 56), plot, {
+		local base = Builder.part("Base", size, origin * CFrame.new(0, -size.Y / 2, 0), PLOT_BASE, plot, {
 			collide = true,
 			material = Enum.Material.Concrete,
 		})

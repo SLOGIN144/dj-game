@@ -57,3 +57,11 @@ name with `Glow` in it is Neon (`tools/models/install.luau`). Roles still need t
 
 MapCheck flagged the frat pool table as a floating part: only its top was `Solid...`, its legs weren't. A
 solid piece of art must stand on solid parts too (`SolidPoolLegs`).
+
+## Dusk after sunset reads as black (2026-11-07)
+
+With `LightingStyle` Realistic, a `ClockTime` just after sunset (18.1, sun direction y below 0) gave the
+plaza no key light at all, whatever the ambient: it looked black. At 17.8 the sun sits just above the
+horizon and the plaza reads. Near-black surfaces (the old 24-62 grey ground) also stay black under any
+light; keep big surfaces at mid values. Inside, a warm ambient on red brick turned the frat room red; a
+near-neutral ambient with warm lights reads better.

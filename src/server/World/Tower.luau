@@ -48,6 +48,25 @@ local function sign(name: string, size: Vector3, cframe: CFrame, text: string, c
 	return board
 end
 
+-- Real light on a floor's front, so its walls read at dusk instead of only its windows: two warm
+-- uplights at the corners washing the wall, and one over the entrance (vault: Light Sources and
+-- Shadows: a handful of lights near the play space, shadows off).
+local FACADE_LIGHT = rgb(255, 196, 140)
+local function facadeLights(base: CFrame, parent: Instance)
+	local front = base * CFrame.new(0, 0, -HD)
+	for _, x in { -HW + 4, HW - 4 } do
+		local at = (front * CFrame.new(x, 0.6, -3)).Position
+		local aim = (front * CFrame.new(x * 0.6, 12, 0)).Position
+		Builder.part("Uplight", Vector3.new(0.6, 0.6, 0.6), CFrame.lookAt(at, aim), rgb(30, 30, 36), parent, {
+			light = { colour = FACADE_LIGHT, brightness = 3, range = 24, spot = 70 },
+		})
+	end
+	Builder.part("EntranceLight", Vector3.new(0.4, 0.4, 0.4), front * CFrame.new(0, 8, -4), FACADE_LIGHT, parent, {
+		transparency = 1,
+		light = { colour = FACADE_LIGHT, brightness = 1.6, range = 22 },
+	})
+end
+
 -- The look of one sealed floor. `base` is the floor's origin (centre of the footprint, floor level);
 -- local -Z faces the plaza.
 local function shell(number: number, base: CFrame, random: Random, parent: Instance)
@@ -72,6 +91,7 @@ local function shell(number: number, base: CFrame, random: Random, parent: Insta
 	if art then
 		body.Transparency = 1
 		Art.place(art, base, model)
+		facadeLights(base, model)
 		return
 	end
 

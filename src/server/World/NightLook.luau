@@ -1,16 +1,23 @@
 --!strict
--- The plaza's night look (GDD: visual style and lighting): a dark sky, soft purple haze, bloom on
--- the neon and a little extra contrast and colour. Game scripts can't write the lighting mode
+-- The plaza's look (GDD: visual style and lighting), from Config/Skies `plaza`: the blue hour after
+-- sunset, violet haze, bloom on the neon and a little extra contrast and colour. (The module keeps
+-- its old name; the plaza used to be at midnight.) Game scripts can't write the lighting mode
 -- (LightingStyle, PrioritizeLightingQuality), so it lives in the place. A new place's template
 -- brings its own effects, and two Atmospheres or Blooms fight, so those go.
 
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Skies = require(ReplicatedStorage.Shared.Config.Skies)
 
 local NightLook = {}
 
-local rgb = Color3.fromRGB
+-- Bloom catches only Neon and the brightest lights, not white walls: the vault's threshold above 1.
+local BLOOM = { intensity = 0.6, size = 28, threshold = 1.2 }
+local SUN_RAYS = { intensity = 0.04, spread = 0.5 }
+local SHADOW_SOFTNESS = 0.25 -- soft-edged shadows read as less harsh at dusk (rule of thumb)
 
-local OURS = { NightHaze = true, NeonBloom = true, NightGrade = true }
+local OURS = { NightHaze = true, NeonBloom = true, NightGrade = true, DuskRays = true }
 
 local function removeTemplateEffects()
 	for _, child in Lighting:GetChildren() do
@@ -33,33 +40,42 @@ end
 
 function NightLook.apply()
 	removeTemplateEffects()
-	Lighting.ClockTime = 0
-	Lighting.Brightness = 1
-	Lighting.Ambient = rgb(26, 24, 42)
-	Lighting.OutdoorAmbient = rgb(48, 46, 84)
-	Lighting.EnvironmentDiffuseScale = 0.35
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ExposureCompensation = 0.15
+	local sky = Skies.plaza
+	Lighting.ClockTime = sky.clockTime
+	Lighting.Brightness = sky.brightness
+	Lighting.Ambient = sky.ambient
+	Lighting.OutdoorAmbient = sky.outdoorAmbient
+	Lighting.ColorShift_Top = sky.shiftTop or Color3.new()
+	Lighting.ColorShift_Bottom = sky.shiftBottom or Color3.new()
+	Lighting.EnvironmentDiffuseScale = sky.diffuse or 0.35
+	Lighting.EnvironmentSpecularScale = sky.specular or 0.6
+	Lighting.ExposureCompensation = sky.exposure
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = SHADOW_SOFTNESS
 
 	local atmosphere = effect("Atmosphere", "NightHaze") :: Atmosphere
-	atmosphere.Density = 0.3
-	atmosphere.Offset = 0.12
-	atmosphere.Color = rgb(78, 66, 128)
-	atmosphere.Decay = rgb(36, 28, 76)
-	atmosphere.Glare = 0.15
-	atmosphere.Haze = 1.4
+	atmosphere.Density = sky.haze.density
+	atmosphere.Offset = sky.haze.offset
+	atmosphere.Color = sky.haze.colour
+	atmosphere.Decay = sky.haze.decay
+	atmosphere.Glare = sky.haze.glare
+	atmosphere.Haze = sky.haze.haze
 
 	local bloom = effect("BloomEffect", "NeonBloom") :: BloomEffect
-	bloom.Intensity = 0.7
-	bloom.Size = 26
-	bloom.Threshold = 1.5 -- only the brightest neon blooms
+	bloom.Intensity = BLOOM.intensity
+	bloom.Size = BLOOM.size
+	bloom.Threshold = BLOOM.threshold
+
+	-- Faint rays round the sun on the horizon; they only show when it's on screen.
+	local rays = effect("SunRaysEffect", "DuskRays") :: SunRaysEffect
+	rays.Intensity = SUN_RAYS.intensity
+	rays.Spread = SUN_RAYS.spread
 
 	local grade = effect("ColorCorrectionEffect", "NightGrade") :: ColorCorrectionEffect
 	grade.Brightness = 0
-	grade.Contrast = 0.1
-	grade.Saturation = 0.15
-	grade.TintColor = rgb(255, 246, 255)
+	grade.Contrast = sky.grade.contrast
+	grade.Saturation = sky.grade.saturation
+	grade.TintColor = sky.grade.tint
 end
 
 return NightLook

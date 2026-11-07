@@ -24,7 +24,8 @@ local function tower(random: Random, base: Vector3, facing: Vector3, parent: Ins
 		"Tower",
 		Vector3.new(width, height, depth),
 		frame,
-		Color3.fromRGB(shade, shade + 2, shade + 14),
+		-- Violet, not black: against the dusk sky the towers read as a skyline, not as holes.
+		Color3.fromRGB(shade, shade + 2, shade + 14):Lerp(Color3.fromRGB(96, 84, 140), 0.55),
 		parent
 	)
 

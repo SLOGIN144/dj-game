@@ -10,7 +10,8 @@ export type Options = {
 	transparency: number?,
 	collide: boolean?, -- false when nil
 	shadow: boolean?, -- false when nil
-	light: { colour: Color3, brightness: number, range: number }?,
+	-- A PointLight, or with `spot` a SpotLight of that angle shining out of the part's front (-Z).
+	light: { colour: Color3, brightness: number, range: number, spot: number? }?,
 }
 
 function Builder.part(
@@ -39,12 +40,22 @@ function Builder.part(
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	local light = settings.light
 	if light then
-		local pointLight = Instance.new("PointLight")
-		pointLight.Color = light.colour
-		pointLight.Brightness = light.brightness
-		pointLight.Range = light.range
-		pointLight.Shadows = false
-		pointLight.Parent = p
+		local made: Light
+		if light.spot then
+			local spot = Instance.new("SpotLight")
+			spot.Angle = light.spot
+			spot.Face = Enum.NormalId.Front
+			spot.Range = light.range
+			made = spot
+		else
+			local point = Instance.new("PointLight")
+			point.Range = light.range
+			made = point
+		end
+		made.Color = light.colour
+		made.Brightness = light.brightness
+		made.Shadows = false -- decoration lights never cast shadows (vault: Light Sources and Shadows)
+		made.Parent = p
 	end
 	p.Parent = parent
 	return p

@@ -1,6 +1,6 @@
 --!strict
 -- The sky and light where the player is (GDD: visual style and lighting). The server sets the
--- plaza's night look for everyone (World/NightLook). While this client's camera is inside a tower's
+-- plaza's look for everyone (World/NightLook, Config/Skies `plaza`). While this client's camera is inside a tower's
 -- top floor, Lighting blends to that floor's look (Config/Skies), and back to the night on leaving.
 -- Lighting changes made on a client only affect that client.
 
@@ -35,6 +35,10 @@ local function snapshot(haze: Atmosphere?, grade: ColorCorrectionEffect?): Look
 			Ambient = Lighting.Ambient,
 			OutdoorAmbient = Lighting.OutdoorAmbient,
 			ExposureCompensation = Lighting.ExposureCompensation,
+			ColorShift_Top = Lighting.ColorShift_Top,
+			ColorShift_Bottom = Lighting.ColorShift_Bottom,
+			EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+			EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
 		},
 		haze = if haze
 			then {
@@ -60,6 +64,10 @@ local function lookFor(sky: Skies.Sky): Look
 			Ambient = sky.ambient,
 			OutdoorAmbient = sky.outdoorAmbient,
 			ExposureCompensation = sky.exposure,
+			ColorShift_Top = sky.shiftTop or Color3.new(),
+			ColorShift_Bottom = sky.shiftBottom or Color3.new(),
+			EnvironmentDiffuseScale = sky.diffuse or 0.35,
+			EnvironmentSpecularScale = sky.specular or 0.6,
 		},
 		haze = {
 			Color = sky.haze.colour,

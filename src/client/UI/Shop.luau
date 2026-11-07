@@ -211,7 +211,18 @@ local function buildStaff(id: string)
 		local level = hired[role.id] or 0
 		local nextLevel = StaffRules.nextLevel(role, hired)
 		local cost = if nextLevel then StaffRules.price(role, nextLevel, id) else nil
-		local detail = string.format("Level %d/%d. %s", level, StaffRules.maxLevel(role), role.job)
+		-- What hiring gets you: the job at first, then the next level's bonus, then the bonus you have.
+		local nextBonus = if nextLevel then StaffRules.bonusText(role, nextLevel) else nil
+		local current = StaffRules.bonusText(role, level)
+		local detail = if level == 0
+			then role.job
+			elseif nextBonus then string.format(
+				"Level %d/%d. Next: %s",
+				level,
+				StaffRules.maxLevel(role),
+				nextBonus
+			)
+			else string.format("Level %d/%d. %s", level, StaffRules.maxLevel(role), current or role.job)
 		local button, price = addRow(
 			role.id,
 			order,

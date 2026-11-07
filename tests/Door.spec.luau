@@ -72,6 +72,12 @@ return {
 		)
 	end,
 
+	["a levelled-up bouncer makes room for more guests"] = function()
+		local base = Door.capacity("frat", Pricing.endIncome("frat"))
+		T.equal(Door.capacity("frat", Pricing.endIncome("frat"), 0, 4), base + 4)
+		T.equal(Door.capacity("frat", 0, 0, 2), D.minCapacity + 2)
+	end,
+
 	["the fee is seconds of the floor's income, and never below its start"] = function()
 		T.equal(Door.fee("frat", 0), math.floor(Pricing.startIncome("frat") * D.feeSeconds + 0.5))
 		T.equal(Door.fee("frat", 100), 100 * D.feeSeconds)

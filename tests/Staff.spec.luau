@@ -46,6 +46,18 @@ return {
 		T.equal(Staff.refusal("janitor", {}, 1e12, "frat"), "unknown")
 	end,
 
+	["levels 2 and 3 each add a bonus you can see, level 1 does the job"] = function()
+		for _, role in StaffConfig do
+			T.equal(role.bonus[1], 0, role.id .. ": level 1 just does the job")
+			T.truthy(role.bonus[2] > 0 and role.bonus[3] > role.bonus[2], role.id .. ": each level adds more")
+		end
+		T.equal(Staff.bonus("cashier", {}), 0, "nobody hired")
+		T.equal(Staff.bonus("cashier", { cashier = 3 }), (Staff.find("cashier") :: any).bonus[3])
+		T.equal(Staff.bonusText(Staff.find("cashier") :: any, 2), "+5% register cash")
+		T.equal(Staff.bonusText(Staff.find("bouncer") :: any, 3), "+4 guests")
+		T.equal(Staff.bonusText(Staff.find("bouncer") :: any, 1), nil)
+	end,
+
 	["saved staff is cleaned: known roles, whole levels in range"] = function()
 		local hired = Staff.clean({ bouncer = 2.7, cashier = 9, janitor = 1, [5] = 1, host = -1 })
 		T.equal(hired.bouncer, 2)

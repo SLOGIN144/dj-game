@@ -10,6 +10,7 @@ local PlotView = require(script.Parent.Parent.World.PlotView)
 local Register = require(ReplicatedStorage.Shared.Economy.Register)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 
 local Economy = {}
 
@@ -26,19 +27,20 @@ local function showRegister(state: PlayerState.State)
 	PlotView.setRegister(state.plot, state.register, state.income > 0 and state.register >= cap)
 end
 
--- Empties the owner's register into their cash (the owner walked into it, or their cashier did).
--- Returns what was collected.
+-- Empties the owner's register into their cash (the owner walked into it, or their cashier did). A
+-- levelled-up cashier adds a share on top (Config/Staff). Returns what was collected.
 function Economy.collectFor(state: PlayerState.State): number
 	local amount = math.floor(state.register)
 	if amount <= 0 then
 		return 0
 	end
 	state.register -= amount
-	PlayerState.earn(state, amount)
+	local paid = amount + math.floor(amount * StaffRules.bonus("cashier", state.staff))
+	PlayerState.earn(state, paid)
 	showRegister(state)
-	Remotes.event("Collected"):FireClient(state.player, amount)
-	Economy.collected:fire(state, amount)
-	return amount
+	Remotes.event("Collected"):FireClient(state.player, paid)
+	Economy.collected:fire(state, paid)
+	return paid
 end
 
 local function collect(state: PlayerState.State)

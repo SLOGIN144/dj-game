@@ -39,6 +39,26 @@ function Staff.every(role: StaffConfig.Role, hired: Hired): number?
 	return if level then role.every[level] else nil
 end
 
+-- The bonus a role gives at its current level on this floor (0 when nobody is hired): extra guests
+-- for the bouncer, a share of collected cash for the cashier.
+function Staff.bonus(roleId: string, hired: Hired): number
+	local role = Staff.find(roleId)
+	local level = hired[roleId]
+	return if role and level then role.bonus[level] or 0 else 0
+end
+
+-- A level's bonus as a short line for the shop ("+2 guests", "+5% register cash"), or nil for none.
+function Staff.bonusText(role: StaffConfig.Role, level: number): string?
+	local bonus = role.bonus[level] or 0
+	if bonus <= 0 then
+		return nil
+	end
+	if role.bonusKind == "guests" then
+		return string.format("+%d guests", bonus)
+	end
+	return string.format("+%d%% register cash", math.floor(bonus * 100 + 0.5))
+end
+
 -- Whether the next level can be hired with `cash`, and why not ("unknown", "max", "cash").
 function Staff.refusal(roleId: string, hired: Hired, cash: number, locationId: string): string?
 	local role = Staff.find(roleId)

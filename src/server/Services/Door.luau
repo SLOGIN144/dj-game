@@ -17,6 +17,7 @@ local Economy = require(script.Parent.Economy)
 local PlayerState = require(script.Parent.PlayerState)
 local Progression = require(script.Parent.Progression)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 
 local Door = {}
 
@@ -34,10 +35,11 @@ local function publish(state: PlayerState.State, door: DoorRules.State)
 	state.plot:SetAttribute("Guests", #door.inside)
 end
 
--- How many guests the owner's floor holds right now; a star DJ's set draws more.
+-- How many guests the owner's floor holds right now; a star DJ's set draws more, and so does a
+-- levelled-up bouncer.
 local function capacity(state: PlayerState.State): number
 	local bonus = if state.starDj then Balance.StarDjs.crowdBonus else 0
-	return DoorRules.capacity(state.locationId, state.baseIncome, bonus)
+	return DoorRules.capacity(state.locationId, state.baseIncome, bonus, StaffRules.bonus("bouncer", state.staff))
 end
 
 -- Starts an empty door for the owner's current floor (a new plot, or after moving on).

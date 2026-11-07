@@ -1,8 +1,8 @@
 --!strict
--- Everything visible on one plot: the spawn, the owner sign, the tower (World/Tower), the current
--- floor's room on top of it with the bought items, the register and the Move On pad, and the
--- elevator doors. The room is built at the current floor's height (Shared/Util/PlotSpace); the spawn
--- stays on the plaza, facing the tower. Only the server changes these; they replicate to everyone.
+-- Everything that belongs to one plot: the spawn, the owner sign and the tower on the plaza
+-- (World/Tower), the elevator doors, and the current floor's room with the bought items, the register
+-- and the Move On pad. The room is an interior of its own, far from the plaza (Shared/Util/PlotSpace);
+-- the spawn stays on the plaza, facing the tower. Only the server changes these; they replicate to everyone.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -296,13 +296,13 @@ local function refreshDoor(plot: Model)
 	end
 end
 
--- Sets the plot up for a floor: the tower below it (World/Tower), its room at the floor's height,
--- the elevator door inside and the register. Items and pads start empty; Plots and Shop add the
+-- Sets the plot up for a floor: the tower with the new floor on top (World/Tower), the floor's room
+-- in the plot's interior, the elevator door inside it and the register. Items and pads start empty; Plots and Shop add the
 -- bought items and the Move On pad.
 function PlotView.setLocation(plot: Model, locationId: string)
 	local number = PlotSpace.floorNumber(locationId) or 1
 	-- The origin first: clients read it when LocationId changes.
-	plot:SetAttribute("SpaceOrigin", PlotSpace.floorOrigin(origin(plot), number))
+	plot:SetAttribute("SpaceOrigin", PlotSpace.interiorOrigin(plotIndex(plot)))
 	plot:SetAttribute("LocationId", locationId)
 	plot:SetAttribute("Floor", number)
 	Tower.show(plot, number)
@@ -361,7 +361,7 @@ function PlotView.clear(plot: Model)
 	do
 		plot:SetAttribute(attribute, nil)
 	end
-	placeRegister(plot, PlotSpace.layout(nil), PlotSpace.floorOrigin(origin(plot), 1))
+	placeRegister(plot, PlotSpace.layout(nil), PlotSpace.interiorOrigin(plotIndex(plot)))
 	PlotView.setRegister(plot, 0, false)
 	Tower.show(plot, 0)
 	refreshDoor(plot)

@@ -1,8 +1,10 @@
 --!strict
 -- Each floor's look, inside and out (concept art: docs/concept/grow-a-club/). `room` feeds the room
--- kit (FloorKit); `outside` is what the floor looks like from the plaza once it's sealed and a new
--- floor stands on top (World/Tower). Every floor has its own shape bias and material, not only its
--- own colour (vault: Zone and Biome Art Direction). Blockouts only: real models replace them later.
+-- kit (FloorKit), and its size grows floor by floor: the room is an interior of its own, bigger than
+-- the tower looks from outside (Filip, 2026-11-07). `outside` is the floor's closed facade on the
+-- tower, seen from the plaza (World/Tower); nobody sees in through it. Every floor has its own shape
+-- bias and material, not only its own colour (vault: Zone and Biome Art Direction). Blockouts only:
+-- real models replace them later.
 
 local FloorKit = require(script.Parent.FloorKit)
 
@@ -34,6 +36,7 @@ export type Floor = { room: FloorKit.Theme, outside: Outside }
 local Floors: { [string]: Floor } = {
 	frat = {
 		room = {
+			size = Vector3.new(60, 18, 48),
 			wall = rgb(150, 88, 70),
 			wallMaterial = M.Brick,
 			floor = rgb(120, 86, 62),
@@ -55,6 +58,7 @@ local Floors: { [string]: Floor } = {
 	},
 	garage = {
 		room = {
+			size = Vector3.new(64, 18, 52),
 			wall = rgb(110, 112, 120),
 			wallMaterial = M.Concrete,
 			floor = rgb(84, 86, 92),
@@ -76,6 +80,7 @@ local Floors: { [string]: Floor } = {
 	},
 	laundromat = {
 		room = {
+			size = Vector3.new(68, 18, 54),
 			wall = rgb(210, 230, 240),
 			floor = rgb(200, 200, 214),
 			floorMaterial = M.Marble,
@@ -96,6 +101,7 @@ local Floors: { [string]: Floor } = {
 	},
 	house = {
 		room = {
+			size = Vector3.new(72, 18, 58),
 			wall = rgb(236, 224, 206),
 			floor = rgb(160, 116, 80),
 			floorMaterial = M.WoodPlanks,
@@ -116,6 +122,7 @@ local Floors: { [string]: Floor } = {
 	},
 	gym = {
 		room = {
+			size = Vector3.new(80, 22, 64),
 			wall = rgb(200, 170, 120),
 			wallMaterial = M.WoodPlanks,
 			floor = rgb(214, 160, 96),
@@ -137,6 +144,7 @@ local Floors: { [string]: Floor } = {
 	},
 	warehouse = {
 		room = {
+			size = Vector3.new(84, 22, 68),
 			wall = rgb(70, 70, 78),
 			wallMaterial = M.Concrete,
 			floor = rgb(56, 56, 62),
@@ -158,6 +166,7 @@ local Floors: { [string]: Floor } = {
 	},
 	roller = {
 		room = {
+			size = Vector3.new(88, 22, 70),
 			wall = rgb(250, 230, 200),
 			floor = rgb(60, 40, 90),
 			floorMaterial = M.SmoothPlastic,
@@ -178,6 +187,7 @@ local Floors: { [string]: Floor } = {
 	},
 	arcade = {
 		room = {
+			size = Vector3.new(90, 22, 72),
 			wall = rgb(30, 26, 50),
 			floor = rgb(24, 20, 40),
 			floorMaterial = M.SmoothPlastic,
@@ -198,6 +208,7 @@ local Floors: { [string]: Floor } = {
 	},
 	neon = {
 		room = {
+			size = Vector3.new(96, 24, 76),
 			wall = rgb(18, 18, 26),
 			floor = rgb(14, 14, 20),
 			floorMaterial = M.Glass,
@@ -218,6 +229,7 @@ local Floors: { [string]: Floor } = {
 	},
 	karaoke = {
 		room = {
+			size = Vector3.new(100, 24, 80),
 			wall = rgb(140, 40, 40),
 			wallMaterial = M.WoodPlanks,
 			floor = rgb(90, 60, 40),

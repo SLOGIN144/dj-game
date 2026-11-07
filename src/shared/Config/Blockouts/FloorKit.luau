@@ -1,13 +1,14 @@
 --!strict
 -- Builds a floor's blockout (Types.Blockout) from a short theme (Config/Blockouts/Floors): the room
--- inside the tower and every item slot (Config/Items: "<floor>_<slot>"). Every floor shares one
--- footprint (Config/PlotLayout.tower), so the room, the booth, the dance floor and the elevator door
--- are always in the same places, and only colours, materials and the two themed props change. These
--- are blockouts: real models replace them later (docs/art-pipeline.md).
+-- and every item slot (Config/Items: "<floor>_<slot>"). The room is an interior of its own, away from
+-- the plaza (Shared/Util/PlotSpace), so it can be bigger than the tower looks from outside; each floor
+-- sets its own size, and the booth, dance floor and door keep the same places relative to the walls.
+-- Only colours, materials, size and the two themed props change. These are blockouts: real models
+-- replace them later (docs/art-pipeline.md).
 --
--- Room space: the floor's origin is the centre of the tower's footprint at floor level. The room is
--- x -23..23, z -19..19; -Z faces the plaza (a glass front), the booth is at the back (+Z), the
--- elevator door is in the +X wall near the front. The floor's top is at y = 0.2.
+-- Room space: the origin is the centre of the floor at floor level. The room is x -hx..hx,
+-- z -hz..hz; the booth is at the back (+Z), the elevator door is in the front wall (-Z) near the
+-- right corner (+X), where players arrive. The floor's top is at y = 0.2; the room has a ceiling.
 
 local PlotLayout = require(script.Parent.Parent.PlotLayout)
 local Types = require(script.Parent.Parent.Parent.Types)
@@ -15,6 +16,7 @@ local Types = require(script.Parent.Parent.Parent.Types)
 local FloorKit = {}
 
 export type Theme = {
+	size: Vector3, -- the room inside: width (X), wall height (Y), depth (Z)
 	wall: Color3,
 	floor: Color3,
 	floorMaterial: Enum.Material?,
@@ -36,14 +38,10 @@ local WHITE = rgb(236, 236, 244)
 local GLASS = rgb(150, 190, 230)
 local NEON = Enum.Material.Neon
 
-local TOWER = PlotLayout.tower
-local HX = TOWER.width / 2 - TOWER.wall -- 23: the room's inner half width
-local HZ = TOWER.depth / 2 - TOWER.wall -- 19: the room's inner half depth
 local TOP = 0.2 -- the floor's surface
-local WALL_TOP = TOP + TOWER.wallHeight
-local DOOR_Z = PlotLayout.elevator.centre.Z - TOWER.centreZ -- the elevator door, along the +X wall
 local DOOR_HALF = 3.5 -- half the doorway's width (the door frame is 7 wide)
 local DOOR_HEIGHT = 9
+local WALL = 1
 
 local function part(size: Vector3, offset: Vector3, colour: Color3, extra: { [string]: any }?): Types.PartSpec
 	local spec: any = { size = size, offset = offset, colour = colour }
@@ -61,91 +59,92 @@ local function append(into: { Types.PartSpec }, from: { Types.PartSpec })
 	end
 end
 
-type Ctx = { theme: Theme, accent: Color3, second: Color3 }
+-- Everything a builder needs: the theme, the colours and the room's measurements.
+type Ctx = {
+	theme: Theme,
+	accent: Color3,
+	second: Color3,
+	hx: number, -- half the inner width
+	hz: number, -- half the inner depth
+	wallTop: number, -- y of the ceiling's underside
+	back: number, -- z of the back wall's inner face (hz)
+	doorX: number, -- x of the elevator door in the front wall
+	danceFront: number, -- the dance floor's front and back edges (z) and half width
+	danceBack: number,
+	danceHalf: number,
+}
 
--- The room that's always there: floor, walls, a glass front, the doorway to the elevator, the
--- floor's name on the back wall and an accent strip along the top of the walls.
+-- The room that's always there: floor, walls with the elevator doorway, a ceiling, the floor's name
+-- on the back wall, an accent strip round the top of the walls and soft fill lights.
 local function shell(ctx: Ctx, name: string): { Types.PartSpec }
 	local t = ctx.theme
+	local hx, hz = ctx.hx, ctx.hz
+	local width, depth = hx * 2 + WALL * 2, hz * 2 + WALL * 2
+	local h = ctx.wallTop - TOP
+	local wallY = TOP + h / 2
 	local wallMat = t.wallMaterial or Enum.Material.SmoothPlastic
 	local specs: { Types.PartSpec } = {
-		part(v(TOWER.width, 0.2, TOWER.depth), v(0, TOP - 0.1, 0), t.floor, { material = t.floorMaterial }),
-	}
-	local h = TOWER.wallHeight
-	local wallY = TOP + h / 2
-	-- Back wall, with the floor's name in its accent colour.
-	table.insert(specs, part(v(TOWER.width, h, 1), v(0, wallY, HZ + 0.5), t.wall, { material = wallMat }))
-	table.insert(
-		specs,
-		part(v(18, 2.6, 0.2), v(0, WALL_TOP - 2.4, HZ - 0.15), DARK, { -- its front (-Z) faces the room
+		part(v(width, 0.2, depth), v(0, TOP - 0.1, 0), t.floor, { material = t.floorMaterial }),
+		part(v(width, 0.6, depth), v(0, ctx.wallTop + 0.3, 0), t.wall, { material = wallMat }),
+		-- The back wall, with the floor's name in its accent colour.
+		part(v(width, h, WALL), v(0, wallY, hz + WALL / 2), t.wall, { material = wallMat }),
+		part(v(18, 2.6, 0.2), v(0, ctx.wallTop - 2.4, hz - 0.15), DARK, { -- its front (-Z) faces the room
 			text = { text = string.upper(name), colour = ctx.accent },
 			collide = false,
-		})
-	)
-	-- The left wall (-X), solid.
-	table.insert(specs, part(v(1, h, TOWER.depth), v(-HX - 0.5, wallY, 0), t.wall, { material = wallMat }))
-	-- The right wall (+X), with the doorway to the elevator.
-	local frontEnd, backStart = DOOR_Z - DOOR_HALF, DOOR_Z + DOOR_HALF
-	local frontLen = frontEnd - -(HZ + 1)
-	local backLen = (HZ + 1) - backStart
-	table.insert(
-		specs,
-		part(v(1, h, frontLen), v(HX + 0.5, wallY, -(HZ + 1) + frontLen / 2), t.wall, { material = wallMat })
-	)
-	table.insert(
-		specs,
-		part(v(1, h, backLen), v(HX + 0.5, wallY, backStart + backLen / 2), t.wall, { material = wallMat })
-	)
+		}),
+		-- The side walls.
+		part(v(WALL, h, depth), v(-hx - WALL / 2, wallY, 0), t.wall, { material = wallMat }),
+		part(v(WALL, h, depth), v(hx + WALL / 2, wallY, 0), t.wall, { material = wallMat }),
+	}
+	-- The front wall, with the doorway the elevator door fills.
+	local left, right = ctx.doorX - DOOR_HALF, ctx.doorX + DOOR_HALF
+	local leftLen = left + hx
+	local rightLen = hx - right
+	local z = -hz - WALL / 2
+	table.insert(specs, part(v(leftLen, h, WALL), v(-hx + leftLen / 2, wallY, z), t.wall, { material = wallMat }))
+	if rightLen > 0 then
+		table.insert(specs, part(v(rightLen, h, WALL), v(hx - rightLen / 2, wallY, z), t.wall, { material = wallMat }))
+	end
 	table.insert(
 		specs,
 		part(
-			v(1, h - DOOR_HEIGHT, DOOR_HALF * 2),
-			v(HX + 0.5, TOP + DOOR_HEIGHT + (h - DOOR_HEIGHT) / 2, DOOR_Z),
+			v(DOOR_HALF * 2, h - DOOR_HEIGHT, WALL),
+			v(ctx.doorX, TOP + DOOR_HEIGHT + (h - DOOR_HEIGHT) / 2, z),
 			t.wall,
 			{ material = wallMat }
 		)
 	)
-	-- The front (-Z): a low wall and glass above it, so the plaza sees the party.
-	table.insert(specs, part(v(TOWER.width, 3, 1), v(0, TOP + 1.5, -HZ - 0.5), t.wall, { material = wallMat }))
-	table.insert(
-		specs,
-		part(v(TOWER.width - 2, h - 3, 0.4), v(0, TOP + 3 + (h - 3) / 2, -HZ - 0.5), GLASS, {
-			material = Enum.Material.Glass,
-			transparency = 0.6,
-		})
-	)
-	for _, x in { -HX - 0.5, HX + 0.5 } do
-		table.insert(specs, part(v(1, h - 3, 1), v(x, TOP + 3 + (h - 3) / 2, -HZ - 0.5), t.trim))
+	-- Soft fill lights under the ceiling, so an empty room isn't black (the bought lights do the show).
+	for x = -hx + 12, hx - 11, 22 do
+		for lz = -hz + 10, hz - 9, 20 do
+			table.insert(
+				specs,
+				part(v(1, 1, 1), v(x, ctx.wallTop - 1, lz), ctx.accent, {
+					transparency = 1,
+					collide = false,
+					light = { colour = ctx.accent:Lerp(WHITE, 0.6), brightness = 0.9, range = 30 },
+				})
+			)
+		end
 	end
-	-- Two soft fill lights high up, so an empty room isn't black (the bought lights do the show).
-	for _, x in { -11, 11 } do
+	-- Skirting at the back and the accent strip round the top of the walls.
+	table.insert(specs, part(v(hx * 2, 0.6, 0.2), v(0, TOP + 0.3, hz - 0.1), t.trim, { collide = false }))
+	for _, sz in { hz - 0.2, -hz + 0.2 } do
 		table.insert(
 			specs,
-			part(v(1, 1, 1), v(x, WALL_TOP - 1, 0), ctx.accent, {
-				transparency = 1,
-				collide = false,
-				light = { colour = ctx.accent:Lerp(WHITE, 0.6), brightness = 0.8, range = 30 },
-			})
+			part(v(hx * 2, 0.4, 0.3), v(0, ctx.wallTop - 0.4, sz), ctx.accent, { material = NEON, collide = false })
 		)
 	end
-	-- Skirting and the accent strip round the top of the walls.
-	table.insert(specs, part(v(TOWER.width - 2, 0.6, 0.2), v(0, TOP + 0.3, HZ - 0.1), t.trim, { collide = false }))
-	for _, z in { HZ + 0.6, -HZ - 0.6 } do
+	for _, sx in { hx - 0.2, -hx + 0.2 } do
 		table.insert(
 			specs,
-			part(v(TOWER.width, 0.4, 0.3), v(0, WALL_TOP - 0.2, z), ctx.accent, { material = NEON, collide = false })
-		)
-	end
-	for _, x in { HX + 0.6, -HX - 0.6 } do
-		table.insert(
-			specs,
-			part(v(0.3, 0.4, TOWER.depth), v(x, WALL_TOP - 0.2, 0), ctx.accent, { material = NEON, collide = false })
+			part(v(0.3, 0.4, hz * 2), v(sx, ctx.wallTop - 0.4, 0), ctx.accent, { material = NEON, collide = false })
 		)
 	end
 	return specs
 end
 
--- Themed props, each a few parts in a 9 x 9 corner `at` (bottom centre), facing the room's middle.
+-- Themed props, each a few parts in a 9 x 9 corner `at` (bottom centre), backed against the back wall.
 local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 	banner = function(ctx, at)
 		return {
@@ -261,10 +260,10 @@ local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 		for i = 0, 3 do
 			local x = at.X - 4.5 + i * 3
 			local z = at.Z + (i % 2) * 2
-			table.insert(specs, part(v(0.05, 2, 0.05), v(x, WALL_TOP - 1, z), DARK, { collide = false }))
+			table.insert(specs, part(v(0.05, 2, 0.05), v(x, ctx.wallTop - 1, z), DARK, { collide = false }))
 			table.insert(
 				specs,
-				part(v(1.8, 2.2, 1.8), v(x, WALL_TOP - 3, z), ctx.accent, {
+				part(v(1.8, 2.2, 1.8), v(x, ctx.wallTop - 3, z), ctx.accent, {
 					shape = Enum.PartType.Ball,
 					material = NEON,
 					collide = false,
@@ -292,9 +291,9 @@ local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 			}),
 		}
 	end,
-	schoolbanner = function(_ctx, at)
+	schoolbanner = function(ctx, at)
 		return {
-			part(v(10, 3, 0.15), v(at.X, WALL_TOP - 3, at.Z + 4), rgb(70, 40, 120), {
+			part(v(10, 3, 0.15), v(at.X, ctx.wallTop - 3, at.Z + 4), rgb(70, 40, 120), {
 				text = { text = "SCHOOL DANCE", colour = rgb(255, 220, 90) },
 				collide = false,
 			}),
@@ -328,19 +327,18 @@ local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	-- The DJ booth at the back, facing the room; the decks are the player's (ProximityPrompt "Play").
 	booth = function(ctx)
-		local t = ctx.theme
+		local t, z = ctx.theme, ctx.back - 7
 		return {
-			part(v(12, 3.4, 3), v(0, TOP + 1.7, 12), t.wood),
-			part(v(12.4, 0.3, 3.4), v(0, TOP + 3.55, 12), t.trim),
-			part(
-				v(11, 0.4, 0.2),
-				v(0, TOP + 2.4, 10.45),
-				ctx.accent,
-				{ material = NEON, collide = false, lightRole = "led" }
-			),
-			part(v(3, 0.25, 2), v(-2.2, TOP + 3.8, 12), DARK, { collide = false }),
-			part(v(3, 0.25, 2), v(2.2, TOP + 3.8, 12), DARK, { collide = false }),
-			part(v(2.4, 1.6, 0.15), v(0, TOP + 4.6, 12.8), ctx.second, {
+			part(v(12, 3.4, 3), v(0, TOP + 1.7, z), t.wood),
+			part(v(12.4, 0.3, 3.4), v(0, TOP + 3.55, z), t.trim),
+			part(v(11, 0.4, 0.2), v(0, TOP + 2.4, z - 1.55), ctx.accent, {
+				material = NEON,
+				collide = false,
+				lightRole = "led",
+			}),
+			part(v(3, 0.25, 2), v(-2.2, TOP + 3.8, z), DARK, { collide = false }),
+			part(v(3, 0.25, 2), v(2.2, TOP + 3.8, z), DARK, { collide = false }),
+			part(v(2.4, 1.6, 0.15), v(0, TOP + 4.6, z + 0.8), ctx.second, {
 				rotation = v(-15, 0, 0),
 				material = NEON,
 				collide = false,
@@ -350,11 +348,12 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	end,
 	speakers = function(ctx)
 		local specs = {}
+		local z = ctx.back - 6
 		for _, x in { -9.5, 9.5 } do
-			table.insert(specs, part(v(3.2, 6.4, 3), v(x, TOP + 3.2, 13), DARK))
+			table.insert(specs, part(v(3.2, 6.4, 3), v(x, TOP + 3.2, z), DARK))
 			table.insert(
 				specs,
-				part(v(0.3, 2.2, 2.2), v(x, TOP + 2.2, 11.4), ctx.accent, {
+				part(v(0.3, 2.2, 2.2), v(x, TOP + 2.2, z - 1.6), ctx.accent, {
 					shape = Enum.PartType.Cylinder,
 					rotation = v(0, 90, 0),
 					material = NEON,
@@ -364,7 +363,7 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 			)
 			table.insert(
 				specs,
-				part(v(0.3, 1.2, 1.2), v(x, TOP + 4.8, 11.4), WHITE, {
+				part(v(0.3, 1.2, 1.2), v(x, TOP + 4.8, z - 1.6), WHITE, {
 					shape = Enum.PartType.Cylinder,
 					rotation = v(0, 90, 0),
 					collide = false,
@@ -376,12 +375,17 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	end,
 	dancefloor = function(ctx)
 		local specs = {}
-		for row = 0, 2 do
-			for column = 0, 3 do
+		local tile = 5.4
+		local columns = math.max(2, math.floor(ctx.danceHalf * 2 / tile))
+		local rows = math.max(2, math.floor((ctx.danceBack - ctx.danceFront) / tile))
+		local x0 = -(columns - 1) * tile / 2
+		local z0 = (ctx.danceFront + ctx.danceBack) / 2 - (rows - 1) * tile / 2
+		for row = 0, rows - 1 do
+			for column = 0, columns - 1 do
 				local colour = if (row + column) % 2 == 0 then ctx.accent else ctx.second
 				table.insert(
 					specs,
-					part(v(5.2, 0.1, 5.2), v(-8.1 + column * 5.4, TOP + 0.05, -6.4 + row * 5.4), colour, {
+					part(v(5.2, 0.1, 5.2), v(x0 + column * tile, TOP + 0.05, z0 + row * tile), colour, {
 						material = NEON,
 						transparency = 0.35,
 						collide = false,
@@ -393,21 +397,25 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 		return specs
 	end,
 	lights = function(ctx)
+		local z = ctx.back - 2.5
+		local y = ctx.wallTop
 		local specs = {
-			part(v(TOWER.width - 4, 0.6, 0.6), v(0, WALL_TOP - 1.2, 16.5), ctx.theme.trim, { collide = false }),
+			part(v(ctx.hx * 2 - 4, 0.6, 0.6), v(0, y - 1.2, z), ctx.theme.trim, { collide = false }),
 		}
-		for _, x in { -18, -6, 6, 18 } do
+		local count = if ctx.hx > 34 then 6 else 4
+		for i = 0, count - 1 do
+			local x = -(ctx.hx - 5) + i * (2 * (ctx.hx - 5) / (count - 1))
 			local colour = if x < 0 then ctx.accent else ctx.second
-			table.insert(specs, part(v(1, 1.2, 1), v(x, WALL_TOP - 2.2, 16.5), DARK, { collide = false }))
+			table.insert(specs, part(v(1, 1.2, 1), v(x, y - 2.2, z), DARK, { collide = false }))
 			table.insert(
 				specs,
-				part(v(0.8, 0.8, 0.1), v(x, WALL_TOP - 2.4, 15.9), colour, {
-					rotation = v(-30, 0, 0),
+				part(v(0.8, 0.8, 0.1), v(x, y - 2.4, z - 0.6), colour, {
+					rotation = v(-35, 0, 0),
 					material = NEON,
 					collide = false,
-					light = { colour = colour, brightness = 2, range = 40, spot = 45 },
+					light = { colour = colour, brightness = 2, range = 44, spot = 45 },
 					lightRole = "spot",
-					beam = { length = 26, width = 3 },
+					beam = { length = 30, width = 3 },
 				})
 			)
 		end
@@ -415,55 +423,59 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	end,
 	lounge = function(ctx)
 		local f = ctx.theme.fabric
+		local x = ctx.hx - 2.5
+		local length = math.min(ctx.hz * 2 - 20, 20)
 		return {
-			part(v(4, 1.4, 12), v(20.5, TOP + 0.7, 2), f),
-			part(v(1, 2.6, 12), v(22.4, TOP + 1.7, 2), f),
-			part(v(4, 1.8, 1), v(20.5, TOP + 1.2, -4.4), f),
-			part(v(4, 1.8, 1), v(20.5, TOP + 1.2, 8.4), f),
-			part(v(2.4, 1.4, 4), v(16.6, TOP + 0.7, 2), ctx.theme.wood),
+			part(v(4, 1.4, length), v(x, TOP + 0.7, 2), f),
+			part(v(1, 2.6, length), v(x + 1.9, TOP + 1.7, 2), f),
+			part(v(4, 1.8, 1), v(x, TOP + 1.2, 2 - length / 2 - 0.4), f),
+			part(v(4, 1.8, 1), v(x, TOP + 1.2, 2 + length / 2 + 0.4), f),
+			part(v(2.4, 1.4, 4), v(x - 3.9, TOP + 0.7, 2), ctx.theme.wood),
 		}
 	end,
 	counter = function(ctx)
 		local t = ctx.theme
+		local x = -ctx.hx + 2.5
+		local length = math.min(ctx.hz * 2 - 20, 18)
 		local specs = {
-			part(v(3, 3.4, 12), v(-20.5, TOP + 1.7, 2), t.wood),
-			part(v(3.4, 0.3, 12.4), v(-20.5, TOP + 3.55, 2), t.trim),
-			part(v(0.2, 0.4, 11), v(-18.9, TOP + 2.6, 2), ctx.accent, { material = NEON, collide = false }),
+			part(v(3, 3.4, length), v(x, TOP + 1.7, 2), t.wood),
+			part(v(3.4, 0.3, length + 0.4), v(x, TOP + 3.55, 2), t.trim),
+			part(v(0.2, 0.4, length - 1), v(x + 1.6, TOP + 2.6, 2), ctx.accent, { material = NEON, collide = false }),
 		}
-		for _, z in { -2, 2, 6 } do
+		for z = 2 - length / 2 + 2, 2 + length / 2 - 2, 4 do
 			table.insert(
 				specs,
-				part(v(1.4, 2.4, 1.4), v(-17.4, TOP + 1.2, z), ctx.theme.fabric, {
+				part(v(1.4, 2.4, 1.4), v(x + 3.1, TOP + 1.2, z), ctx.theme.fabric, {
 					shape = Enum.PartType.Cylinder,
 					rotation = v(0, 0, 90),
 				})
 			)
 			-- Soda cans on the counter: no alcohol (GDD content rules).
-			table.insert(specs, part(v(0.4, 0.7, 0.4), v(-20.5, TOP + 4.05, z), ctx.second, { collide = false }))
+			table.insert(specs, part(v(0.4, 0.7, 0.4), v(x, TOP + 4.05, z), ctx.second, { collide = false }))
 		end
 		return specs
 	end,
 	propA = function(ctx)
-		return PROPS[ctx.theme.propA](ctx, v(-17, TOP, 14))
+		return PROPS[ctx.theme.propA](ctx, v(-(ctx.hx - 6), TOP, ctx.back - 5))
 	end,
 	propB = function(ctx)
-		return PROPS[ctx.theme.propB or "banner"](ctx, v(17, TOP, 14))
+		return PROPS[ctx.theme.propB or "banner"](ctx, v(ctx.hx - 6, TOP, ctx.back - 5))
 	end,
 	-- A better controller on the booth.
 	gear = function(ctx)
+		local z = ctx.back - 7
 		return {
-			part(v(6, 0.4, 2.2), v(0, TOP + 3.9, 11.6), DARK, { collide = false }),
-			part(
-				v(5.6, 0.1, 0.3),
-				v(0, TOP + 4.15, 10.7),
-				ctx.accent,
-				{ material = NEON, collide = false, lightRole = "led" }
-			),
+			part(v(6, 0.4, 2.2), v(0, TOP + 3.9, z - 0.4), DARK, { collide = false }),
+			part(v(5.6, 0.1, 0.3), v(0, TOP + 4.15, z - 1.3), ctx.accent, {
+				material = NEON,
+				collide = false,
+				lightRole = "led",
+			}),
 		}
 	end,
 	neon = function(ctx)
 		return {
-			part(v(12, 2.6, 0.2), v(0, WALL_TOP - 6.2, HZ - 0.2), DARK, {
+			part(v(12, 2.6, 0.2), v(0, ctx.wallTop - 6.2, ctx.back - 0.2), DARK, {
 				text = { text = ctx.theme.slogan, colour = ctx.second },
 				light = { colour = ctx.second, brightness = 1, range = 14 },
 				lightRole = "neon",
@@ -471,30 +483,33 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 			}),
 		}
 	end,
-	disco = function(_ctx)
+	disco = function(ctx)
+		local z = (ctx.danceFront + ctx.danceBack) / 2
 		return {
-			part(v(0.1, 2.6, 0.1), v(0, WALL_TOP - 1.3, -1), DARK, { collide = false }),
-			part(v(2.6, 2.6, 2.6), v(0, WALL_TOP - 3.6, -1), rgb(220, 220, 230), {
+			part(v(0.1, 2.6, 0.1), v(0, ctx.wallTop - 1.3, z), DARK, { collide = false }),
+			part(v(2.6, 2.6, 2.6), v(0, ctx.wallTop - 3.6, z), rgb(220, 220, 230), {
 				shape = Enum.PartType.Ball,
 				material = Enum.Material.Foil,
 				collide = false,
-				light = { colour = WHITE, brightness = 1, range = 26 },
+				light = { colour = WHITE, brightness = 1, range = 30 },
 				lightRole = "disco",
 			}),
 		}
 	end,
 	-- The bigger till next to the register.
 	register = function(ctx)
+		local x, z = -ctx.hx + 5, -ctx.hz + 9.5
 		return {
-			part(v(4, 3, 2.4), v(-18, TOP + 1.5, -9.5), ctx.theme.wood),
-			part(v(1.8, 1, 0.2), v(-18, TOP + 3.6, -9.6), rgb(120, 255, 160), { material = NEON, collide = false }),
+			part(v(4, 3, 2.4), v(x, TOP + 1.5, z), ctx.theme.wood),
+			part(v(1.8, 1, 0.2), v(x, TOP + 3.6, z - 1.25), rgb(120, 255, 160), { material = NEON, collide = false }),
 		}
 	end,
 	-- The star DJ booking board on the left wall (Services/StarDjs puts its prompt on the biggest part).
 	board = function(ctx)
+		local z = -ctx.hz + 15
 		return {
-			part(v(0.4, 5, 8), v(-HX + 0.3, TOP + 5, -4), DARK),
-			part(v(7.4, 4.4, 0.1), v(-HX + 0.55, TOP + 5, -4), ctx.accent, {
+			part(v(0.4, 5, 8), v(-ctx.hx + 0.3, TOP + 5, z), DARK),
+			part(v(7.4, 4.4, 0.1), v(-ctx.hx + 0.55, TOP + 5, z), ctx.accent, {
 				rotation = v(0, -90, 0), -- its front faces into the room (+X)
 				text = { text = "BOOK A DJ", colour = WHITE },
 				collide = false,
@@ -502,35 +517,43 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 		}
 	end,
 	popper = function(ctx)
+		local x, z = ctx.danceHalf + 1.5, ctx.danceFront - 0.5
 		return {
-			part(v(1.2, 2.4, 1.2), v(-12.5, TOP + 1.2, -9.5), ctx.accent, { fx = "confetti" }),
-			part(v(1.2, 2.4, 1.2), v(12.5, TOP + 1.2, -9.5), ctx.accent, { fx = "confetti" }),
+			part(v(1.2, 2.4, 1.2), v(-x, TOP + 1.2, z), ctx.accent, { fx = "confetti" }),
+			part(v(1.2, 2.4, 1.2), v(x, TOP + 1.2, z), ctx.accent, { fx = "confetti" }),
 		}
 	end,
-	co2 = function(_ctx)
+	co2 = function(ctx)
+		local z = ctx.back - 9.5
 		return {
-			part(v(1.4, 1.4, 1.4), v(-7, TOP + 0.7, 10), METAL, { fx = "co2" }),
-			part(v(1.4, 1.4, 1.4), v(7, TOP + 0.7, 10), METAL, { fx = "co2" }),
+			part(v(1.4, 1.4, 1.4), v(-7, TOP + 0.7, z), METAL, { fx = "co2" }),
+			part(v(1.4, 1.4, 1.4), v(7, TOP + 0.7, z), METAL, { fx = "co2" }),
 		}
 	end,
-	fireworks = function(_ctx)
+	-- Indoor pyro under the ceiling at the back corners.
+	fireworks = function(ctx)
+		local y, z = ctx.wallTop - 1, ctx.back - 2
 		return {
-			part(v(1.6, 1, 1.6), v(-21, WALL_TOP + 0.5, 18), DARK, { fx = "fireworks" }),
-			part(v(1.6, 1, 1.6), v(21, WALL_TOP + 0.5, 18), DARK, { fx = "fireworks" }),
+			part(v(1.6, 1, 1.6), v(-(ctx.hx - 3), y, z), DARK, { fx = "fireworks", collide = false }),
+			part(v(1.6, 1, 1.6), v(ctx.hx - 3, y, z), DARK, { fx = "fireworks", collide = false }),
 		}
 	end,
 }
 
--- Where guests dance: a grid over the dance floor and round it, nearest the booth first.
-local function guestSpots(): { Vector3 }
+-- Where guests dance: a grid over the dance floor, nearest the booth first.
+local function guestSpots(ctx: Ctx): { Vector3 }
 	local spots = {}
-	for x = -10, 10, 2.5 do
-		for z = -9, 7, 2.3 do
+	local half = ctx.danceHalf - 1
+	local stepX = math.max(2.5, half * 2 / 9)
+	local stepZ = math.max(2.3, (ctx.danceBack - ctx.danceFront - 2) / 7)
+	for x = -half, half + 0.01, stepX do
+		for z = ctx.danceFront + 1, ctx.danceBack - 1 + 0.01, stepZ do
 			table.insert(spots, v(x, TOP, z))
 		end
 	end
+	local booth = v(0, TOP, ctx.back - 7)
 	table.sort(spots, function(a, b)
-		return (a - v(0, TOP, 6)).Magnitude < (b - v(0, TOP, 6)).Magnitude
+		return (a - booth).Magnitude < (b - booth).Magnitude
 	end)
 	return spots
 end
@@ -544,7 +567,20 @@ function FloorKit.build(
 	second: Color3,
 	items: { Types.Item }
 ): Types.Blockout
-	local ctx: Ctx = { theme = theme, accent = accent, second = second }
+	local hx, hz = theme.size.X / 2, theme.size.Z / 2
+	local ctx: Ctx = {
+		theme = theme,
+		accent = accent,
+		second = second,
+		hx = hx,
+		hz = hz,
+		wallTop = TOP + theme.size.Y,
+		back = hz,
+		doorX = hx - 6,
+		danceFront = -hz + 10,
+		danceBack = hz - 10,
+		danceHalf = hx - 11,
+	}
 	local itemSpecs: { [string]: { Types.PartSpec } } = {}
 	local boothId = items[1].id
 	local speakerId = nil
@@ -559,28 +595,32 @@ function FloorKit.build(
 			speakerId = item.id
 		end
 	end
-	local arrival = v(HX - 4, 0, DOOR_Z)
+	local arrival = v(ctx.doorX, 0, -hz + 4)
+	local buttons = {}
+	for _, slot in PlotLayout.buttonSlots do
+		table.insert(buttons, v(slot.X, 0, -hz + 6.5))
+	end
 	return {
 		shell = shell(ctx, name),
 		items = itemSpecs,
 		guests = {
-			entrance = v(HX - 4, TOP, DOOR_Z),
-			spots = guestSpots(),
-			lookAt = v(0, TOP, 14),
+			entrance = v(ctx.doorX, TOP, -hz + 3),
+			spots = guestSpots(ctx),
+			lookAt = v(0, TOP, ctx.back - 4),
 		},
 		decks = {
 			itemId = boothId,
-			stand = v(0, TOP, 14.6),
-			camera = v(0, 9.5, 18.4),
-			cameraLookAt = v(0, 2.6, -6),
+			stand = v(0, TOP, ctx.back - 4.4),
+			camera = v(0, math.min(ctx.wallTop - 2, 11), ctx.back - 0.8),
+			cameraLookAt = v(0, 2.6, ctx.danceFront),
 		},
 		speakerItem = speakerId,
 		layout = {
-			buttonSlots = PlotLayout.buttonSlots,
-			register = PlotLayout.register,
+			buttonSlots = buttons,
+			register = v(-hx + 5, 0, -hz + 5),
 			spawn = arrival,
-			-- The elevator door fills the doorway in the +X wall; its front (-Z) faces into the room.
-			exit = CFrame.new(HX + 0.5, TOP, DOOR_Z) * CFrame.Angles(0, math.pi / 2, 0),
+			-- The elevator door fills the doorway in the front wall; its front (-Z) faces into the room.
+			exit = CFrame.new(ctx.doorX, TOP, -hz - WALL / 2) * CFrame.Angles(0, math.pi, 0),
 		},
 	}
 end

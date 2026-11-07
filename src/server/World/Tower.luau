@@ -1,9 +1,9 @@
 --!strict
--- A plot's tower as the plaza sees it (docs/superpowers/specs/2026-11-07-grow-a-club-design.md): the
--- sealed floors below the current one as outside shells, each with its own look (Config/Blockouts/
--- Floors `outside`), the glass elevator up the side, and scaffolding with a crane on top of the
--- newest floor, so the next goal is always in sight. A free plot shows a foundation and the crane.
--- The current floor's room itself is built by World/PlotView. Imported art from ServerStorage › Art ›
+-- A plot's tower as the plaza sees it (docs/superpowers/specs/2026-11-07-grow-a-club-design.md): every
+-- floor up to the current one as a closed outside shell, each with its own look (Config/Blockouts/
+-- Floors `outside`), the glass elevator up the side, and scaffolding with a crane on the roof, so the
+-- next goal is always in sight. A free plot shows a foundation and the crane. Nobody sees inside: the
+-- rooms are interiors of their own (World/PlotView). Imported art from ServerStorage › Art ›
 -- tower (`shell_<floor>`, pivot at the bottom centre of the floor's footprint) replaces a shell.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -344,7 +344,7 @@ local function crane(base: CFrame, parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Crane"
 	model.Parent = parent
-	local top = TOWER.wallHeight + 0.2
+	local top = TOWER.floorHeight
 	for _, x in { -HW + 1, HW - 1 } do
 		Builder.part("Scaffold", Vector3.new(0.5, 6, 0.5), base * CFrame.new(x, top + 3, HD - 1), STEEL, model)
 	end
@@ -388,15 +388,14 @@ function Tower.show(plot: Model, number: number)
 				collide = true,
 			}
 		)
-		crane(base * CFrame.new(0, -TOWER.wallHeight, 0), tower)
+		crane(base * CFrame.new(0, -TOWER.floorHeight, 0), tower)
 		return
 	end
-	for below = 1, number - 1 do
-		shell(below, PlotSpace.floorOrigin(origin, below), random, tower)
+	for floor = 1, number do
+		shell(floor, PlotSpace.floorOrigin(origin, floor), random, tower)
 	end
-	local current = PlotSpace.floorOrigin(origin, number)
-	crane(current, tower)
-	elevator(origin, (number - 1) * TOWER.floorHeight + TOWER.wallHeight + 2, number, tower)
+	crane(PlotSpace.floorOrigin(origin, number), tower)
+	elevator(origin, number * TOWER.floorHeight + 1, number, tower)
 end
 
 -- The elevator cabin of a plot, if it's built.

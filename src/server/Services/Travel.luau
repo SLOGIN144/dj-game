@@ -99,9 +99,10 @@ local function ride(plot: Model, height: number)
 	tween:Play()
 end
 
--- The current floor's height above the plot.
+-- How high the current floor sits on the tower, above the plot.
 local function floorHeight(plot: Model): number
-	return plot:GetPivot():PointToObjectSpace(PlotSpace.origin(plot).Position).Y
+	local number = PlotSpace.floorNumber(PlotSpace.locationId(plot)) or 1
+	return (number - 1) * PlotLayout.tower.floorHeight
 end
 
 -- Fades the player's screen to `text` with an optional `sound` (Config/Sounds), runs `prepare`

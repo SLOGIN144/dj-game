@@ -22,9 +22,13 @@ return {
 		centre = Vector3.new(29, 0, -4),
 		size = Vector3.new(9, 0, 9),
 	},
+	-- Each plot's interior: the current floor's room is built here, far from the plaza and out of its
+	-- sight, so it can be bigger than the tower looks from outside. The first plot's at `start`, each
+	-- next one `spacing` further on. World positions. (The biggest room is 100 x 80.)
+	interiors = { start = Vector3.new(3000, 0, 0), spacing = Vector3.new(400, 0, 0) },
 	spawn = Vector3.new(0, 0, -24), -- in front of the tower, facing it
 	sign = Vector3.new(-22, 3.4, -30), -- the owner's sign, at the plot's front left
-	register = Vector3.new(-18, 0, -14), -- relative to the current floor's origin (see PlotSpace)
+	register = Vector3.new(-18, 0, -14), -- relative to the current floor's origin; each floor sets its own
 	buttonSlots = { Vector3.new(-8, 0, -12), Vector3.new(0, 0, -12), Vector3.new(8, 0, -12) },
 	padSize = 5, -- width and depth of a button pad
 	moveOnSlot = 2, -- the button slot the Move On pad takes once a floor is finished

@@ -47,7 +47,7 @@ renders to `art/review/`; add model ids after `--` to build only those.
 ```
 
 - 1 unit = 1 stud, the model built around its pivot, the front towards -z in Roblox numbers.
-- One object per colour or material. Names set the part up in Studio: `Glow...` is Neon, `Glow_<role>...`
+- One object per colour or material. Names set the part up in Studio: `Glow` anywhere in the name is Neon, `Glow_<role>...`
   also gets that `LightRole`, `<name>__<Material>` gets that material, and `Wall...` keeps its collision.
 - A model isn't done until the script prints `ALL PASSED` and the renders have been looked at.
 - Two parts must not share the same faces: a leg inside a post shows as a flickering band.

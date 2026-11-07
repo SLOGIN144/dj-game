@@ -31,6 +31,26 @@
     "building_dorm": 103306162412930,
     "block_4": 93556972996138,
     "block_5": 140252779830983,
-    "block_6": 91497309302023
-  }
+    "block_6": 91497309302023,
+    "frat_booth": 81459365799226,
+    "frat_Shell": 73483244187654,
+    "frat_gear": 73028928986016,
+    "frat_speakers": 125893029022966,
+    "frat_lounge": 80307046714824,
+    "frat_lights": 92527415284999,
+    "frat_counter": 132173520886974,
+    "frat_dancefloor": 80526688514694,
+    "frat_propA": 87784324288584,
+    "frat_neon": 125182692139073,
+    "frat_register": 133391575644159,
+    "plaza_fountain": 92212508322240,
+    "plaza_bench": 112515489298557,
+    "plaza_lamp": 99346060643491,
+    "plaza_bollard": 95276198142038,
+    "plaza_planter": 113439809892191,
+    "plaza_palm": 95495226794263,
+    "plaza_billboard": 79769517079877,
+    "shell_frat": 82870980400231
+  },
+  "uploaded_frat_plaza": "2026-11-07"
 }

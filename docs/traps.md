@@ -46,3 +46,14 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **`tools/cloud/setup.sh` downloads Linux binaries,** so `tools/cloud/check.sh` doesn't run here. Use `tools/check.sh`.
 - **Rojo's plugin doesn't always reconnect to a freshly opened copy.** Check a script's `Source` before trusting a test; if it's old, rebuild the copy and reopen it.
 - **Specs in Studio, if Lune isn't available:** temporarily add `"Tests": { "$path": "tests" }` under ServerScriptService in `default.project.json`, Play, and read `[Tests] N passed`. The TrackTagger specs fail to load there, which is expected. Revert the file afterwards.
+
+## Art names: "Glow" inside a name (2026-11-07)
+
+The installer made a part Neon only when its name started with `Glow`, so the frat facade's window panes
+(`Front19GlowPane`, named after their window) came in as dull plastic and the house looked dark. Now any
+name with `Glow` in it is Neon (`tools/models/install.luau`). Roles still need the `Glow_<role>` prefix.
+
+## A solid slab on non-solid legs reads as floating (2026-11-07)
+
+MapCheck flagged the frat pool table as a floating part: only its top was `Solid...`, its legs weren't. A
+solid piece of art must stand on solid parts too (`SolidPoolLegs`).

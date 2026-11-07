@@ -205,7 +205,7 @@ def shell(s):
     s.boxes("SolidPoolTable", [((9.4, 0.9, 5.2), (px, TOP + 2.75, pz))], DARK_WOOD, bevel=0.15, segments=2)
     s.boxes("Felt__Fabric", [((8.2, 0.12, 4.0), (px, TOP + 3.22, pz))], FELT, bevel=0, roughness=0.95)
     legs = [((0.7, 2.3, 0.7), (px + a, TOP + 1.15, pz + b)) for a in (-4, 4) for b in (-2, 2)]
-    s.boxes("PoolLegs", legs, DARK_WOOD, bevel=0.1)
+    s.boxes("SolidPoolLegs", legs, DARK_WOOD, bevel=0.1)  # solid too, so the table stands (MapCheck)
     pockets = [((0.5, 0.06, 0.5), (px + a, TOP + 3.24, pz + b)) for a in (-4.05, 0, 4.05) for b in (-1.95, 1.95)]
     s.boxes("Pockets", pockets, DARK, bevel=0)
     balls = {"Red": rgb(210, 40, 40), "Yellow": rgb(240, 200, 40), "Blue": rgb(40, 80, 200), "White": rgb(240, 240, 240)}

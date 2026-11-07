@@ -6,7 +6,7 @@
 -- stud in front of it. This reads them to set the pivot and facing and to check the scale, removes
 -- them, sets each mesh up from its name and moves the model to ServerStorage > Art > <folder>.
 --
--- Names: "Glow..." is Neon, "Glow_<role>..." also gets that LightRole, "<name>__<Material>" gets that
+-- Names: "...Glow..." is Neon, "Glow_<role>..." also gets that LightRole, "<name>__<Material>" gets that
 -- material.
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -42,7 +42,8 @@ local function setUp(part: BasePart, looks: { [string]: { number } }?)
 	else
 		warn("[Install] no colour for " .. part:GetFullName())
 	end
-	if string.sub(name, 1, 4) == "Glow" then
+	-- "Glow" anywhere in the name: window panes are named after their window ("Front19GlowPane").
+	if string.find(name, "Glow", 1, true) then
 		part.Material = Enum.Material.Neon
 		local role = string.match(name, "^Glow_(%a+)")
 		if role and ROLES[role] then

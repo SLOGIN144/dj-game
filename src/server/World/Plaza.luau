@@ -132,17 +132,11 @@ local function planter(cframe: CFrame, parent: Instance)
 	end)
 end
 
--- A knee-high bollard with a warm top (looks only: no light, there are many).
+-- A knee-high bollard with a warm top: looks only, no light (there are many) and no collision.
 local function bollard(cframe: CFrame, parent: Instance)
 	prop("plaza_bollard", cframe, parent, function(model)
-		Builder.part(
-			"Post",
-			Vector3.new(0.9, 2.2, 0.9),
-			cframe * CFrame.new(0, 1.1, 0),
-			CONCRETE,
-			model,
-			{ collide = true }
-		)
+		-- Not solid: a knee-high post is a top too narrow to stand on (MapCheck check 2).
+		Builder.part("Post", Vector3.new(0.9, 2.2, 0.9), cframe * CFrame.new(0, 1.1, 0), CONCRETE, model)
 		Builder.neon("Top", Vector3.new(0.8, 0.7, 0.8), cframe * CFrame.new(0, 2.55, 0), rgb(190, 120, 55), model)
 	end)
 end

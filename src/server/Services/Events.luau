@@ -22,6 +22,7 @@ local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Progression = require(script.Parent.Progression)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Events = {}
@@ -41,6 +42,7 @@ type Active = {
 	props: { Instance }, -- the smoke, sparks, figure, prompt and marker
 	endsAt: number?, -- os.clock() when a VIP or photographer leaves
 	flash: BasePart?, -- the photographer's flash
+	startedAt: number, -- os.clock() when it began (staff deal with it a while after, Services/Staff)
 }
 
 type Entry = {
@@ -57,7 +59,9 @@ end
 
 local function tipFor(state: PlayerState.State, kind: Types.EventKind): number
 	local seconds = Balance.Events[kind].tipSeconds
-	return math.max(1, math.floor(state.baseIncome * seconds))
+	-- A levelled-up host makes every VIP tip bigger (Config/Staff).
+	local bonus = if kind == "vip" then StaffRules.bonus("host", state.staff) else 0
+	return math.max(1, math.floor(state.baseIncome * seconds * (1 + bonus)))
 end
 
 -- The speaker item's biggest part, which the smoke and the prompt go on.
@@ -197,7 +201,7 @@ local function blowSpeaker(state: PlayerState.State, entry: Entry): boolean
 	end)
 
 	local mark = marker(part, "!", Color3.fromRGB(255, 150, 40), part.Size.Y / 2 + 2.5)
-	entry.active = { kind = "speaker", props = { smoke, sparks, prompt, mark } }
+	entry.active = { kind = "speaker", props = { smoke, sparks, prompt, mark }, startedAt = os.clock() }
 	return true
 end
 
@@ -220,7 +224,12 @@ local function greetVip(state: PlayerState.State, entry: Entry): boolean
 		end
 	end)
 	marker(torso, "VIP", Color3.fromRGB(230, 170, 40), 4)
-	entry.active = { kind = "vip", props = { figure }, endsAt = os.clock() + Balance.Events.vip.waitSeconds }
+	entry.active = {
+		kind = "vip",
+		props = { figure },
+		endsAt = os.clock() + Balance.Events.vip.waitSeconds,
+		startedAt = os.clock(),
+	}
 	return true
 end
 
@@ -248,6 +257,7 @@ local function photographer(state: PlayerState.State, entry: Entry): boolean
 		props = { figure },
 		endsAt = os.clock() + Balance.Events.photographer.waitSeconds,
 		flash = flash,
+		startedAt = os.clock(),
 	}
 	return true
 end
@@ -302,6 +312,27 @@ local function onCaught(state: PlayerState.State)
 			finish(state, entry, true)
 		end
 	end)
+end
+
+-- The owner's event going on right now, if any, and when it began (os.clock()).
+function Events.current(state: PlayerState.State): (Types.EventKind?, number?)
+	local entry = entries[state.player]
+	local active = if entry then entry.active else nil
+	if not active then
+		return nil, nil
+	end
+	return active.kind, active.startedAt
+end
+
+-- Deals with the owner's event as if they had (their staff did): it ends and pays its tip. Returns
+-- whether there was such an event.
+function Events.resolve(state: PlayerState.State, kind: Types.EventKind): boolean
+	local entry = entries[state.player]
+	if not entry or not entry.active or entry.active.kind ~= kind then
+		return false
+	end
+	finish(state, entry, true)
+	return true
 end
 
 -- Starts counting towards the owner's first event.

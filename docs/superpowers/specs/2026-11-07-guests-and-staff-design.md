@@ -40,7 +40,8 @@ Decided with Filip (2026-11-07):
 - **Each level adds a bonus you can see** (Filip, 2026-11-07): level 1 does the chore; levels 2 and 3 add more.
   Doing the chore faster alone was worth nothing, since the register holds 10 minutes of income and guests only
   arrive so fast. Bouncer: room for +2 / +4 more guests. Cashier: +5% / +10% on all cash collected from the
-  register. Numbers in `Config/Staff`.
+  register. Technician: +3% / +6% income (better sound). Host: +25% / +50% on VIP tips, and only hired on floors
+  that get VIPs. Numbers in `Config/Staff`.
 - Paid with in-game cash only, never Robux (GDD monetization rules).
 - Staff stand where they work and can be seen: the bouncer at the door, the cashier at the register.
 - Prices come from `Pricing` as seconds of the floor's income, so they grow with the career.

@@ -9,6 +9,7 @@ local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
+local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 -- A drop boost: its income multiplier until `endsAt` (server time).
@@ -219,14 +220,13 @@ function PlayerState.updateIncome(state: State)
 	if starDj then
 		boost = math.max(boost, starDj.multiplier)
 	end
-	PlayerState.setIncome(
-		state,
-		Income.total(state.baseIncome, {
-			tracksBought = PlayerState.tracksBought(state),
-			boost = boost,
-			speakerBlown = state.speakerBlown,
-		})
-	)
+	-- A levelled-up technician tunes the sound: a share more income (Config/Staff).
+	local sound = 1 + StaffRules.bonus("technician", state.staff)
+	PlayerState.setIncome(state, Income.total(state.baseIncome, {
+		tracksBought = PlayerState.tracksBought(state),
+		boost = boost,
+		speakerBlown = state.speakerBlown,
+	}) * sound)
 end
 
 return PlayerState

@@ -2,6 +2,7 @@
 -- The rules for hiring staff (Config/Staff), pure so they're tested. A floor's staff is a map of role
 -- id to level (1 to 3); hiring buys the next level.
 
+local Locations = require(script.Parent.Parent.Config.Locations)
 local Pricing = require(script.Parent.Pricing)
 local StaffConfig = require(script.Parent.Parent.Config.Staff)
 
@@ -53,17 +54,39 @@ function Staff.bonusText(role: StaffConfig.Role, level: number): string?
 	if bonus <= 0 then
 		return nil
 	end
+	local percent = math.floor(bonus * 100 + 0.5)
 	if role.bonusKind == "guests" then
 		return string.format("+%d guests", bonus)
+	elseif role.bonusKind == "income" then
+		return string.format("+%d%% income", percent)
+	elseif role.bonusKind == "tip" then
+		return string.format("+%d%% VIP tips", percent)
 	end
-	return string.format("+%d%% register cash", math.floor(bonus * 100 + 0.5))
+	return string.format("+%d%% register cash", percent)
 end
 
--- Whether the next level can be hired with `cash`, and why not ("unknown", "max", "cash").
+-- Whether a role works on this floor: one that deals with an event only where that event happens.
+function Staff.worksOn(role: StaffConfig.Role, locationId: string): boolean
+	local event = role.event
+	if not event then
+		return true
+	end
+	for _, location in Locations do
+		if location.id == locationId then
+			return table.find(location.events, event) ~= nil
+		end
+	end
+	return false
+end
+
+-- Whether the next level can be hired with `cash`, and why not ("unknown", "notHere", "max", "cash").
 function Staff.refusal(roleId: string, hired: Hired, cash: number, locationId: string): string?
 	local role = Staff.find(roleId)
 	if not role then
 		return "unknown"
+	end
+	if not Staff.worksOn(role, locationId) then
+		return "notHere"
 	end
 	local level = Staff.nextLevel(role, hired)
 	if not level then

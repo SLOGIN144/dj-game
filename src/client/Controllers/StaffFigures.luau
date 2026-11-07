@@ -1,7 +1,7 @@
 --!strict
 -- The staff working on each plot's floor, from the plot's "Staff" attribute (Services/Staff), drawn as
 -- simple figures (Controllers/Figure) where they work: the bouncer beside the door stand, the cashier
--- behind the register. Each role has its own uniform and a cap that gets brighter with its level.
+-- behind the register, the technician by the speakers and the host at the entrance. Each role has its own uniform and a cap that gets brighter with its level.
 -- Every client draws them, so visitors see who works there. Only floors near the camera are drawn.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,7 +9,9 @@ local RunService = game:GetService("RunService")
 
 local Figure = require(script.Parent.Figure)
 local PlotMixes = require(script.Parent.PlotMixes)
+local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
+local Types = require(ReplicatedStorage.Shared.Types)
 
 local StaffFigures = {}
 
@@ -27,6 +29,16 @@ local LOOKS: { [string]: { shirt: Color3, pants: Color3, caps: { Color3 } } } = 
 		shirt = rgb(60, 170, 110),
 		pants = rgb(40, 40, 52),
 		caps = { rgb(40, 110, 70), rgb(160, 160, 176), rgb(255, 214, 90) },
+	},
+	technician = {
+		shirt = rgb(240, 140, 40),
+		pants = rgb(50, 60, 80),
+		caps = { rgb(180, 100, 30), rgb(160, 160, 176), rgb(255, 214, 90) },
+	},
+	host = {
+		shirt = rgb(150, 40, 70),
+		pants = rgb(30, 30, 40),
+		caps = { rgb(100, 30, 50), rgb(160, 160, 176), rgb(255, 214, 90) },
 	},
 }
 
@@ -50,7 +62,18 @@ local function staffOf(plot: Model, near: boolean): { [string]: number }
 end
 
 -- Where a role stands on the floor and which way it faces, in floor space.
-local function spot(roleId: string, layout: PlotSpace.Layout): CFrame?
+local function spot(roleId: string, layout: PlotSpace.Layout, blockout: Types.Blockout?): CFrame?
+	if roleId == "technician" and blockout and blockout.speakerItem then
+		-- Beside the left speaker, facing the room.
+		local specs = blockout.items[blockout.speakerItem]
+		local speaker = if specs and specs[1] then specs[1].offset else nil
+		if speaker then
+			return CFrame.new(Vector3.new(speaker.X - 3, 0.2, speaker.Z - 1)) * CFrame.Angles(0, math.pi, 0)
+		end
+	elseif roleId == "host" and blockout then
+		-- A few steps into the room from the elevator, out of its doorway, facing the room.
+		return CFrame.new(blockout.guests.entrance + Vector3.new(-6, 0, 6)) * CFrame.Angles(0, math.pi, 0)
+	end
 	if roleId == "bouncer" and layout.door then
 		-- Beside the stand, facing the queue.
 		return CFrame.new(layout.door.stand + Vector3.new(-3, 0.2, 0))
@@ -93,7 +116,7 @@ function StaffFigures.start()
 			local layout = PlotSpace.layout(locationId)
 			local origin = PlotSpace.origin(plot)
 			for roleId, level in hired do
-				local at = spot(roleId, layout)
+				local at = spot(roleId, layout, Blockouts[locationId])
 				if not at then
 					continue
 				end

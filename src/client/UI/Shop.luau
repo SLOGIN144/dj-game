@@ -37,6 +37,7 @@ local REFUSALS: { [string]: string } = {
 	locked = "That isn't available right now",
 	max = "Already at the top level",
 	unknown = "That isn't available right now",
+	notHere = "Not needed on this floor",
 }
 
 type Tab = "items" | "staff"
@@ -208,6 +209,9 @@ end
 local function buildStaff(id: string)
 	local hired = hiredStaff()
 	for order, role in StaffConfig do
+		if not StaffRules.worksOn(role, id) then
+			continue -- a host only where VIPs come
+		end
 		local level = hired[role.id] or 0
 		local nextLevel = StaffRules.nextLevel(role, hired)
 		local cost = if nextLevel then StaffRules.price(role, nextLevel, id) else nil

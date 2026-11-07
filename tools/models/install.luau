@@ -11,7 +11,8 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 
--- Model id > part name > { red, green, blue, metallic }. Roblox drops a GLB's colours on import.
+-- Model id (or "<folder>/<id>" where two folders share an id, like each room's Shell) > part name >
+-- { red, green, blue, metallic }. Roblox drops a GLB's colours on import.
 local LOOKS: { [string]: { [string]: { number } } } = {} --[[LOOKS]]
 
 local ROLES = { led = true, speaker = true, spot = true, disco = true, screen = true, neon = true }
@@ -79,7 +80,7 @@ for _, root in workspace:GetChildren() do
 			-- Imported meshes each sit in a "<name>_Node" model, and a package link comes along: drop both.
 			for _, item in root:GetDescendants() do
 				if item:IsA("BasePart") then
-					setUp(item, LOOKS[id])
+					setUp(item, LOOKS[folderName .. "/" .. id] or LOOKS[id])
 					item.Parent = root
 				end
 			end

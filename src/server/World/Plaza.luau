@@ -31,12 +31,13 @@ local RING = PlotLayout.plaza.ringRadius
 local SLOTS = PlotLayout.plaza.slots
 local GROUND_HALF = RING + 260 -- the ground reaches under the skyline
 
--- Uses the imported model for a prop if there is one (ServerStorage › Art › street), else the blockout.
-local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Model) -> ())
+-- Uses the imported model for a prop if there is one (ServerStorage › Art › plaza, built by
+-- tools/models/plaza.py), else the blockout. The blockout's solid parts and lights stay, invisibly.
+local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Model) -> (), name: string?)
 	local model = Instance.new("Model")
-	model.Name = id
+	model.Name = name or id
 	blockout(model)
-	local art = Art.find("street", id)
+	local art = Art.find("plaza", id)
 	if art then
 		Art.hideBlockout(model)
 		Art.place(art, cframe, model)
@@ -44,8 +45,8 @@ local function prop(id: string, cframe: CFrame, parent: Instance, blockout: (Mod
 	model.Parent = parent
 end
 
-local function tree(cframe: CFrame, parent: Instance)
-	prop("street_tree", cframe, parent, function(model)
+local function palm(cframe: CFrame, parent: Instance)
+	prop("plaza_palm", cframe, parent, function(model)
 		Builder.part(
 			"Planter",
 			Vector3.new(3.4, 1.2, 3.4),
@@ -83,7 +84,7 @@ end
 
 -- A bench whose seat faces along the cframe's look direction.
 local function bench(cframe: CFrame, parent: Instance)
-	prop("street_bench", cframe, parent, function(model)
+	prop("plaza_bench", cframe, parent, function(model)
 		Builder.part("Seat", Vector3.new(5, 0.3, 1.6), cframe * CFrame.new(0, 1.5, 0), WOOD, model, { collide = true })
 		Builder.part("Back", Vector3.new(5, 1.2, 0.25), cframe * CFrame.new(0, 2.3, 0.75), WOOD, model)
 		for _, x in { -2, 2 } do
@@ -100,16 +101,55 @@ local function bench(cframe: CFrame, parent: Instance)
 end
 
 local function lamp(cframe: CFrame, parent: Instance)
-	Builder.part("LampPost", Vector3.new(0.6, 14, 0.6), cframe * CFrame.new(0, 7, 0), IRON, parent, { collide = true })
-	Builder.part("LampHead", Vector3.new(2, 0.6, 2), cframe * CFrame.new(0, 14.3, 0), rgb(255, 186, 110), parent, {
-		material = Enum.Material.Neon,
-		light = { colour = rgb(255, 172, 96), brightness = 1.4, range = 28 },
-	})
+	prop("plaza_lamp", cframe, parent, function(model)
+		Builder.part(
+			"LampPost",
+			Vector3.new(0.6, 14, 0.6),
+			cframe * CFrame.new(0, 7, 0),
+			IRON,
+			model,
+			{ collide = true }
+		)
+		Builder.part("LampHead", Vector3.new(2, 0.6, 2), cframe * CFrame.new(0, 14.3, 0), rgb(255, 186, 110), model, {
+			material = Enum.Material.Neon,
+			light = { colour = rgb(255, 172, 96), brightness = 1.4, range = 28 },
+		})
+	end)
+end
+
+-- A long flower planter; its long side runs along the cframe's X.
+local function planter(cframe: CFrame, parent: Instance)
+	prop("plaza_planter", cframe, parent, function(model)
+		Builder.part(
+			"Box",
+			Vector3.new(8, 1.6, 2.4),
+			cframe * CFrame.new(0, 0.8, 0),
+			CONCRETE,
+			model,
+			{ collide = true }
+		)
+		Builder.part("Shrubs", Vector3.new(7.4, 1, 1.8), cframe * CFrame.new(0, 2.1, 0), LEAF, model)
+	end)
+end
+
+-- A knee-high bollard with a warm top (looks only: no light, there are many).
+local function bollard(cframe: CFrame, parent: Instance)
+	prop("plaza_bollard", cframe, parent, function(model)
+		Builder.part(
+			"Post",
+			Vector3.new(0.9, 2.2, 0.9),
+			cframe * CFrame.new(0, 1.1, 0),
+			CONCRETE,
+			model,
+			{ collide = true }
+		)
+		Builder.neon("Top", Vector3.new(0.8, 0.7, 0.8), cframe * CFrame.new(0, 2.55, 0), rgb(190, 120, 55), model)
+	end)
 end
 
 -- The leaderboard billboard; its "Screen" part is where Services/Leaderboard draws.
 local function billboard(cframe: CFrame, parent: Instance)
-	prop("street_billboard", cframe, parent, function(model)
+	prop("plaza_billboard", cframe, parent, function(model)
 		for _, x in { -6, 6 } do
 			Builder.part(
 				"Post",
@@ -128,9 +168,7 @@ local function billboard(cframe: CFrame, parent: Instance)
 end
 
 -- The fountain in the middle: a round basin, glowing water, a column and a ring of light.
-local function fountain(parent: Instance)
-	local model = Instance.new("Model")
-	model.Name = "Fountain"
+local function fountainBlockout(model: Model)
 	local up = CFrame.Angles(0, 0, math.rad(90)) -- a cylinder's axis is its X: turn it upright
 	Builder.part("Basin", Vector3.new(2, 24, 24), CFrame.new(0, 1, 0) * up, CONCRETE, model, {
 		shape = Enum.PartType.Cylinder,
@@ -159,7 +197,10 @@ local function fountain(parent: Instance)
 		shape = Enum.PartType.Cylinder,
 		material = Enum.Material.Neon,
 	})
-	model.Parent = parent
+end
+
+local function fountain(parent: Instance)
+	prop("plaza_fountain", CFrame.identity, parent, fountainBlockout, "Fountain") -- MapCheck's landmark name
 end
 
 -- A new place's template comes with a baseplate and a spawn in the middle of the plaza.
@@ -249,18 +290,27 @@ function Plaza.build(): { Model }
 		local direction = Vector3.new(math.sin(angle), 0, math.cos(angle))
 		local facing = CFrame.lookAt(direction * 80, Vector3.zero)
 		lamp(CFrame.new(direction * 78), props)
-		tree(CFrame.new(direction * (RING + 30)), props)
+		palm(CFrame.new(direction * (RING + 30)), props)
 		if gap == 1 then
 			billboard(CFrame.lookAt(direction * 66, Vector3.zero), props)
 		else
 			bench(facing * CFrame.new(0, 0, 12), props)
 		end
 	end
-	-- Benches round the fountain, facing it.
+	-- Round the fountain (concept 00-plaza-far-view): benches facing it, and between them flower
+	-- planters along the circle with a bollard at each end. They stand on the ring at 19-22 studs,
+	-- outside the basin (radius 12.5), so the walk round the fountain stays open.
 	for i = 0, 5 do
 		local angle = (i + 0.5) * (2 * math.pi / 6)
 		local at = Vector3.new(math.sin(angle) * 22, 0, math.cos(angle) * 22)
 		bench(CFrame.lookAt(at, Vector3.zero), props) -- the seat faces the fountain
+		local between = i * (2 * math.pi / 6)
+		local spot = Vector3.new(math.sin(between) * 19, 0, math.cos(between) * 19)
+		planter(CFrame.lookAt(spot, Vector3.zero), props)
+		for _, side in { -1, 1 } do
+			local around = between + side * math.rad(16)
+			bollard(CFrame.new(math.sin(around) * 19, 0, math.cos(around) * 19), props)
+		end
 	end
 
 	Skyline.ring(folder, RING + 120)
@@ -272,7 +322,7 @@ end
 function Plaza.screen(): BasePart?
 	local plaza = workspace:FindFirstChild("Plaza")
 	local props = if plaza then plaza:FindFirstChild("Props") else nil
-	local board = if props then props:FindFirstChild("street_billboard") else nil
+	local board = if props then props:FindFirstChild("plaza_billboard") else nil
 	local screen = if board then board:FindFirstChild("Screen", true) else nil
 	return if screen and screen:IsA("BasePart") then screen else nil
 end

@@ -26,6 +26,9 @@ Put models in **ServerStorage › Art › <folder>**, each named after what it r
 | --- | --- | --- | --- |
 | `dorm`, `house`, `club`, `ibiza` | an item id, e.g. `club_bar` | that item's blockout parts | the bottom centre of the item's blockout box |
 | `dorm`, `house`, `club`, `ibiza` | `Shell` | the location's room (walls, floor, fixed decor) | the location's origin: the plot's centre, or for Ibiza the venue's origin |
+| a floor id, e.g. `frat` | an item id, or `Shell` | that floor's item, or its room | the item's blockout anchor; the room's origin |
+| `plaza` | `plaza_<prop>` | that plaza prop | its bottom centre |
+| `tower` | `shell_<floor>` | that floor's outside on the tower | the bottom centre of the floor's footprint |
 | `street` | a prop id: `street_tree`, `street_bench`, `street_bin`, `street_billboard`, `street_gate`, `street_jet` | that street prop | as the prop's card says |
 | `street` | `building_<stage>`: `building_free`, `building_dorm`, `building_house`, `building_club`, `building_ibiza` | the plot's building at that stage | the bottom centre of its front face |
 
@@ -49,6 +52,28 @@ renders to `art/review/`; add model ids after `--` to build only those.
 - A model isn't done until the script prints `ALL PASSED` and the renders have been looked at.
 - Two parts must not share the same faces: a leg inside a post shows as a flickering band.
 - A `lathe` profile must not come back through itself, or the gate fails it (A17).
+- A thick tube on a few points, or one with sharp corners, folds into itself (A17): pass `smooth=4`
+  (Catmull-Rom resampling) or `corner=` (rounded corners) to `tube`/`loop`. Measured 2026-11-07 on the
+  fountain's spray arcs and the bench's iron sides.
+- Lettering (`text`) and flat cut-outs (`slab`, a crown) are real geometry; the font is turned into a
+  mesh, so nothing ships but triangles. A blockout's text is dropped when its art arrives
+  (`PartFactory.ghost`), so the art must carry its own words.
+- `Solid...` meshes collide but the camera passes through them: big furniture a player bumps into,
+  like the frat's pool table, arcade and fireplace. `Wall...` meshes collide and stop the camera.
+
+### Floor 1 and the plaza (2026-11-07)
+
+`tools/models/frat.py` holds the Frat Club's room (`frat_Shell.glb`, filed as `Shell` in the `frat`
+folder) and its 10 items, after the reference picture Filip gave on 2026-11-07. `tools/models/plaza.py`
+holds the plaza's props (folder `plaza`: `plaza_fountain`, `plaza_bench`, `plaza_lamp`, `plaza_bollard`,
+`plaza_planter`, `plaza_palm`, `plaza_billboard`) and floor 1's outside on the tower (`shell_frat` in
+`tower`). Build them and the two overview renders (`_frat_room`, `_plaza`) with:
+
+```bash
+"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/build.py -- frat_Shell frat_booth frat_gear frat_speakers frat_lounge frat_lights frat_counter frat_dancefloor frat_propA frat_neon frat_register plaza_fountain plaza_bench plaza_lamp plaza_bollard plaza_planter plaza_palm plaza_billboard shell_frat _frat_room _plaza
+```
+
+They aren't uploaded yet: on 2026-11-07 the MCP had no `asset:read`/`asset:write` grant.
 
 ## Importing the models into the game
 

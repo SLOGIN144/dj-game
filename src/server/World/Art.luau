@@ -3,8 +3,10 @@
 -- item (or "Shell" for a location's room, or a street prop id under "street") replaces its
 -- blockout parts. Its pivot goes where the model sheets say: an item's at the bottom centre of its
 -- blockout, the Shell's at the plot origin. Copies are anchored, and any script inside is removed.
--- Imported meshes don't collide, except those named "Wall...", which also stop the camera: collision
--- stays with the blockout's solid parts, kept invisible, so a new model never changes a route.
+-- Imported meshes don't collide, except those named "Wall...", which also stop the camera, and
+-- "Solid..." (furniture a player bumps into, like the frat's pool table), which the camera passes
+-- through. Otherwise collision stays with the blockout's solid parts, kept invisible, so a new model
+-- never changes a route.
 
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -26,9 +28,10 @@ function Art.place(model: Model, cframe: CFrame, parent: Instance): Model
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			descendant.Anchored = true
-			descendant.CanCollide = string.sub(descendant.Name, 1, 4) == "Wall"
+			local wall = string.sub(descendant.Name, 1, 4) == "Wall"
+			descendant.CanCollide = wall or string.sub(descendant.Name, 1, 5) == "Solid"
 			descendant.CanTouch = false
-			descendant.CanQuery = descendant.CanCollide
+			descendant.CanQuery = wall -- the camera stops only at walls
 		end
 	end
 	copy:PivotTo(cframe)

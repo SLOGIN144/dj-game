@@ -148,8 +148,9 @@ end
 local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 	banner = function(ctx, at)
 		return {
-			part(v(0.3, 9, 0.3), v(at.X - 4, TOP + 4.5, at.Z + 3.5), ctx.theme.wood),
-			part(v(0.3, 9, 0.3), v(at.X + 4, TOP + 4.5, at.Z + 3.5), ctx.theme.wood),
+			-- Decor doesn't collide (roblox-map rule 7): the posts stand in a corner a player may cross.
+			part(v(0.3, 9, 0.3), v(at.X - 4, TOP + 4.5, at.Z + 3.5), ctx.theme.wood, { collide = false }),
+			part(v(0.3, 9, 0.3), v(at.X + 4, TOP + 4.5, at.Z + 3.5), ctx.theme.wood, { collide = false }),
 			part(v(8, 3.4, 0.15), v(at.X, TOP + 7, at.Z + 3.5), WHITE, {
 				text = { text = "PARTY HERE", colour = ctx.accent },
 				collide = false,

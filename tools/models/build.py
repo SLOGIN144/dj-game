@@ -9,12 +9,14 @@ import sys
 
 sys.path.append(os.path.dirname(__file__))
 import dorm  # noqa: E402
+import frat  # noqa: E402
 import kit  # noqa: E402
+import plaza  # noqa: E402
 import street  # noqa: E402
 from kit import Space, Vector, rgb  # noqa: E402
 
 # Triangles a whole model may use; the skill's classes, with the room as a hero piece.
-BUDGET = {"Shell": 12000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
+BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000}
 DEFAULT_BUDGET = 4000
 
 
@@ -22,6 +24,10 @@ def catalogue():
     models = [("Shell", "dorm", dorm.shell, (0, 0, 0))]
     models += [(i, "dorm", build, dorm.ANCHORS[i]) for i, build in dorm.ITEMS.items()]
     models += [(i, "street", build, (0, 0, 0)) for i, build in street.MODELS.items()]
+    # The frat room's shell is filed as "Shell" in the frat folder; its GLB is frat_Shell.glb.
+    models += [("frat_Shell", "frat", frat.shell, (0, 0, 0))]
+    models += [(i, "frat", build, frat.ANCHORS[i]) for i, build in frat.ITEMS.items()]
+    models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza.MODELS.items()]
     return models
 
 
@@ -56,6 +62,53 @@ def whole_room():
     ):
         kit.point(s.at(at), colour, energy)
     kit.render(os.path.join(kit.REVIEW, "_whole_room.png"), s.at((-6, 26, -16)), s.at((0, 2, 15)), lens=26, size=(1280, 800), samples=96)
+
+
+def frat_room():
+    """The frat room with everything bought, from over the front-left corner, like the reference."""
+    kit.clear()
+    s = Space()
+    frat.shell(s)
+    for build in frat.ITEMS.values():
+        build(s)
+    kit.stage()
+    for at, colour, energy in (
+        ((0, 16, 0), rgb(255, 200, 150), 4000),
+        ((-15, 16, 12), rgb(255, 200, 150), 1500),
+        ((15, 16, -12), rgb(255, 200, 150), 1500),
+        ((-26, 3, 17), rgb(255, 140, 60), 300),
+        ((0, 12, 20), rgb(170, 80, 255), 1500),
+        ((21, 8.5, 16.6), rgb(255, 210, 160), 400),
+    ):
+        kit.point(s.at(at), colour, energy, radius=1.5)
+    kit.render(os.path.join(kit.REVIEW, "_frat_room.png"), s.at((14, 17.4, -23)), s.at((-2, 1, 8)), lens=18, size=(1440, 900), samples=96)
+    kit.render(os.path.join(kit.REVIEW, "_frat_booth.png"), s.at((-8, 7, -6)), s.at((2, 6, 22)), lens=24, size=(1280, 800), samples=96)
+
+
+def plaza_scene():
+    """The plaza round the fountain with one frat tower behind it, as on the concept."""
+    kit.clear()
+    s = Space()
+    s.boxes("StagePaving", [((300, 0.1, 300), (0, 0.05, 0))], rgb(62, 60, 72), bevel=0)
+    kit.stage()
+    _place(plaza.plaza_fountain, 0, 0.1, 0)
+    for i in range(6):
+        a = (i + 0.5) * math.pi / 3
+        x, z = math.sin(a) * 22, math.cos(a) * 22
+        _place(plaza.plaza_bench, x, 0.1, z, math.degrees(math.atan2(x, z)) + 180)
+        b = i * math.pi / 3
+        _place(plaza.plaza_planter, math.sin(b) * 19, 0.1, math.cos(b) * 19, math.degrees(b) + 90)
+        _place(plaza.plaza_bollard, math.sin(b + 0.3) * 16, 0.1, math.cos(b + 0.3) * 16)
+    for x in (-40, 40):
+        _place(plaza.plaza_lamp, x, 0.1, 30)
+        _place(plaza.plaza_palm, x * 1.4, 0.1, 62)
+    _place(plaza.plaza_billboard, -62, 0.1, 30, -40)
+    _place(plaza.shell_frat, 0, 0.6, 80)
+    s.boxes("StageTowerBody", [((48, 15, 40), (0, 8, 80))], rgb(60, 40, 36), bevel=0)
+    kit.light(Space().at((0, 140, -40)), rgb(90, 80, 180), 90000, size=200)
+    for at, colour, energy in (((0, 14, 0), rgb(160, 90, 255), 6000), ((0, 8, 54), rgb(255, 180, 110), 6000), ((-40, 15, 30), rgb(255, 180, 110), 1500), ((40, 15, 30), rgb(255, 180, 110), 1500)):
+        kit.point(Space().at(at), colour, energy, radius=2)
+    kit.render(os.path.join(kit.REVIEW, "_plaza.png"), Space().at((0, 14, -42)), Space().at((0, 8, 40)), lens=24, size=(1440, 860), samples=96)
 
 
 def _place(build, x, y, z, yaw=0.0):
@@ -145,9 +198,14 @@ def main():
         print(f"== {model_id}: {total} tris {'ok' if not fails else fails}")
         if fails:
             failed[model_id] = fails
-        looks[model_id] = kit.looks()
-        kit.export(model_id, folder)
+        looks[f"{folder}/Shell" if model_id.endswith("_Shell") else model_id] = kit.looks()
+        # The frat room's shell goes in as "Shell" in the frat folder, like every room's.
+        kit.export(model_id, folder, name="Shell" if model_id.endswith("_Shell") else None)
         card(model_id)
+    if "_frat_room" in only:
+        frat_room()
+    if "_plaza" in only:
+        plaza_scene()
     if not only:
         whole_room()
         whole_street()

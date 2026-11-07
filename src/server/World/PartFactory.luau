@@ -147,16 +147,20 @@ function PartFactory.build(spec: Types.PartSpec, origin: CFrame, parent: Instanc
 end
 
 -- What a spec still does once imported art replaces it, invisibly: its collision, lights, roles and
--- text. Nil if it was only there to be looked at.
+-- effects (not its text: the art has its own). Nil if it was only there to be looked at.
 function PartFactory.ghost(spec: Types.PartSpec, origin: CFrame, parent: Instance): Part?
 	local solid = spec.collide == nil or spec.collide
-	if
-		spec.terrain or not (solid or spec.light or spec.lightRole or spec.fx or spec.beam or spec.smoke or spec.text)
-	then
+	if spec.terrain or not (solid or spec.light or spec.lightRole or spec.fx or spec.beam or spec.smoke) then
 		return nil
 	end
 	local part = PartFactory.build(spec, origin, parent)
 	part.Transparency = 1
+	-- The art carries its own lettering; a blockout's text would float in front of it.
+	for _, gui in part:GetChildren() do
+		if gui:IsA("SurfaceGui") then
+			gui:Destroy()
+		end
+	end
 	return part
 end
 

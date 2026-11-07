@@ -203,9 +203,14 @@ def ring(name, radius, tube, at, colour, steps=32, **look):
     return style(ob)
 
 
-def tube(name, path, radius, colour, **look):
-    """A round tube along a path."""
-    ob = lc.sweep(name, path, profile=lc.circle(8), radius=radius, cls="hero")
+def tube(name, path, radius, colour, smooth=0, corner=0.0, profile=None, **look):
+    """A round tube along a path. `corner` rounds its corners first; `smooth` > 0 resamples it as a
+    Catmull-Rom curve, which keeps a thick tube on a few points from folding into itself (gate A17)."""
+    if corner:
+        path = lc.round_corners(path, corner)
+    if smooth:
+        path = lc.catmull_rom(path, samples=smooth)
+    ob = lc.sweep(name, path, profile=profile or lc.circle(8), radius=radius, cls="hero")
     bake(ob)
     material(ob, colour, **look)
     return style(ob)
@@ -269,6 +274,17 @@ class Space:
     def tube(self, name, path, radius, colour, **options):
         return tube(name, [self.at(p) for p in path], radius, colour, **options)
 
+    def loop(self, name, path, radius, colour, **options):
+        return loop(name, [self.at(p) for p in path], radius, colour, **options)
+
+    def text(self, name, body, height, at, colour, yaw=0.0, **options):
+        """Letters on a face looking along Roblox -z (yaw 0); yaw -90 looks along Roblox +x."""
+        return text(name, body, height, self.at(at), colour, yaw=yaw, **options)
+
+    def slab(self, name, outline, depth, at, colour, yaw=0.0, **options):
+        """An outline cut out flat, facing like text(); outline x runs to the viewer's right."""
+        return slab(name, outline, depth, self.at(at), colour, yaw=yaw, **options)
+
 
 def _marker(name, at):
     bm = bmesh.new()
@@ -282,13 +298,13 @@ def _marker(name, at):
     return ob
 
 
-def export(model_id, folder):
+def export(model_id, folder, name=None):
     """Writes the model's GLB. Two tiny markers travel with it: one at the pivot, carrying the model's
     folder and name, and one a stud in front of it. tools/models/install.luau reads them in Studio to
     set the pivot and the facing, measure the scale and file the model, then removes them."""
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, model_id + ".glb")
-    markers = [_marker(f"PIVOT__{folder}__{model_id}", (0, 0, 0)), _marker("FRONT", (0, -1, 0))]
+    markers = [_marker(f"PIVOT__{folder}__{name or model_id}", (0, 0, 0)), _marker("FRONT", (0, -1, 0))]
     bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
     for ob in parts() + markers:
@@ -388,3 +404,75 @@ def render(path, eye, target, lens=40, size=(960, 640), samples=64):
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(camera, do_unlink=True)
+
+
+FONT = "C:/Windows/Fonts/ariblk.ttf"  # Arial Black, turned into plain geometry: no font ships with the game
+
+
+def text(name, body, height, at, colour, depth=0.08, yaw=0.0, **look):
+    """Raised letters facing -Y (the model's front), centred on `at` (Blender numbers), `height` tall.
+    `yaw` turns them about the up axis, in degrees."""
+    bpy.ops.object.text_add(location=(0, 0, 0))
+    ob = bpy.context.object
+    ob.data.body = body
+    if os.path.exists(FONT):
+        ob.data.font = bpy.data.fonts.load(FONT, check_existing=True)
+    ob.data.align_x = "CENTER"
+    ob.data.align_y = "CENTER"
+    ob.data.extrude = depth / 2
+    ob.data.size = 1.0
+    lf._activate(ob)
+    bpy.ops.object.convert(target="MESH")
+    ob = bpy.context.object
+    low = Vector((min(v.co.x for v in ob.data.vertices), min(v.co.y for v in ob.data.vertices), 0))
+    high = Vector((max(v.co.x for v in ob.data.vertices), max(v.co.y for v in ob.data.vertices), 0))
+    scale = height / max(high.y - low.y, 1e-6)
+    centre = (low + high) / 2
+    ob.data.transform(Matrix.Translation(-centre))
+    ob.data.transform(Matrix.Scale(scale, 4, Vector((1, 0, 0))) @ Matrix.Scale(scale, 4, Vector((0, 1, 0))))
+    ob.data.transform(Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "X"))
+    ob.data.transform(Matrix.Translation(Vector(at)))
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.name = name
+    ob.data.name = name
+    material(ob, colour, **look)
+    return ob
+
+
+def slab(name, outline, depth, at, colour, yaw=0.0, **look):
+    """A flat shape cut from an outline (2D points, x right and y up, as the viewer sees it), `depth` thick,
+    facing -Y, centred on `at` (Blender numbers)."""
+    bm = bmesh.new()
+    front = [bm.verts.new((x, -depth / 2, y)) for x, y in outline]
+    back = [bm.verts.new((x, depth / 2, y)) for x, y in outline]
+    n = len(outline)
+    for a, b, c in lc.ear_clip(outline):  # concave outlines (a crown) need real ears, not a fan
+        bm.faces.new((front[a], front[b], front[c]))
+        bm.faces.new((back[c], back[b], back[a]))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((front[i], front[j], back[j], back[i]))
+    bm.transform(Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(yaw), 4, "Z"))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    material(ob, colour, **look)
+    return ob
+
+
+def loop(name, path, radius, colour, corner=0.0, **look):
+    """A round tube along a closed path (a neon outline); `corner` rounds its corners, as bent glass is."""
+    if corner:
+        path = lc.round_corners(path, corner, closed=True)
+    ob = lc.sweep(name, path, profile=lc.circle(6), radius=radius, closed=True, segments=len(path), cls="hero")
+    bake(ob)
+    material(ob, colour, **look)
+    return style(ob)

@@ -1,7 +1,19 @@
 # Grow a Club: the tower redesign
 
-2026-11-07. Idea by Filip, shaped in chat the same day. Status: **plan, waiting for Filip's OK**. Nothing in
-the code has changed yet. Concept art: `docs/concept/grow-a-club/` (8 images).
+2026-11-07. Idea by Filip, shaped in chat the same day. Status: **approved by Filip on 2026-11-07** with the
+answers under "Decided with Filip"; not built yet. Branch: `grow-a-club` (from `prototype`). Concept art:
+`docs/concept/grow-a-club/` (8 images).
+
+## Decided with Filip (2026-11-07)
+
+1. **No old maps.** The dorm, the street, the house party room, the underground club and the Ibiza venue are all
+   removed. Floor 1 is a new frat club. The old versions stay on the `prototype` branch.
+2. **Launch with 10 floors** (1–10 in the table below).
+3. **No truck and no boxes.** The shop (B, or a tap) buys upgrades straight away: pay, and the item appears in
+   its place with the build animation. Phone orders, the truck and carrying are removed.
+4. Not answered yet, so the proposed default holds until Filip says otherwise: anyone can ride any tower's
+   elevator to visit its top floor.
+5. The floor ids change, so old test saves restart (follows from 1; nothing is published).
 
 ## Why
 
@@ -16,7 +28,7 @@ still paying, the door leading to the newest floor. That idea now becomes the wh
 
 ## What stays
 
-The core loop and almost every system stay as they are: income, the register, phone orders, the decks and the drop
+The core loop and almost every system stay as they are: income, the register, the B shop, the decks and the drop
 bonus, self-mixing music, events, guest wishes, DJ crates and star DJs, goals, track shop, settings, saving, UI.
 **A floor is a location in the code** (`Config/Locations`), so most modules don't change at all; only the list of
 locations and their content grows.
@@ -25,7 +37,7 @@ locations and their content grows.
 
 1. **The plaza** (concept `00-plaza-far-view`): 6 tower plots in a half circle around a fountain, with a city
    skyline behind them. A new player gets a free plot and spawns at its tower's base.
-2. **Floor 1** is the frat club at ground level. The player builds it item by item, as now.
+2. **Floor 1** is the frat club at ground level. The player builds it item by item from the B shop.
 3. **Every item placed → floor done → Move On.** The new floor appears on top with a build animation (rising
    from the scaffolding, the crane swinging). The finished floor below is sealed: its inside is removed, its
    outside stays with lit windows and dancing silhouettes, and it keeps paying.
@@ -48,18 +60,18 @@ come in updates (a new floor is one `Locations` entry plus its items, room, shel
 
 | # | Floor | Outside (from the concept art) | Code today |
 | --- | --- | --- | --- |
-| 1 | Frat Club | brick, wooden porch, banner, string lights, couches | the dorm's items and phone orders, re-themed |
+| 1 | Frat Club | brick, wooden porch, banner, string lights, couches | new (the dorm is removed) |
 | 2 | Garage | roll-up door, tool shelves, fairy lights, old speaker | new |
 | 3 | Laundromat | washing machines in the windows, UV foam, pastels | new |
-| 4 | House Party | suburban house, balconies, balloons | `house` |
+| 4 | House Party | suburban house, balconies, balloons | new (only reused item ideas) |
 | 5 | School Gym | tall windows, hoops, "School Dance" banner | new |
-| 6 | Warehouse | concrete, graffiti, strobes through vents | `club` (underground) |
+| 6 | Warehouse | concrete, graffiti, strobes through vents | new (only reused item ideas) |
 | 7 | Roller Disco | 70s rainbow stripes, glowing tile floor | new |
 | 8 | Arcade | arcade-cabinet facade, pixel neon, giant joystick | new |
 | 9 | Neon Club | black glass, pink and cyan neon, velvet rope | decision 26 (the planned 5th location) |
 | 10 | Karaoke | lanterns, neon signs, small karaoke rooms | new |
 | 11–16 | Underwater, Jungle, Ice, Volcano, Rooftop, Circus | see the concept art | updates |
-| 17 | Beach Club (Ibiza style) | white curves, palms, infinity pool | `ibiza`, moved into the tower |
+| 17 | Beach Club (Ibiza style) | white curves, palms, infinity pool | update (the old Ibiza venue is removed) |
 | 18–20 | Yacht, Cloud Club, Space Station | see the concept art | updates |
 
 - The Ibiza floor gets a made-up name (for example "Isla Club"); "Ibiza" is a real place, so it stays only in
@@ -82,11 +94,11 @@ come in updates (a new floor is one `Locations` entry plus its items, room, shel
 - **The plaza:** fountain in the middle, lamps, benches, the leaderboard, city skyline backdrop. Built with the
   `roblox-map` skill and its checker (reach every elevator, see every tower from the fountain).
 
-## Delivery
+## Buying
 
-The truck can't drive up a tower. Proposal: **the phone stays, the truck goes.** Ordered items arrive as boxes in
-a delivery lift spot on the newest floor, and the player carries each one to its outline as now. This keeps the
-carrying and placing that Filip liked, and removes the street, which no longer exists.
+The shop on B (a button on touch) lists the next items of the current floor. Buy → the cash is taken and the item
+appears in the room with the build animation and sound, and starts earning. The next 2–3 items stay visible, as
+the GDD's buttons rule says. No truck, no boxes, no carrying (Filip, 2026-11-07).
 
 ## Money and saving
 
@@ -101,23 +113,24 @@ carrying and placing that Filip liked, and removes the street, which no longer e
 
 | Part | Change |
 | --- | --- |
-| `Config/Locations`, `Items`, `Goals`, `Balance` | 10 floors instead of 4; the dorm becomes the frat club |
-| `Config/Blockouts/` | a room per floor (6 new ones), on the shared footprint |
+| `Config/Locations`, `Items`, `Goals`, `Balance` | 10 new floors instead of the 4 old locations |
+| `Config/Blockouts/` | the old 4 rooms removed; a room per floor (10 new), on the shared footprint |
 | `Config/Buildings` → `Config/Shells` | one outside shell per floor instead of street facades |
-| `World/Street*`, `Skyline`, `Truck`, `Services/Travel` (jet), `Controllers/JetGate` | replaced by `World/Plaza`, `World/Tower`, `Services/Elevator`, `Controllers/ElevatorRide` |
+| `World/Street*`, `Skyline`, `WaterLook`, `Truck`, `Services/Travel` (jet), `Controllers/JetGate` | removed; new `World/Plaza`, `World/Tower`, `Services/Elevator`, `Controllers/ElevatorRide` |
 | `World/PlotView` | builds the tower: sealed shells, the newest room on top, elevator, crane |
 | `Services/Progression` | Move On builds the next floor on top and seals the old one |
-| `Services/Delivery` | boxes appear on the newest floor, no truck |
+| `Services/Delivery`, `UI/Phone`, carrying | removed; `Services/Shop` buys and places the item at once from the B shop |
 | `Config/PlotLayout`, `Util/PlotSpace` | plaza positions; floor height instead of venue spaces |
 | `UI/Guide`, the HUD | a floor counter ("Floor 3 / 10"), the arrow points at the elevator |
 | GDD, `CLAUDE.md` | rename to Grow a Club, new plots and locations sections |
 
 ## Order of work (each step playtested in Studio and committed)
 
-1. **Plaza + one tower with the frat club**: plots around the fountain, floor 1 as now, the elevator to the plaza.
-2. **Move On stacks floors**: floor 2 (Garage) built on top, floor 1 sealed into its shell, the elevator ride.
-3. **Phone delivery without the truck.**
-4. **Floors 3–10**: rooms, shells, items, pacing, hosts' goals, carrying over house, club and neon club.
+1. **Clear out the old maps**: remove the street, the old rooms, the jet, the truck and delivery; the B shop buys
+   straight away. `tools/check.sh` passes.
+2. **Plaza + one tower with the frat club**: plots around the fountain, floor 1, the elevator to the plaza.
+3. **Move On stacks floors**: floor 2 (Garage) built on top, floor 1 sealed into its shell, the elevator ride.
+4. **Floors 3–10**: rooms, shells, items, pacing, hosts' goals.
 5. **Seen from far**: persistent shells, a performance pass with 6 full towers, phone check.
 6. **Polish**: the build animation and crane, silhouettes in old floors, the floor counter.
 
@@ -125,9 +138,4 @@ Work goes on a new branch `grow-a-club`, made from `prototype`, so the old stree
 
 ## Open for Filip
 
-1. Floor 1 as the frat club with the dorm's items re-themed (proposed), or keep a dorm room below it?
-2. Launch with floors 1–10 (proposed), or fewer floors with the beach club reached earlier?
-3. The truck: drop it and keep only the phone (proposed), or keep a truck at the tower's base and carry the
-   boxes up in the elevator?
-4. Visitors: anyone can ride any elevator to the top floor (proposed), or only friends?
-5. Save: OK to change the floor ids (old test saves restart)?
+- Visitors: anyone can ride any elevator to the top floor (the default for now), or only friends?

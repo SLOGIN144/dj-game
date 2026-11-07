@@ -85,14 +85,27 @@ come in updates (a new floor is one `Locations` entry plus its items, room, shel
   stick out (porch, balconies, pool, yacht) but the core stays the same box. 10 floors ≈ 160 studs, 20 ≈ 320.
 - **Each floor has two parts:** the *room* (the inside, built while it is the newest floor) and the *shell* (the
   outside, a single model that stays once sealed). Blockouts first from code, as now; the shells are the first
-  thing to replace with real models (Blender pipeline, `docs/art-pipeline.md`), each within 6–10k triangles.
+  thing to replace with real models (Blender pipeline, `docs/art-pipeline.md`).
+- **Shell models** (vault: House Construction Method, Modular Environment Kits): one Blender script per floor on a
+  2-stud grid, every module sharing the floor's bottom-centre origin so floors stack exactly; the top and bottom
+  faces stay flat (no bevel where floors touch). Modules split by what Roblox needs: walls (collide), trim, glow
+  (Neon, with a few real lights only at the entrance), props. About 8–10k triangles per floor, no mesh over 10k.
+  The art never collides: the floor slab and walls a player bumps into are plain parts from code.
 - **The elevator** is one model per tower, which grows with it. The ride is a camera tween plus a teleport (moving
   a real player inside a moving cabin is jittery in Roblox). The cabin model rides up so others see it.
-- **Seen from far:** Roblox streaming would hide distant towers, so every tower's shells are kept loaded
-  (`ModelStreamingMode = Persistent`, checked in the docs before use). This is the main performance risk and gets
-  measured early: 6 towers × 10 shells.
-- **The plaza:** fountain in the middle, lamps, benches, the leaderboard, city skyline backdrop. Built with the
-  `roblox-map` skill and its checker (reach every elevator, see every tower from the fountain).
+- **Seen from far** (vault: Level of Detail and Model Streaming): keep the plaza compact, so every tower stands well
+  inside Roblox's default streaming radius (1024 studs; a 10-floor tower is ~160 studs high). Each floor shell is
+  its own `Atomic` model, so it never appears half built. Not `Persistent`: that costs every player all the time.
+  If towers still pop at the edge, the shells get `LevelOfDetail = SLIM` (static models only, so set once a floor
+  is sealed; needs the place saved to Roblox). Measured early with 6 full towers.
+- **The plaza** (vault: Lobby and Hub Design): the spawn faces the player's own tower and its elevator, reached in
+  under 15 s of walking (240 studs); the core about 40–70 studs across; the leaderboard to the side, off the spawn
+  line; prompts about 20 studs apart. The tallest tower is the landmark everyone sees from the spawn.
+- **Each floor its own look** (vault: Zone and Biome Art Direction): one accent colour per floor that no neighbour
+  uses, warm and cool floors alternating, and different shapes, not only different colours.
+- **Plaza build:** fountain in the middle, lamps, benches, the leaderboard, city skyline backdrop. Built from code
+  with the `roblox-map` skill and its checker (reach every elevator, see every tower from the fountain), layout first
+  and props last.
 
 ## Buying
 

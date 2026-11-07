@@ -5,29 +5,26 @@
 -- the owner as "CrateResult": (true, crateId, djId, refund) or (false, crateId, reason). Owned DJs
 -- are mirrored as "OwnedDjs" and saved (schema version 3).
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrateRules = require(ReplicatedStorage.Shared.Economy.Crates)
+local Guard = require(script.Parent.Guard)
 local PlayerState = require(script.Parent.PlayerState)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local Crates = {}
 
 -- Fires (state, djId, isNew) after a crate is opened.
 Crates.opened = Signal.new()
 
-local OPEN_LOCK = 0.8 -- seconds between two openings by one player
 local random = Random.new()
-local lastOpen: { [Player]: number } = {}
 
 local function open(player: Player, crateId: unknown, result: RemoteEvent)
-	local clock = os.clock()
-	if typeof(crateId) ~= "string" or clock - (lastOpen[player] or 0) < OPEN_LOCK then
+	if typeof(crateId) ~= "string" then
 		return
 	end
-	lastOpen[player] = clock
 	local state = PlayerState.get(player)
 	local crate = CrateRules.find(crateId)
 	if not state or not crate then
@@ -70,11 +67,11 @@ end
 
 function Crates.start()
 	local result = Remotes.event("CrateResult")
-	Remotes.event("OpenCrate").OnServerEvent:Connect(function(player, crateId)
+	Guard.handle("OpenCrate", {
+		rate = { burst = 1, perSecond = 1.25 }, -- one crate every 0.8 s
+		args = { Validate.string(32) },
+	}, function(player, crateId: string)
 		open(player, crateId, result)
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		lastOpen[player] = nil
 	end)
 end
 

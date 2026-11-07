@@ -9,6 +9,16 @@
         "PrioritizeLightingQuality": true
       }
     },
+    "Workspace": {
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamOutBehavior": "Opportunistic",
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+        "ModelStreamingBehavior": "Improved",
+        "SignalBehavior": "Deferred"
+      }
+    },
     "ReplicatedStorage": {
       "Shared": {
         "$path": "src/shared"

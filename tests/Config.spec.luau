@@ -137,6 +137,12 @@ return {
 			end
 			spots.spawn = layout.spawn
 			spots.register = layout.register
+			local door = layout.door
+			if door then
+				for index = 1, Balance.Door.maxQueue do
+					spots["queue " .. index] = door.queue + door.step * (index - 1)
+				end
+			end
 			if table.find(location.events, "photographer") then
 				local towards = decks.cameraLookAt - decks.stand
 				local ahead = decks.stand + Vector3.new(towards.X, 0, towards.Z).Unit * 6
@@ -146,6 +152,21 @@ return {
 				local inside = blocked(blockout, spot)
 				T.truthy(inside == nil, string.format("%s: %s stands inside %s", location.id, name, tostring(inside)))
 			end
+		end
+	end,
+
+	["two prompts on the same key never share a spot: the door stand stays away from the elevator"] = function()
+		-- Roblox shows one prompt per key at a time (OnePerButton), so a player in range of both only gets one.
+		local ELEVATOR_RANGE = 9 -- World/PlotView doorway()
+		for _, location in Locations do
+			local layout = PlotSpace.layout(location.id)
+			local door, exit = layout.door, layout.exit
+			T.truthy(door ~= nil and exit ~= nil, location.id)
+			local apart = ((door :: any).stand - (exit :: any).Position).Magnitude
+			T.truthy(
+				apart > Balance.Door.checkInRange + ELEVATOR_RANGE,
+				string.format("%s: door stand %.1f studs from the elevator", location.id, apart)
+			)
 		end
 	end,
 

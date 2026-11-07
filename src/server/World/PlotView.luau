@@ -50,7 +50,7 @@ local function label(name: string, parent: Instance, position: UDim2, size: UDim
 	text.TextColor3 = colour
 	text.TextScaled = true
 	text.TextStrokeTransparency = 0.4
-	text.Font = Enum.Font.BuilderSansExtraBold
+	text.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	text.Parent = parent
 	return text
 end

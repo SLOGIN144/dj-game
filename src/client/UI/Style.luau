@@ -28,8 +28,8 @@ Style.GOOD = rgb(143, 245, 180)
 Style.WARN = rgb(255, 170, 60)
 Style.BAD = rgb(255, 156, 165)
 Style.GOLD = rgb(255, 214, 90)
-Style.FONT = Enum.Font.BuilderSansExtraBold
-Style.BODY = Enum.Font.BuilderSansMedium
+Style.FONT = Font.fromEnum(Enum.Font.BuilderSansExtraBold) -- FontFace, not the legacy Font property (vault: AI Pitfalls - Stale APIs)
+Style.BODY = Font.fromEnum(Enum.Font.BuilderSansMedium)
 
 local TEXT_OUTLINE = 2 -- px, around the letters of text with no panel behind it
 local BUTTON_SHADOW = 5
@@ -234,7 +234,7 @@ function Style.label(
 	size: UDim2,
 	position: UDim2,
 	colour: Color3?,
-	font: Enum.Font?
+	font: Font?
 ): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Name = name
@@ -243,7 +243,7 @@ function Style.label(
 	label.Position = position
 	label.BackgroundTransparency = 1
 	label.TextColor3 = colour or Style.TEXT
-	label.Font = font or Style.FONT
+	label.FontFace = font or Style.FONT
 	label.TextScaled = true
 	label.Parent = parent
 	return label

@@ -17,8 +17,9 @@ local SessionLock = require(ReplicatedStorage.Shared.Data.SessionLock)
 local PlayerData = {}
 
 -- "loaded": their club (or a new one) is claimed; "unsaved": no DataStore access, play without
--- saving; "locked": another server still holds their club; "failed": the DataStore didn't answer.
-export type LoadResult = "loaded" | "unsaved" | "locked" | "failed"
+-- saving; "locked": another server still holds their club; "failed": the DataStore didn't answer;
+-- "newer": their club was saved by a newer version of the game than this server runs.
+export type LoadResult = "loaded" | "unsaved" | "locked" | "failed" | "newer"
 
 local STORE_NAME = "PlayerData"
 local SESSION = HttpService:GenerateGUID(false)
@@ -110,8 +111,14 @@ function PlayerData.load(player: Player): (SaveSchema.SaveData, LoadResult)
 	for _ = 1, Balance.Save.lockRetries do
 		local loaded: any = nil
 		local outcome = update(player.UserId, function(stored)
-			local value: { [string]: any }?, result: SessionLock.Outcome =
-				SessionLock.claim(stored, SESSION, os.time(), Balance.Save.staleSeconds, RunService:IsStudio())
+			local value: { [string]: any }?, result: SessionLock.Outcome = SessionLock.claim(
+				stored,
+				SESSION,
+				os.time(),
+				Balance.Save.staleSeconds,
+				RunService:IsStudio(),
+				SaveSchema.VERSION
+			)
 			if value then
 				loaded = value.data
 			end
@@ -120,6 +127,9 @@ function PlayerData.load(player: Player): (SaveSchema.SaveData, LoadResult)
 		if outcome == "claimed" then
 			claimed[player.UserId] = true
 			return SaveSchema.migrate(loaded), "loaded"
+		elseif outcome == "newer" then
+			-- Never play (or save) it here: this server would drop the fields it doesn't know.
+			return SaveSchema.default(), "newer"
 		elseif outcome == nil then
 			-- In a live server a failed load asks the player to rejoin, so their real club is never
 			-- replaced by a fresh one; in Studio it just plays unsaved.

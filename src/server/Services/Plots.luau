@@ -18,6 +18,7 @@ local Plots = {}
 
 local LOCKED_MESSAGE = "Your club is still being saved on another server. Please rejoin in a minute."
 local FAILED_MESSAGE = "We couldn't load your club right now. Please rejoin in a minute."
+local NEWER_MESSAGE = "This server runs an older version of the game. Please rejoin to get the newest one."
 
 local plots: { Model } = {}
 
@@ -37,6 +38,9 @@ local function assign(player: Player, onAssigned: (PlayerState.State) -> ())
 		return
 	elseif result == "failed" then
 		player:Kick(FAILED_MESSAGE)
+		return
+	elseif result == "newer" then
+		player:Kick(NEWER_MESSAGE)
 		return
 	end
 	if not player.Parent then

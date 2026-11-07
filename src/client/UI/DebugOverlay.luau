@@ -116,7 +116,7 @@ function DebugOverlay.start()
 	text.TextColor3 = Color3.new(1, 1, 1)
 	text.TextXAlignment = Enum.TextXAlignment.Left
 	text.TextYAlignment = Enum.TextYAlignment.Top
-	text.Font = Enum.Font.Code
+	text.FontFace = Font.fromEnum(Enum.Font.Code)
 	text.TextSize = 13
 	text.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")

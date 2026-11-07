@@ -3,14 +3,15 @@
 -- music library). Each bought track joins the plot's mix from the next transition (the Music
 -- service reads the owned list) and adds Balance.Tracks.bonusPerTrack to its income for good.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Guard = require(script.Parent.Guard)
 local PlayerState = require(script.Parent.PlayerState)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 local Tracks = require(ReplicatedStorage.Shared.Config.Tracks)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local TrackShop = {}
 
@@ -18,9 +19,6 @@ local TrackShop = {}
 TrackShop.bought = Signal.new()
 
 local TRACKS = TrackInfo.byId(Tracks)
-local BUY_LOCK = 0.5 -- seconds between two purchases by one player
-
-local lastBuy: { [Player]: number } = {}
 
 -- How many tracks the player owns.
 function TrackShop.owned(state: PlayerState.State): number
@@ -39,12 +37,6 @@ local function buy(player: Player, trackId: unknown, result: RemoteEvent)
 	if not state then
 		return
 	end
-	local clock = os.clock()
-	if clock - (lastBuy[player] or 0) < BUY_LOCK then
-		return
-	end
-	lastBuy[player] = clock
-
 	local track = TRACKS[trackId]
 	local reason: string? = nil
 	if not track then
@@ -68,13 +60,12 @@ local function buy(player: Player, trackId: unknown, result: RemoteEvent)
 end
 
 function TrackShop.start()
-	local request = Remotes.event("BuyTrack")
 	local result = Remotes.event("TrackResult")
-	request.OnServerEvent:Connect(function(player, trackId)
+	Guard.handle("BuyTrack", {
+		rate = { burst = 2, perSecond = 4 },
+		args = { Validate.string(64) },
+	}, function(player, trackId: string)
 		buy(player, trackId, result)
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		lastBuy[player] = nil
 	end)
 end
 

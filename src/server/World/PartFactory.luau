@@ -137,7 +137,7 @@ function PartFactory.build(spec: Types.PartSpec, origin: CFrame, parent: Instanc
 		label.Text = text.text
 		label.TextColor3 = text.colour
 		label.TextScaled = true
-		label.Font = Enum.Font.BuilderSansExtraBold
+		label.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 		label.Parent = gui
 		gui.Parent = part
 	end

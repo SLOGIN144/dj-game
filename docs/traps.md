@@ -15,6 +15,8 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **Game scripts can't write `Lighting.LightingStyle`** (PluginOrOpenCloud capability). Rojo's `$properties` can, and so can `execute_luau` in Edit.
 - **`AudioPlayer.TimePosition` moves in ~16 ms steps and sometimes stalls for a few frames.** Smooth it with a local clock (`BeatClock`); never trust a raw read for timing.
 - **`AudioPlayer:GetWaveformAsync(range, n)` caps at 8192 samples per call.** Fetch 1 s chunks for real sample rates.
+- **Two prompts on the same key closer than their ranges added up show only one** (measured 2026-11-07): Roblox shows one prompt per key (`OnePerButton`), so the door stand's "Let in" right next to the elevator's "Ride down" made E let guests in instead of riding down. Keep prompts on one key more than their two ranges apart; `tests/Config.spec.luau` checks the door stand against the elevator.
+- **Rojo-built test copies have streaming off** (Workspace defaults), while a place made from Roblox's template has it on. `default.project.json` now sets the streaming properties and `SignalBehavior`, so test copies and the real place behave the same.
 - **ProximityPrompts only show when their part is on screen,** and E only works once the prompt's UI has shown (about 2 s after arriving). A stuck camera looks like a broken prompt.
 
 ## Testing through the Studio MCP

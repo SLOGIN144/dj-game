@@ -277,7 +277,7 @@ function DjBoard.start()
 	reveal.Rarity.Position = UDim2.fromOffset(12, 12)
 	reveal.Dj.Position = UDim2.fromOffset(12, 44)
 	reveal.Info.Position = UDim2.fromOffset(12, 98)
-	reveal.Info.Font = Style.BODY
+	reveal.Info.FontFace = Style.BODY
 	reveal.Info.TextColor3 = Style.MUTED
 	Remotes.event("CrateResult").OnClientEvent:Connect(function(ok: unknown, _crateId: unknown, a: unknown, b: unknown)
 		if ok ~= true then

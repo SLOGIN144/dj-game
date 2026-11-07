@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Guard = require(script.Parent.Guard)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
@@ -16,6 +17,7 @@ local Pricing = require(ReplicatedStorage.Shared.Economy.Pricing)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Unlocks = require(ReplicatedStorage.Shared.Economy.Unlocks)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local Shop = {}
 
@@ -29,7 +31,6 @@ local MOVE_ON = "MoveOn" -- what `blocked` holds while the Move On pad is under 
 
 local STAND_RADIUS = PlotLayout.padSize / 2 + 1 -- a character this close to a pad's centre stands on it
 local CHECK_EVERY = 0.1
-local REQUEST_LOCK = 0.2 -- seconds between two purchases from one player
 
 -- Whether the Move On pad appeared under its owner's feet. It only works once they step off, so
 -- finishing the location never moves them on by accident.
@@ -124,20 +125,17 @@ end
 
 -- Listens for purchases, and unblocks the Move On pad once its owner has stepped off it.
 function Shop.start()
-	local lastRequest: { [Player]: number } = {}
 	local result = Remotes.event("BuyResult")
-	Remotes.event("BuyItem").OnServerEvent:Connect(function(player, itemId: unknown)
+	Guard.handle("BuyItem", {
+		rate = { burst = 3, perSecond = 5 },
+		args = { Validate.string(64) },
+	}, function(player, itemId: string)
 		local state = PlayerState.get(player)
-		local now = os.clock()
-		if not state or typeof(itemId) ~= "string" or now - (lastRequest[player] or 0) < REQUEST_LOCK then
+		if not state then
 			return
 		end
-		lastRequest[player] = now
 		local ok, why = Shop.buy(state, itemId)
 		result:FireClient(player, ok, why)
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		lastRequest[player] = nil
 	end)
 
 	local elapsed = 0

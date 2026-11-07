@@ -42,7 +42,7 @@ local function sign(name: string, size: Vector3, cframe: CFrame, text: string, c
 	label.Text = text
 	label.TextScaled = true
 	label.TextColor3 = colour
-	label.Font = Enum.Font.BuilderSansExtraBold
+	label.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	label.Parent = gui
 	gui.Parent = board
 	return board
@@ -57,7 +57,6 @@ local function shell(number: number, base: CFrame, random: Random, parent: Insta
 	local accent = location.colour
 	local model = Instance.new("Model")
 	model.Name = "Shell_" .. location.id
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- never half built (vault: LOD and Model Streaming)
 	model.Parent = parent
 
 	local art = Art.find("tower", "shell_" .. location.id)

@@ -93,11 +93,12 @@ come in updates (a new floor is one `Locations` entry plus its items, room, shel
   The art never collides: the floor slab and walls a player bumps into are plain parts from code.
 - **The elevator** is one model per tower, which grows with it. The ride is a camera tween plus a teleport (moving
   a real player inside a moving cabin is jittery in Roblox). The cabin model rides up so others see it.
-- **Seen from far** (vault: Level of Detail and Model Streaming): keep the plaza compact, so every tower stands well
-  inside Roblox's default streaming radius (1024 studs; a 10-floor tower is ~160 studs high). Each floor shell is
-  its own `Atomic` model, so it never appears half built. Not `Persistent`: that costs every player all the time.
-  If towers still pop at the edge, the shells get `LevelOfDetail = SLIM` (static models only, so set once a floor
-  is sealed; needs the place saved to Roblox). Measured early with 6 full towers.
+- **Seen from far** (vault: Level of Detail and Model Streaming): the plaza is compact, so every tower stands well
+  inside Roblox's default streaming radius (1024 studs; a 10-floor tower is ~160 studs high). Streaming is on with
+  settings chosen in `default.project.json` (Opportunistic, Improved, PauseOutsideLoadedArea), and each **plot**
+  (its tower and its room) is `Persistent`, because the client's guests, lights, music and doors all work from the
+  plots; six plots are small. Props and the skyline stream as usual. If towers with real art get heavy, the
+  shells move to `LevelOfDetail = SLIM`.
 - **The plaza** (vault: Lobby and Hub Design): the spawn faces the player's own tower and its elevator, reached in
   under 15 s of walking (240 studs); the core about 40–70 studs across; the leaderboard to the side, off the spawn
   line; prompts about 20 studs apart. The tallest tower is the landmark everyone sees from the spawn.

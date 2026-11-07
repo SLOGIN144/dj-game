@@ -13,22 +13,22 @@ local RunService = game:GetService("RunService")
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Boost = require(ReplicatedStorage.Shared.Economy.Boost)
+local Guard = require(script.Parent.Guard)
 local Music = require(script.Parent.Music)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local TimingJudge = require(ReplicatedStorage.Shared.Music.TimingJudge)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local Decks = {}
 
 -- Fires (state, grade) when an owner catches a drop with a Perfect or Good press.
 Decks.caught = Signal.new()
 
-local PRESS_LOCK = 0.2 -- seconds between two presses a player can send
 local EXPIRY_CHECK = 0.25
 
-local lastPress: { [Player]: number } = {}
 local usedDrops: { [Player]: { [string]: boolean } } = {}
 
 -- Whether the owner stands at their plot's decks, and has bought them.
@@ -61,11 +61,6 @@ local function onPress(player: Player, pressTime: unknown, result: RemoteEvent, 
 	if not state then
 		return
 	end
-	local clock = os.clock()
-	if clock - (lastPress[player] or 0) < PRESS_LOCK then
-		return
-	end
-	lastPress[player] = clock
 	if not atDecks(state) or state.starDj then
 		return -- away from the decks, or a star DJ is playing them
 	end
@@ -91,10 +86,12 @@ local function onPress(player: Player, pressTime: unknown, result: RemoteEvent, 
 end
 
 function Decks.start()
-	local press = Remotes.event("DropPress")
 	local result = Remotes.event("DropResult")
 	local hit = Remotes.event("DropHit")
-	press.OnServerEvent:Connect(function(player, pressTime)
+	Guard.handle("DropPress", {
+		rate = { burst = 2, perSecond = 5 },
+		args = { Validate.number(0, 1e11) }, -- a server time (workspace:GetServerTimeNow())
+	}, function(player, pressTime: number)
 		onPress(player, pressTime, result, hit)
 	end)
 
@@ -118,7 +115,6 @@ function Decks.start()
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
-		lastPress[player] = nil
 		usedDrops[player] = nil
 	end)
 end

@@ -621,12 +621,13 @@ function FloorKit.build(
 			spawn = arrival,
 			-- The elevator door fills the doorway in the front wall; its front (-Z) faces into the room.
 			exit = CFrame.new(ctx.doorX, TOP, -hz - WALL / 2) * CFrame.Angles(0, math.pi, 0),
-			-- The door stand a few steps into the room from the elevator; guests queue along the front
-			-- wall towards the middle, the first one in front of the stand.
+			-- The door stand on the other side of the front wall from the elevator: both prompts use E,
+			-- and Roblox shows only one per key, so they stand well apart (docs/traps.md). Guests queue
+			-- along the front wall towards the middle, the first one in front of the stand.
 			door = {
-				stand = v(ctx.doorX - 4, 0, -hz + 6),
-				queue = v(ctx.doorX - 4, TOP, -hz + 2.5),
-				step = v(-2.4, 0, 0),
+				stand = v(-hx + 12, 0, -hz + 6),
+				queue = v(-hx + 12, TOP, -hz + 2.5),
+				step = v(2.4, 0, 0),
 			},
 		},
 	}

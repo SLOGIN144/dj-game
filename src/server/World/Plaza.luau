@@ -234,6 +234,10 @@ function Plaza.build(): { Model }
 		base.PivotOffset = base.CFrame:ToObjectSpace(origin)
 		plot.PrimaryPart = base
 		plot.WorldPivot = origin
+		-- Every client always has every plot, its tower and its room (streaming is on, default.project.json):
+		-- the guests, lights, music and doors on the client all work from the plots, and six plots are
+		-- small. The plaza's props and the skyline stream as usual (vault: Instance Streaming).
+		plot.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		plot.Parent = plotsFolder
 		table.insert(plots, plot)
 	end

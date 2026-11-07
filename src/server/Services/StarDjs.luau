@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Booking = require(ReplicatedStorage.Shared.Economy.Booking)
 local Crates = require(ReplicatedStorage.Shared.Economy.Crates)
+local Guard = require(script.Parent.Guard)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Music = require(script.Parent.Music)
 local PlayerState = require(script.Parent.PlayerState)
@@ -22,6 +23,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(script.Parent.Shop)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local StarDjs = {}
 
@@ -29,10 +31,8 @@ local StarDjs = {}
 StarDjs.booked = Signal.new()
 
 local CHECK_EVERY = 0.1
-local BOOK_LOCK = 1 -- seconds between two booking requests from one player
 
 local caughtUpTo: { [Player]: number } = {} -- per owner, the server time up to which the star caught drops
-local lastRequest: { [Player]: number } = {}
 
 -- The biggest part of the location's booking board, once it's bought.
 local function boardPart(state: PlayerState.State): BasePart?
@@ -98,11 +98,9 @@ function StarDjs.endSet(state: PlayerState.State, quiet: boolean)
 end
 
 local function book(player: Player, djId: unknown)
-	local clock = os.clock()
-	if typeof(djId) ~= "string" or clock - (lastRequest[player] or 0) < BOOK_LOCK then
+	if typeof(djId) ~= "string" then
 		return
 	end
-	lastRequest[player] = clock
 	local state = PlayerState.get(player)
 	local dj = Booking.find(djId)
 	if not state or not dj then
@@ -158,7 +156,10 @@ function StarDjs.begin(state: PlayerState.State)
 end
 
 function StarDjs.start()
-	Remotes.event("BookDj").OnServerEvent:Connect(book)
+	Guard.handle("BookDj", {
+		rate = { burst = 1, perSecond = 1 },
+		args = { Validate.string(32) },
+	}, book)
 	Shop.bought:connect(function(state: PlayerState.State)
 		attachPrompt(state)
 	end)
@@ -182,7 +183,6 @@ function StarDjs.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		caughtUpTo[player] = nil
-		lastRequest[player] = nil
 	end)
 end
 

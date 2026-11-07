@@ -8,13 +8,14 @@ local RunService = game:GetService("RunService")
 
 local Economy = require(script.Parent.Economy)
 local Events = require(script.Parent.Events)
+local Guard = require(script.Parent.Guard)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotView = require(script.Parent.Parent.World.PlotView)
 local Pricing = require(ReplicatedStorage.Shared.Economy.Pricing)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(script.Parent.Shop)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 local Wishes = require(script.Parent.Wishes)
 
 local DevTools = {}
@@ -39,7 +40,10 @@ function DevTools.start()
 	if not RunService:IsStudio() then
 		return -- the remote doesn't even exist in a live game
 	end
-	Remotes.event("DevCheat").OnServerEvent:Connect(function(player, command: unknown)
+	Guard.handle("DevCheat", {
+		rate = { burst = 5, perSecond = 10 },
+		args = { Validate.string(16) },
+	}, function(player, command: string)
 		local state = PlayerState.get(player)
 		if not state then
 			return

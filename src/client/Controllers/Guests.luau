@@ -295,7 +295,7 @@ local function newBubble(): TextLabel
 	label.Size = UDim2.fromOffset(170, 40)
 	label.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	label.TextColor3 = Color3.fromRGB(30, 24, 44)
-	label.Font = Enum.Font.BuilderSansExtraBold
+	label.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	label.TextSize = 24
 	label.Visible = false
 	local corner = Instance.new("UICorner")

@@ -103,6 +103,18 @@ return {
 	end,
 
 	-- SessionLock
+	["a save from a newer game version is never claimed, so it can't be written back without its new fields"] = function()
+		local stored = { data = { version = SaveSchema.VERSION + 1, cash = 5 } }
+		local value, outcome = SessionLock.claim(stored, "a", 1000, STALE, false, SaveSchema.VERSION)
+		T.equal(outcome, "newer")
+		T.equal(value, nil, "nothing is written")
+		local _, current =
+			SessionLock.claim({ data = { version = SaveSchema.VERSION } }, "a", 1000, STALE, false, SaveSchema.VERSION)
+		T.equal(current, "claimed", "the same version is fine")
+		local _, forced = SessionLock.claim(stored, "a", 1000, STALE, true, SaveSchema.VERSION)
+		T.equal(forced, "newer", "not even in Studio")
+	end,
+
 	["a free record is claimed"] = function()
 		local value, outcome = SessionLock.claim(nil, "a", 1000, STALE)
 		T.equal(outcome, "claimed")

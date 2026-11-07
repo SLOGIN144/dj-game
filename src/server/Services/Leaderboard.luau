@@ -46,7 +46,7 @@ local function label(parent: Instance, text: string, size: UDim2, position: UDim
 	item.Text = text
 	item.TextColor3 = colour
 	item.TextScaled = true
-	item.Font = Enum.Font.BuilderSansExtraBold
+	item.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	item.TextXAlignment = Enum.TextXAlignment.Left
 	item.Parent = parent
 	return item

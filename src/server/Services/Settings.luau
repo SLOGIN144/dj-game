@@ -3,38 +3,32 @@
 -- client's settings panel sends them; the server cleans them up, keeps them in the save and
 -- mirrors them back as the "Settings" Player attribute, so they follow the player to any server.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Guard = require(script.Parent.Guard)
 local PlayerState = require(script.Parent.PlayerState)
-local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
+local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local Settings = {}
 
-local LOCK = 0.25 -- seconds between two changes a player can send
-
-local lastChange: { [Player]: number } = {}
-
 function Settings.start()
-	Remotes.event("SetSettings").OnServerEvent
-		:Connect(function(player, master: unknown, music: unknown, sfx: unknown, low: unknown)
-			local clock = os.clock()
-			local state = PlayerState.get(player)
-			if not state or clock - (lastChange[player] or 0) < LOCK then
-				return
-			end
-			lastChange[player] = clock
-			state.settings = SaveSchema.cleanSettings({
-				masterVolume = master,
-				musicVolume = music,
-				sfxVolume = sfx,
-				lowGraphics = low,
-			})
-			PlayerState.mirror(state)
-		end)
-	Players.PlayerRemoving:Connect(function(player)
-		lastChange[player] = nil
+	local volume = Validate.number(0, 1)
+	Guard.handle("SetSettings", {
+		rate = { burst = 5, perSecond = 5 }, -- a slider being dragged
+		args = { volume, volume, volume, Validate.boolean() },
+	}, function(player, master: number, music: number, sfx: number, low: boolean)
+		local state = PlayerState.get(player)
+		if not state then
+			return
+		end
+		state.settings = SaveSchema.cleanSettings({
+			masterVolume = master,
+			musicVolume = music,
+			sfxVolume = sfx,
+			lowGraphics = low,
+		})
+		PlayerState.mirror(state)
 	end)
 end
 

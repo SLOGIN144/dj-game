@@ -101,7 +101,7 @@ local function marker(part: BasePart, text: string, colour: Color3, height: numb
 	mark.Text = text
 	mark.TextScaled = true
 	mark.TextColor3 = Color3.new(1, 1, 1)
-	mark.Font = Enum.Font.BuilderSansExtraBold
+	mark.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	mark.Parent = gui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)

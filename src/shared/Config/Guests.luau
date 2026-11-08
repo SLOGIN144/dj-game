@@ -5,8 +5,7 @@
 --
 -- Hair, glasses, the necklace, and the catalog shirts and pants are free items made by Roblox (creator "Roblox",
 -- price 0), read from catalog.roblox.com on 2026-11-08. A `shirt` that is a string is one of the club's own
--- shirts, drawn by tools/clothing/shirts.ps1 and uploaded as an image: its id is in `clubShirts`, 0 until the
--- upload. Never invent an id here.
+-- shirts, drawn by tools/clothing/shirts.ps1 and uploaded as an image: its image id is in `clubShirts`. Never invent an id here.
 
 local Guests = {}
 
@@ -24,17 +23,18 @@ export type Outfit = {
 	proportion: number, -- ProportionScale (only with a bodyType above 0)
 }
 
--- The club's own shirts: image asset ids of art/clothing/<key>.png.
+-- The club's own shirts: image asset ids of art/clothing/<key>.png, uploaded to Filip's account on 2026-11-08 as
+-- decals (the decal id is in the comment; ShirtTemplate needs the image id inside it).
 Guests.clubShirts = {
-	club_coral_tee = 0,
-	club_mustard_hoodie = 0,
-	club_lilac_vibes = 0,
-	club_black_neon = 0,
-	club_raglan = 0,
-	club_red_flannel = 0,
-	club_breton = 0,
-	club_yellow_tank = 0,
-	club_purple_bomber = 0,
+	club_coral_tee = 77239720698404, -- decal 71741769962801
+	club_mustard_hoodie = 84115001697101, -- decal 99102631207889
+	club_lilac_vibes = 121892443079353, -- decal 80886246626158
+	club_black_neon = 111311822689444, -- decal 111497936795967
+	club_raglan = 137956388987442, -- decal 129516028565886
+	club_red_flannel = 79953264836736, -- decal 126570353478315
+	club_breton = 97275842957469, -- decal 77641593291393
+	club_yellow_tank = 123796166924176, -- decal 138510602054863
+	club_purple_bomber = 83000745704766, -- decal 116912873353886
 } :: { [string]: number }
 
 Guests.skins = {

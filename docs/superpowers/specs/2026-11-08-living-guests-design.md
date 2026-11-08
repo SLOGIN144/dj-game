@@ -54,6 +54,11 @@ with the Roblox logo are left out (content rules: no real brands). A test lineup
   `docs/renders/2026-11-08-guest-variety.jpg`. Left out: the free "Base Body" bundles (anime style with dynamic heads
   and layered clothes, they'd stand out and cost more on a phone), the flag fedoras and a branded top hat. Shirts
   still repeat: Roblox has only 11 free classic shirts and 8 pants.
+- **20 guests (Filip, 2026-11-08: "more varied, 20 models").** `Config/Guests` has 20 whole looks, no hair or shirt
+  twice: 11 wear the free Roblox shirts, 9 wear the club's own shirts drawn by `tools/clothing/shirts.ps1`
+  (`art/clothing`), uploaded to Filip's account as decals and used by their image id (uploading an image is
+  free; only selling clothing on the Marketplace costs Robux). `World/GuestRigs` builds all 20 when the server
+  starts into ReplicatedStorage.GuestRigs, all in well under a second here: `docs/renders/2026-11-08-twenty-guests.jpg`.
 
 ## How it's built (from the vault's rules)
 

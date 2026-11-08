@@ -24,10 +24,12 @@ local StarDjs = require(script.Parent.Services.StarDjs)
 local TrackShop = require(script.Parent.Services.TrackShop)
 local Travel = require(script.Parent.Services.Travel)
 local Wishes = require(script.Parent.Services.Wishes)
+local GuestRigs = require(script.Parent.World.GuestRigs)
 local MapChecker = require(script.Parent.World.MapChecker)
 local Plaza = require(script.Parent.World.Plaza)
 
 Remotes.createAll() -- before anything: clients wait for every remote when they start
+GuestRigs.start() -- the catalog loads take a moment, so they start first and run alongside the rest
 Guard.start()
 local plots = Plots.build()
 Economy.start(plots)

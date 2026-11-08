@@ -236,7 +236,7 @@ return {
 			T.truthy(outfit.bodyType >= 0 and outfit.bodyType <= 0.3, "body type " .. outfit.name)
 			T.truthy(outfit.proportion >= 0 and outfit.proportion <= 1, "proportion " .. outfit.name)
 			if typeof(outfit.shirt) == "string" then
-				T.truthy(Guests.clubShirts[outfit.shirt] ~= nil, "club shirt " .. outfit.shirt)
+				T.truthy((Guests.clubShirts[outfit.shirt] or 0) > 0, "club shirt uploaded: " .. outfit.shirt)
 			end
 		end
 	end,

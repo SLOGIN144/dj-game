@@ -325,8 +325,8 @@ local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 }
 
 -- The item slots: what each one adds to the room.
--- The couch along the right wall and the counter along the left: their lengths, shared by their builders, the
--- guests' seats and the bar.
+-- The couch along the right wall and the counter along the left: their lengths, shared by their builders and
+-- the bar.
 local function loungeLength(ctx: Ctx): number
 	return math.min(ctx.hz * 2 - 20, 20)
 end
@@ -437,8 +437,9 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 		local x = ctx.hx - 2.5
 		local length = loungeLength(ctx)
 		return {
-			part(v(4, 1.4, length), v(x, TOP + 0.7, 2), f),
-			part(v(1, 2.6, length), v(x + 1.9, TOP + 1.7, 2), f),
+			-- The cushion and the backrest are named so guests find the seat (Util/Seats).
+			part(v(4, 1.4, length), v(x, TOP + 0.7, 2), f, { name = "Seat0" }),
+			part(v(1, 2.6, length), v(x + 1.9, TOP + 1.7, 2), f, { name = "Back0" }),
 			part(v(4, 1.8, 1), v(x, TOP + 1.2, 2 - length / 2 - 0.4), f),
 			part(v(4, 1.8, 1), v(x, TOP + 1.2, 2 + length / 2 + 0.4), f),
 			part(v(2.4, 1.4, 4), v(x - 3.9, TOP + 0.7, 2), ctx.theme.wood),
@@ -551,17 +552,6 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	end,
 }
 
--- Where guests sit: along the lounge's couch by the right wall (the lounge builder), a seat every 2.6 studs, on
--- the cushion's top, a little in front of the backrest. They face into the room (-X).
-local function guestSeats(ctx: Ctx): { Vector3 }
-	local seats = {}
-	local length = loungeLength(ctx)
-	for z = 2 - length / 2 + 1.3, 2 + length / 2 - 1.3 + 0.01, 2.6 do
-		table.insert(seats, v(ctx.hx - 2.8, TOP + 1.4, z))
-	end
-	return seats
-end
-
 -- Where guests dance: a grid over the dance floor, nearest the booth first.
 local function guestSpots(ctx: Ctx): { Vector3 }
 	local spots = {}
@@ -635,8 +625,6 @@ function FloorKit.build(
 			entrance = v(ctx.doorX, TOP, -hz + 3),
 			spots = guestSpots(ctx),
 			lookAt = v(0, TOP, ctx.back - 4),
-			seats = guestSeats(ctx),
-			seatFacing = v(-1, 0, 0),
 		},
 		decks = {
 			itemId = boothId,

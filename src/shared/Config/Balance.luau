@@ -139,6 +139,7 @@ Balance.Guests = {
 	-- at its own point of the cycle, so they don't all sit down at once.
 	danceSeconds = 45,
 	sitSeconds = 25,
+	seatWidth = 4.2, -- studs between two seated guests: the widest look with its arms out is 4 (WidthScale 1)
 	sodaSeconds = 40, -- how long a guest holds the soda they were served
 }
 

@@ -13,6 +13,7 @@ local Guests = require(Shared.Config.Guests)
 local Items = require(Shared.Config.Items)
 local Locations = require(Shared.Config.Locations)
 local PlotSpace = require(Shared.Util.PlotSpace)
+local Seats = require(Shared.Util.Seats)
 local Skies = require(Shared.Config.Skies)
 local StarDjs = require(Shared.Config.StarDjs)
 local T = require(script.Parent.TestUtil)
@@ -245,11 +246,17 @@ return {
 		for _, location in Locations do
 			local blockout = Blockouts[location.id]
 			local size = PlotSpace.size(location.id)
-			local seats = blockout.guests.seats
-			T.truthy(seats ~= nil and #seats >= 3, location.id .. " has seats")
 			T.truthy(blockout.loungeItem ~= nil, location.id .. " has a lounge")
+			local seats = Seats.fromSpecs(blockout.items[blockout.loungeItem or ""] or {}, Balance.Guests.seatWidth)
+			T.truthy(#seats >= 3, location.id .. " has seats")
 			T.truthy(blockout.bar ~= nil, location.id .. " has a counter")
-			for _, seat in seats or {} do
+			for index, cframe in seats do
+				local seat = cframe.Position
+				for other = index + 1, #seats do
+					local b = seats[other].Position
+					local gap = Vector3.new(seat.X - b.X, 0, seat.Z - b.Z).Magnitude
+					T.truthy(gap >= Balance.Guests.seatWidth - 1e-3, location.id .. " two seated guests clip")
+				end
 				T.truthy(math.abs(seat.X) < size.X / 2 and math.abs(seat.Z) < size.Z / 2, location.id .. " seat inside")
 				for _, spot in blockout.guests.spots do
 					local gap = Vector3.new(seat.X - spot.X, 0, seat.Z - spot.Z).Magnitude

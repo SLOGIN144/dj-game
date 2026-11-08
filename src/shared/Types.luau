@@ -99,6 +99,7 @@ export type LightRole = "led" | "speaker" | "spot" | "disco" | "screen" | "neon"
 -- One blockout part, placed relative to a plot's origin (centre of the plot base's top face,
 -- local -Z towards the plaza).
 export type PartSpec = {
+	name: string?, -- the part's name; "Seat<key>" and "Back<key>" mark a seat and its backrest (Util/Seats)
 	size: Vector3,
 	offset: Vector3, -- centre of the part
 	colour: Color3,
@@ -131,9 +132,6 @@ export type Blockout = {
 		entrance: Vector3, -- where friends walk in from
 		spots: { Vector3 }, -- where they dance, in the order they arrive
 		lookAt: Vector3, -- what they face (the DJ)
-		-- Where guests sit (on the seat, at its top) once `loungeItem` is bought, and the way they face.
-		seats: { Vector3 }?,
-		seatFacing: Vector3?,
 	},
 	decks: {
 		itemId: string, -- the item that is the DJ booth
@@ -145,7 +143,7 @@ export type Blockout = {
 		photographer: Vector3?,
 	},
 	speakerItem: string?, -- the item the blown speaker event happens to
-	loungeItem: string?, -- the item whose seats guests sit on
+	loungeItem: string?, -- the item whose seats guests sit on (its Seat/Back parts, Util/Seats)
 	-- The counter where the owner serves soda (a guest's wish): the item, the point on its top for the prompt, and
 	-- where a bartender stands, on the floor.
 	bar: { itemId: string, counter: Vector3, bartender: Vector3 }?,

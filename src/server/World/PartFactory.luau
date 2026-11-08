@@ -51,6 +51,9 @@ function PartFactory.build(spec: Types.PartSpec, origin: CFrame, parent: Instanc
 	end
 	local part = Instance.new("Part")
 	part.Anchored = true
+	if spec.name then
+		part.Name = spec.name
+	end
 	part.Size = spec.size
 	part.Color = spec.colour
 	part.Material = spec.material or Enum.Material.SmoothPlastic

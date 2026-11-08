@@ -278,8 +278,33 @@ local function flat(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
+-- The floor's seats once its lounge is built: the "GuestSeat" attachments the server puts on it (World/PlotView),
+-- in floor space, looking the way a sitter faces, in their "Index" order. Empty without a lounge.
+local function seatsOf(plot: Model, blockout: any): { CFrame }
+	local seats: { CFrame } = {}
+	local items = plot:FindFirstChild("Items")
+	local lounge = if items and blockout.loungeItem then items:FindFirstChild(blockout.loungeItem) else nil
+	local holder = if lounge then lounge:FindFirstChild("GuestSeats") else nil
+	if holder then
+		for _, attachment in holder:GetChildren() do
+			local index = attachment:GetAttribute("Index")
+			if attachment:IsA("Attachment") and typeof(index) == "number" then
+				seats[index] = attachment.CFrame
+			end
+		end
+	end
+	return seats
+end
+
 -- Brings the plot's guests in line with the door's lists: who arrives, who goes in, who leaves.
-local function follow(plot: Model, entry: PlotGuests, blockout: any, door: GuestPaths.Door, allowed: number)
+local function follow(
+	plot: Model,
+	entry: PlotGuests,
+	blockout: any,
+	door: GuestPaths.Door,
+	allowed: number,
+	seats: { CFrame }
+)
 	local entrance: Vector3 = blockout.guests.entrance
 	local spots: { Vector3 } = blockout.guests.spots
 	local queue = ids(plot:GetAttribute("QueueIds"))
@@ -377,12 +402,7 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 	end
 	-- Dancers take a seat in their turn, and get up again when it's over (all clients agree: the turn comes from the
 	-- server's clock and the guest's number, and seats go to the lowest numbers first).
-	local seats: { Vector3 }? = blockout.guests.seats
-	local items = plot:FindFirstChild("Items")
-	local canSit = seats ~= nil
-		and blockout.loungeItem ~= nil
-		and items ~= nil
-		and items:FindFirstChild(blockout.loungeItem) ~= nil
+	local canSit = #seats > 0
 	local serverNow = workspace:GetServerTimeNow()
 	local cycle = Balance.Guests.danceSeconds + Balance.Guests.sitSeconds
 	for _, id in inside do
@@ -398,12 +418,12 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 			if guest.spot then
 				walkTo(guest, { guest.position, spots[guest.spot] })
 			end
-		elseif turn and not guest.seat and seats then
+		elseif turn and not guest.seat then
 			for index, seat in seats do
 				if not entry.seatsTaken[index] then
 					entry.seatsTaken[index] = id
 					guest.seat = index
-					local facing: Vector3 = blockout.guests.seatFacing or Vector3.xAxis
+					local facing = Vector3.new(seat.LookVector.X, 0, seat.LookVector.Z).Unit
 					local front = Vector3.new(seat.X, guest.position.Y, seat.Z) + facing * SEAT_STEP
 					walkTo(guest, { guest.position, front })
 					break
@@ -416,11 +436,17 @@ end
 
 -- Moves every guest on along its route and plays the clip that fits: walking, waiting, or dancing (with a jump
 -- on a drop's first beat or a cheer).
-local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, roots: { BasePart }, frames: { CFrame })
+local function move(
+	plot: Model,
+	entry: PlotGuests,
+	blockout: any,
+	dt: number,
+	seats: { CFrame },
+	roots: { BasePart },
+	frames: { CFrame }
+)
 	local origin = PlotSpace.origin(plot)
 	local lookAt: Vector3 = blockout.guests.lookAt
-	local seats: { Vector3 }? = blockout.guests.seats
-	local seatFacing: Vector3 = blockout.guests.seatFacing or Vector3.xAxis
 	local mix = PlotMixes.get(plot)
 	local now = PlotMixes.now()
 	local jumpAge = os.clock() - entry.jumpAt
@@ -463,12 +489,13 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 			play(guest, guest.idle)
 		elseif guest.route then
 			play(guest, guest.walk, WALK_CLIP_SPEED * (if guest.angry then STOMP else 1))
-		elseif guest.place == "inside" and guest.seat and seats then
+		elseif guest.place == "inside" and guest.seat and seats[guest.seat] then
 			-- Sitting on the seat, facing into the room.
 			guest.seated = true
-			facing = seatFacing
-			guest.facing = seatFacing
-			base = seats[guest.seat] + Vector3.new(0, SIT_LIFT + guest.root.Size.Y / 2, 0)
+			local seat = seats[guest.seat]
+			facing = Vector3.new(seat.LookVector.X, 0, seat.LookVector.Z).Unit
+			guest.facing = facing
+			base = seat.Position + Vector3.new(0, SIT_LIFT + guest.root.Size.Y / 2, 0)
 			play(guest, guest.sit)
 		elseif guest.place == "inside" then
 			local toBooth = Vector3.new(lookAt.X - guest.position.X, 0, lookAt.Z - guest.position.Z)
@@ -689,8 +716,9 @@ function Guests.start()
 				entry.seen = false
 				entry.locationId = locationId
 			else
-				follow(plot, entry, blockout, door, allowed[plot])
-				move(plot, entry, blockout, dt, roots, frames)
+				local seats = seatsOf(plot, blockout)
+				follow(plot, entry, blockout, door, allowed[plot], seats)
+				move(plot, entry, blockout, dt, seats, roots, frames)
 				moodBubbles(entry, camera)
 			end
 			wishBubble(plot, entry)

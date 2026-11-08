@@ -17,6 +17,7 @@ local Items = require(ReplicatedStorage.Shared.Config.Items)
 local PartFactory = require(script.Parent.PartFactory)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
+local Seats = require(ReplicatedStorage.Shared.Util.Seats)
 local Tower = require(script.Parent.Tower)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -189,6 +190,32 @@ end
 
 -- One item into `folder` at `at`: its imported model, or its blockout parts (rising into place
 -- with `animate`). An item that replaces an earlier one takes its place in the folder.
+-- Marks where guests sit on a lounge: an invisible part at the floor's origin holding one "GuestSeat" attachment
+-- per seat (in floor space, looking the way the sitter faces, numbered by "Index"), which every client's guests
+-- read (Controllers/Guests). `seats` come from the model that's really there (Util/Seats).
+local function markSeats(model: Instance, at: CFrame, seats: { CFrame })
+	if #seats == 0 then
+		return
+	end
+	local holder = Instance.new("Part")
+	holder.Name = "GuestSeats"
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.Transparency = 1
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CFrame = at
+	for index, seat in seats do
+		local attachment = Instance.new("Attachment")
+		attachment.Name = "GuestSeat"
+		attachment.CFrame = seat
+		attachment:SetAttribute("Index", index)
+		attachment.Parent = holder
+	end
+	holder.Parent = model
+end
+
 local function buildItem(folder: Instance, locationId: string, item: Types.Item, at: CFrame, animate: boolean)
 	if item.replaces then
 		local replaced = folder:FindFirstChild(item.replaces)
@@ -201,6 +228,16 @@ local function buildItem(folder: Instance, locationId: string, item: Types.Item,
 	if art then
 		local placed = Art.place(art, at * CFrame.new(Bounds.anchor(specs)), folder)
 		placed.Name = item.id
+		if item.slot == "lounge" then
+			-- The imported cushions, read before the blockout's invisible collision copies join them.
+			local parts: { Seats.Part } = {}
+			for _, part in placed:GetDescendants() do
+				if part:IsA("BasePart") then
+					table.insert(parts, { name = part.Name, cframe = at:ToObjectSpace(part.CFrame), size = part.Size })
+				end
+			end
+			markSeats(placed, at, Seats.fromParts(parts, Balance.Guests.seatWidth))
+		end
 		for _, spec in specs do
 			PartFactory.ghost(spec, at, placed)
 		end
@@ -209,6 +246,9 @@ local function buildItem(folder: Instance, locationId: string, item: Types.Item,
 	local model = Instance.new("Model")
 	model.Name = item.id
 	model.Parent = folder
+	if item.slot == "lounge" then
+		markSeats(model, at, Seats.fromSpecs(specs, Balance.Guests.seatWidth))
+	end
 	for _, spec in specs do
 		local part = PartFactory.build(spec, at, model)
 		if animate then

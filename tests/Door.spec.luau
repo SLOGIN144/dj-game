@@ -82,6 +82,17 @@ return {
 		T.equal(Door.ids(door.inside), "", "number 1 went home")
 	end,
 
+	["a waiting guest gets restless, then angry, before giving up at the end of their patience"] = function()
+		local door = Door.new(0)
+		Door.tick(door, D.arriveSeconds, 10)
+		T.equal(Door.giveUpTimes(door)[1], D.arriveSeconds + D.patienceSeconds)
+		T.equal(Door.mood(D.patienceSeconds), "calm")
+		T.equal(Door.mood(D.restlessSeconds), "restless")
+		T.equal(Door.mood(D.angrySeconds), "angry")
+		T.equal(Door.mood(0), "angry")
+		T.truthy(D.angrySeconds < D.restlessSeconds and D.restlessSeconds < D.patienceSeconds)
+	end,
+
 	["guests inside count against the room, so a full club gets no new arrivals"] = function()
 		local door = Door.new(0)
 		door.inside = { { leaves = 1e9, id = 1 }, { leaves = 1e9, id = 2 }, { leaves = 1e9, id = 3 } }

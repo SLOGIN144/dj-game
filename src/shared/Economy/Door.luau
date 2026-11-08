@@ -36,6 +36,25 @@ function Door.ids(list: { { id: number } }): string
 	return table.concat(ids, ",")
 end
 
+-- When each waiting guest gives up, on the door's clock, in queue order.
+function Door.giveUpTimes(state: State): { number }
+	local times = table.create(#state.queue)
+	for index, guest in state.queue do
+		times[index] = guest.arrived + Balance.Door.patienceSeconds
+	end
+	return times
+end
+
+-- How a waiting guest feels with `secondsLeft` before they give up: calm, restless near the end, then angry.
+function Door.mood(secondsLeft: number): "calm" | "restless" | "angry"
+	if secondsLeft <= Balance.Door.angrySeconds then
+		return "angry"
+	elseif secondsLeft <= Balance.Door.restlessSeconds then
+		return "restless"
+	end
+	return "calm"
+end
+
 -- How many guests the floor holds at once (inside and waiting): the room its equipment makes
 -- (Economy/Crowd), but never fewer than a few, so a new floor gets its first guests straight away.
 -- `bonus` is a share more (a star DJ's set), `extra` a number more (a levelled-up bouncer).

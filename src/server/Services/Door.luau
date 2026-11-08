@@ -6,7 +6,8 @@
 -- runs them for every plot and mirrors them for the clients: the plot's "Queue" attribute (guests
 -- waiting), "Guests" (guests inside, who the dance floor shows) and "Capacity" (how many the
 -- floor holds, from its equipment), and "QueueIds" and "InsideIds", the numbers of the guests waiting and inside,
--- which the clients' guests follow (Controllers/Guests).
+-- which the clients' guests follow (Controllers/Guests), with "QueueGiveUp", when each waiting guest gives up
+-- (server time, whole seconds).
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -29,6 +30,9 @@ Door.checkedIn = Signal.new()
 local TICK = 0.25 -- seconds between two runs of the door
 local PRESS_LOCK = 0.2 -- seconds between two check-ins from one player
 
+-- The door runs on os.clock(); clients read server time. The gap between the two is fixed for the server's life.
+local CLOCK_TO_SERVER = workspace:GetServerTimeNow() - os.clock()
+
 local doors: { [Player]: DoorRules.State } = {}
 local lastPress: { [Player]: number } = {}
 
@@ -46,6 +50,11 @@ local function publish(state: PlayerState.State, door: DoorRules.State)
 	state.plot:SetAttribute("Guests", #door.inside)
 	state.plot:SetAttribute("QueueIds", DoorRules.ids(door.queue))
 	state.plot:SetAttribute("InsideIds", DoorRules.ids(door.inside))
+	local giveUp = DoorRules.giveUpTimes(door)
+	for index, at in giveUp do
+		giveUp[index] = math.floor(at + CLOCK_TO_SERVER + 0.5)
+	end
+	state.plot:SetAttribute("QueueGiveUp", table.concat(giveUp, ","))
 	state.plot:SetAttribute("Capacity", capacity(state))
 end
 

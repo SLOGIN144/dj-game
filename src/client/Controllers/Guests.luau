@@ -5,7 +5,8 @@
 -- from the elevator door to its place in the line; one that moves from the queue to inside walks past the door
 -- stand to a spot on the dance floor and dances; one that drops out of the queue gave up and walks back to the
 -- elevator; one that drops out of inside goes home the same way. The rest of the line steps up when the head
--- goes in. Routes are in Util/GuestPaths.
+-- goes in. Routes are in Util/GuestPaths. A guest near the end of their patience ("QueueGiveUp") shows it over
+-- their head, "..." then "!", and one who gives up shakes their head and stomps off, "Too slow!".
 --
 -- The looks are the 20 rigs the server builds at start (World/GuestRigs); a guest's number picks one, so every
 -- client dresses the same guest the same way and no two guests in a room look alike until there are more than
@@ -20,6 +21,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
+local DoorRules = require(ReplicatedStorage.Shared.Economy.Door)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local PlotMixes = require(script.Parent.PlotMixes)
@@ -38,6 +40,14 @@ local WALK_CLIP_SPEED = WALK_SPEED / 12 -- the walk clip's pace at speed 1 is ab
 local SETTLE = 0.3 -- studs off its place before a waiting guest steps up
 local JUMP_SECONDS = 0.45
 local JUMP_HEIGHT = 1.1
+local SHAKE_SECONDS = 0.9 -- a guest who gives up shakes their head this long before stomping off
+local STOMP = 1.6 -- how much faster an angry guest walks
+local MOOD_DISTANCE = 60 -- studs from the camera within which the mood bubbles show
+local MOODS = {
+	restless = { text = "...", colour = Color3.fromRGB(230, 140, 30), width = 50 },
+	angry = { text = "!", colour = Color3.fromRGB(220, 45, 55), width = 40 },
+	leaving = { text = "Too slow!", colour = Color3.fromRGB(220, 45, 55), width = 120 },
+}
 
 type Place = "queue" | "inside" | "leaving"
 
@@ -58,6 +68,10 @@ type Guest = {
 	walked: number,
 	length: number,
 	spot: number?, -- index into the floor's dance spots, while inside
+	giveUpAt: number?, -- server time this waiting guest gives up
+	angry: boolean, -- gave up waiting: shakes their head, then stomps off
+	shakeUntil: number, -- os.clock() until which they shake their head before walking
+	mood: TextLabel?, -- the bubble over their head
 }
 
 type PlotGuests = {
@@ -151,6 +165,10 @@ local function spawnGuest(id: number, place: Place, position: Vector3, facing: V
 		walked = 0,
 		length = 0,
 		spot = nil,
+		giveUpAt = nil,
+		angry = false,
+		shakeUntil = 0,
+		mood = nil,
 	}
 	guest.walk.Looped = true
 	guest.idle.Looped = true
@@ -190,9 +208,16 @@ local function freeSpot(entry: PlotGuests, spots: { Vector3 }, id: number): numb
 	return nil
 end
 
+local function remove(guest: Guest)
+	guest.rig:Destroy()
+	if guest.mood then
+		guest.mood:Destroy()
+	end
+end
+
 local function clear(entry: PlotGuests)
 	for _, guest in entry.guests do
-		guest.rig:Destroy()
+		remove(guest)
 	end
 	table.clear(entry.guests)
 	table.clear(entry.taken)
@@ -210,6 +235,7 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 	local spots: { Vector3 } = blockout.guests.spots
 	local queue = ids(plot:GetAttribute("QueueIds"))
 	local inside = ids(plot:GetAttribute("InsideIds"))
+	local giveUp = ids(plot:GetAttribute("QueueGiveUp"))
 	entry.inside = inside
 	local inQueue, isInside = {}, {}
 	for index, id in queue do
@@ -232,6 +258,10 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 			if guest.spot then
 				entry.taken[guest.spot] = nil
 				guest.spot = nil
+			end
+			if guest.place == "queue" then
+				guest.angry = true
+				guest.shakeUntil = os.clock() + SHAKE_SECONDS
 			end
 			local route = if guest.place == "queue"
 				then GuestPaths.walkOut(entrance, guest.position)
@@ -283,6 +313,9 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 	-- The line steps up when its head goes in or gives up.
 	for index, id in queue do
 		local guest = entry.guests[id]
+		if guest then
+			guest.giveUpAt = giveUp[index]
+		end
 		local spot = GuestPaths.queueSpot(door, index)
 		if guest and guest.place == "queue" and not guest.route and flat(guest.position, spot) > SETTLE then
 			walkTo(guest, { guest.position, spot })
@@ -311,21 +344,28 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 
 	for id, guest in entry.guests do
 		local route = guest.route
-		if route then
-			guest.walked += dt * WALK_SPEED
+		local shaking = guest.angry and os.clock() < guest.shakeUntil
+		if route and not shaking then
+			guest.walked += dt * WALK_SPEED * (if guest.angry then STOMP else 1)
 			guest.position, guest.facing = GuestPaths.at(route, guest.walked)
 			if guest.walked >= guest.length then
 				guest.route = nil
 				if guest.place == "leaving" then
-					guest.rig:Destroy()
+					remove(guest)
 					entry.guests[id] = nil
 					continue
 				end
 			end
 		end
 		local up = 0
-		if guest.route then
-			play(guest, guest.walk, WALK_CLIP_SPEED)
+		local facing = guest.facing
+		if shaking then
+			-- No, no, no: the head (the whole body, these rigs turn as one) shakes from side to side.
+			local angle = math.sin((guest.shakeUntil - os.clock()) * 22) * math.rad(25)
+			facing = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(guest.facing)
+			play(guest, guest.idle)
+		elseif guest.route then
+			play(guest, guest.walk, WALK_CLIP_SPEED * (if guest.angry then STOMP else 1))
 		elseif guest.place == "inside" then
 			local toBooth = Vector3.new(lookAt.X - guest.position.X, 0, lookAt.Z - guest.position.Z)
 			if toBooth.Magnitude > 1e-3 then
@@ -339,7 +379,7 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 		end
 		local at = guest.position + Vector3.new(0, guest.lift + up, 0)
 		roots[#roots + 1] = guest.root
-		frames[#frames + 1] = origin * CFrame.lookAt(at, at + guest.facing)
+		frames[#frames + 1] = origin * CFrame.lookAt(at, at + facing)
 	end
 end
 
@@ -409,6 +449,44 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	local endsAt = plot:GetAttribute("WishEndsAt")
 	local left = if typeof(endsAt) == "number" then math.max(0, math.ceil(endsAt - workspace:GetServerTimeNow())) else 0
 	bubble.Text = string.format("%s  %ds", wish.text, left)
+end
+
+-- How a guest feels, for the bubble over their head: restless or angry near the end of their wait, and "Too slow!"
+-- as they stomp off. Nil when there's nothing to show.
+local function moodOf(guest: Guest, serverNow: number): string?
+	if guest.place == "leaving" then
+		return if guest.angry then "leaving" else nil
+	elseif guest.place == "queue" and guest.giveUpAt then
+		local mood = DoorRules.mood(guest.giveUpAt - serverNow)
+		return if mood == "calm" then nil else mood
+	end
+	return nil
+end
+
+local function moodBubbles(entry: PlotGuests, camera: Camera)
+	local serverNow = workspace:GetServerTimeNow()
+	for _, guest in entry.guests do
+		local kind = moodOf(guest, serverNow)
+		local look = if kind then MOODS[kind] else nil
+		local head = guest.head
+		local point: Vector3?, onScreen = nil, false
+		if look and head then
+			point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 2.2, 0))
+		end
+		if not look or not point or not onScreen or point.Z <= 0 or point.Z > MOOD_DISTANCE then
+			if guest.mood then
+				guest.mood.Visible = false
+			end
+			continue
+		end
+		local label = guest.mood or newBubble()
+		guest.mood = label
+		label.Text = look.text
+		label.TextColor3 = look.colour
+		label.Size = UDim2.fromOffset(look.width, 36)
+		label.Position = UDim2.fromOffset(point.X, point.Y)
+		label.Visible = true
+	end
 end
 
 -- Every guest on a plot jumps, e.g. on a Perfect drop press.
@@ -493,6 +571,7 @@ function Guests.start()
 			else
 				follow(plot, entry, blockout, door, allowed[plot])
 				move(plot, entry, blockout, dt, roots, frames)
+				moodBubbles(entry, camera)
 			end
 			wishBubble(plot, entry)
 		end

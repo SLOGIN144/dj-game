@@ -1,8 +1,7 @@
 --!strict
 -- A simple standing figure built from parts on this client (torso, head, legs, and an optional cap),
--- for people who stand still: guests queuing at the door (Controllers/DoorQueue) and staff at work
--- (Controllers/StaffFigures). R15 rigs replace them once there are animation IDs. Callers move the
--- parts with `frames` and workspace:BulkMoveTo.
+-- for people who stand still: staff at work (Controllers/StaffFigures). Callers move the parts with
+-- `frames` and workspace:BulkMoveTo. (Guests are real R15 rigs now: Controllers/Guests.)
 
 local Figure = {}
 

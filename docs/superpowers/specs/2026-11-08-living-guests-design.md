@@ -79,6 +79,17 @@ with the Roblox logo are left out (content rules: no real brands). A test lineup
 - **Budget:** nearest first within `Balance.Guests`; guests past the budget still count, they're just not drawn.
   Animation LOD (vault: Animation LOD) if the phone check shows frame drops.
 
+## Done: walking and dancing (2026-11-08)
+
+The door gives every guest a number (`Economy/Door`); the plot carries `QueueIds` and `InsideIds`, and
+`Controllers/Guests` follows them with clones of the 20 rigs (the number picks the look). Routes are straight legs
+between the floor's points (`Util/GuestPaths`, specced on all 10 floors so none cuts through the door stand).
+Roblox's default walk, idle and three dance clips play on each rig (`Config/Guests.clips`). Tested in the grow a
+club place: a guest walks in from the elevator and waits, walks to the dance floor on E and dances facing the
+booth, the line steps up, a guest who waits 40 s walks back to the elevator, and dancers go home after 4
+minutes. Not checked: frame time with 40 guests on a phone, and whether the dances feel on the beat (the clips
+play at their own pace). The old block figures and `DoorQueue` are gone.
+
 ## Order of work (each step playtested in a Studio copy and committed)
 
 1. **The empty dance floor.** Reproduce in Studio, find the cause (systematic debugging), fix it, add the rule

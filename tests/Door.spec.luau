@@ -51,7 +51,7 @@ return {
 		T.equal(left, 1)
 		-- The queue is free again, so the next guest has already arrived in their place.
 		T.equal(#door.queue, 1)
-		T.equal(door.queue[1], D.arriveSeconds + D.patienceSeconds)
+		T.equal(door.queue[1].arrived, D.arriveSeconds + D.patienceSeconds)
 	end,
 
 	["letting a guest in takes the first in the queue, who stays a while then goes home"] = function()
@@ -67,9 +67,24 @@ return {
 		T.equal(#door.inside, 0, "gone home")
 	end,
 
+	["every guest keeps one number from arriving to going home, and the lists say who is where"] = function()
+		local door = Door.new(0)
+		Door.tick(door, D.arriveSeconds, 10)
+		Door.tick(door, 2 * D.arriveSeconds, 10)
+		T.equal(Door.ids(door.queue), "1,2")
+		T.equal(Door.ids(door.inside), "")
+		Door.checkIn(door, 2 * D.arriveSeconds)
+		T.equal(Door.ids(door.queue), "2", "the first in the queue went in")
+		T.equal(Door.ids(door.inside), "1", "with the same number")
+		Door.tick(door, 3 * D.arriveSeconds, 10)
+		T.equal(Door.ids(door.queue), "2,3", "numbers keep counting up")
+		Door.tick(door, 2 * D.arriveSeconds + D.staySeconds, 10)
+		T.equal(Door.ids(door.inside), "", "number 1 went home")
+	end,
+
 	["guests inside count against the room, so a full club gets no new arrivals"] = function()
 		local door = Door.new(0)
-		door.inside = { 1e9, 1e9, 1e9 }
+		door.inside = { { leaves = 1e9, id = 1 }, { leaves = 1e9, id = 2 }, { leaves = 1e9, id = 3 } }
 		local _, arrived = Door.tick(door, 100, 3)
 		T.equal(arrived, false)
 	end,

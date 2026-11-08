@@ -1,13 +1,17 @@
 --!strict
--- The friends on every plot, as many as the plot's "Guests" attribute (set by the server from
--- its income). They're simple figures built from parts on this client; R15 rigs with real dance
--- animations come later, once there are animation IDs. Each walks in from the location's
--- entrance, then dances on the plot's beat: knees bounce on every beat, a sway each bar, arms
--- that rise through the build and go up on the drop, and a jump on drops and Perfect presses.
--- Every client builds the same figures from the same seeds, so visitors see the same friends.
--- Only plots in view get figures, nearest first, within a budget for the whole client
--- (Balance.Guests: about 40 on PC, 15 on mobile or with low graphics), so a big crowd shows its
--- front rows.
+-- The guests on every plot, as real Roblox characters (docs/superpowers/specs/2026-11-08-living-guests-design.md).
+-- The server's door (Services/Door) gives every guest a number and lists who waits and who is inside in the
+-- plot's "QueueIds" and "InsideIds"; this controller follows those lists. A new number in the queue walks in
+-- from the elevator door to its place in the line; one that moves from the queue to inside walks past the door
+-- stand to a spot on the dance floor and dances; one that drops out of the queue gave up and walks back to the
+-- elevator; one that drops out of inside goes home the same way. The rest of the line steps up when the head
+-- goes in. Routes are in Util/GuestPaths.
+--
+-- The looks are the 20 rigs the server builds at start (World/GuestRigs); a guest's number picks one, so every
+-- client dresses the same guest the same way and no two guests in a room look alike until there are more than
+-- 20. The rigs are anchored at the root and moved from here; an Animator plays Roblox's walk, idle and dance clips
+-- (Config/Guests.clips). Only plots near the camera get guests, nearest first, within a budget for the whole
+-- client (Balance.Guests: about 40 on PC, 15 on a phone or with low graphics).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,189 +19,285 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
-
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
-local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
+local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
+local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local PlotMixes = require(script.Parent.PlotMixes)
-local Preferences = require(script.Parent.Preferences)
 local PlotMusic = require(script.Parent.PlotMusic)
+local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
+local Preferences = require(script.Parent.Preferences)
 local Sfx = require(script.Parent.Sfx)
-local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
-local Types = require(ReplicatedStorage.Shared.Types)
 local WishConfig = require(ReplicatedStorage.Shared.Config.Wishes)
 
 local Guests = {}
 
-local VIEW_DISTANCE = 200 -- studs from the camera within which guests move
+local VIEW_DISTANCE = 120 -- studs from the camera within which a plot gets its guests
 local BUBBLE_DISTANCE = 70 -- studs from the camera within which a wish bubble shows
-local WALK_SECONDS = 2.5
+local WALK_SPEED = 7 -- studs per second: a stroll, slower than a player
+local WALK_CLIP_SPEED = WALK_SPEED / 12 -- the walk clip's pace at speed 1 is about 12 studs/s (tuned by eye)
+local SETTLE = 0.3 -- studs off its place before a waiting guest steps up
 local JUMP_SECONDS = 0.45
 local JUMP_HEIGHT = 1.1
 
-local SHIRTS = {
-	Color3.fromRGB(214, 84, 122),
-	Color3.fromRGB(86, 150, 236),
-	Color3.fromRGB(236, 186, 76),
-	Color3.fromRGB(110, 200, 140),
-	Color3.fromRGB(170, 110, 230),
-	Color3.fromRGB(226, 226, 232),
-}
-local SKIN = {
-	Color3.fromRGB(255, 220, 190),
-	Color3.fromRGB(234, 184, 146),
-	Color3.fromRGB(196, 140, 104),
-	Color3.fromRGB(140, 96, 70),
-	Color3.fromRGB(96, 66, 50),
-}
-local PANTS = { Color3.fromRGB(40, 40, 56), Color3.fromRGB(58, 52, 80), Color3.fromRGB(30, 46, 70) }
--- Hair: mostly natural colours, now and then a dyed party colour.
-local HAIR = {
-	Color3.fromRGB(26, 22, 20),
-	Color3.fromRGB(26, 22, 20),
-	Color3.fromRGB(70, 44, 30),
-	Color3.fromRGB(70, 44, 30),
-	Color3.fromRGB(122, 80, 46),
-	Color3.fromRGB(214, 176, 104),
-	Color3.fromRGB(160, 64, 36),
-	Color3.fromRGB(255, 110, 200),
-	Color3.fromRGB(90, 170, 255),
-}
+type Place = "queue" | "inside" | "leaving"
 
 type Guest = {
-	model: Model,
-	parts: { BasePart }, -- torso, head, left arm, right arm, left leg, right leg, hair
-	spot: Vector3, -- where it dances, in plot space
-	arrivedAt: number, -- os.clock() it started walking in
-	offset: number, -- its own beat offset, so the crowd isn't a drill team
-	energy: number, -- its own dance size, ±10%
-	style: number, -- 1 or 2: two slightly different arm moves
+	id: number,
+	rig: Model,
+	root: BasePart,
+	head: BasePart?,
+	lift: number, -- the root's height above the floor
+	walk: AnimationTrack,
+	idle: AnimationTrack,
+	dance: AnimationTrack,
+	playing: AnimationTrack?,
+	place: Place,
+	position: Vector3, -- in plot space, on the floor
+	facing: Vector3,
+	route: GuestPaths.Route?,
+	walked: number,
+	length: number,
+	spot: number?, -- index into the floor's dance spots, while inside
 }
 
 type PlotGuests = {
-	guests: { Guest },
+	guests: { [number]: Guest },
+	inside: { number }, -- InsideIds in order, for the wish bubble's "WishGuest"
+	taken: { [number]: number }, -- dance spot index -> guest number
+	locationId: string?,
+	seen: boolean, -- false until the plot's guests have been placed once: then nobody walks in
 	jumpAt: number,
-	settled: boolean,
-	wanted: number, -- the plot's "Guests" last frame, to hear a friend arrive
-	locationId: string?, -- the location the figures stand in
-	bubble: TextLabel?, -- the speech bubble of the plot's wish, drawn over the guest that wishes
-	seenWishes: number?, -- the plot's "WishCount" last frame, to cheer when one is granted
+	bubble: TextLabel?,
+	seenWishes: number?,
 }
 
 local plots: { [Model]: PlotGuests } = {}
 local folder: Folder
+local clips: { walk: Animation, idle: Animation, dances: { Animation } }
 
-local function part(model: Model, name: string, size: Vector3, colour: Color3, shape: Enum.PartType?): BasePart
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = colour
-	p.Shape = shape or Enum.PartType.Block
-	p.Material = Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Parent = model
-	return p
+local function animation(id: string): Animation
+	local clip = Instance.new("Animation")
+	clip.AnimationId = id
+	return clip
 end
 
-local function newGuest(plot: Model, index: number, spot: Vector3): Guest
-	local plotIndex = plot:GetAttribute("PlotIndex")
-	local random = Random.new((if typeof(plotIndex) == "number" then plotIndex else 0) * 97 + index)
-	local shirt = SHIRTS[random:NextInteger(1, #SHIRTS)]
-	local skin = SKIN[random:NextInteger(1, #SKIN)]
-	local pants = PANTS[random:NextInteger(1, #PANTS)]
-	local hair = HAIR[random:NextInteger(1, #HAIR)]
-	local long = random:NextNumber() < 0.4 -- longer hair falls to the neck
-
-	local model = Instance.new("Model")
-	model.Name = string.format("%s_Guest%d", plot.Name, index)
-	local parts = {
-		part(model, "Torso", Vector3.new(2, 2, 1), shirt),
-		part(model, "Head", Vector3.new(1.25, 1.25, 1.25), skin, Enum.PartType.Ball),
-		part(model, "LeftArm", Vector3.new(0.8, 1.8, 0.8), shirt),
-		part(model, "RightArm", Vector3.new(0.8, 1.8, 0.8), shirt),
-		part(model, "LeftLeg", Vector3.new(0.9, 2, 0.9), pants),
-		part(model, "RightLeg", Vector3.new(0.9, 2, 0.9), pants),
-		part(model, "Hair", if long then Vector3.new(1.35, 1.1, 0.95) else Vector3.new(1.3, 0.45, 1.3), hair),
-	}
-	model.Parent = folder
-	return {
-		model = model,
-		parts = parts,
-		spot = spot,
-		arrivedAt = os.clock(),
-		offset = random:NextNumber(-0.08, 0.08),
-		energy = random:NextNumber(0.9, 1.1),
-		style = random:NextInteger(1, 2),
-	}
-end
-
-local function wantedGuests(plot: Model, blockout: Types.Blockout?): number
-	local wanted = plot:GetAttribute("Guests")
-	return if typeof(wanted) == "number" and blockout then math.min(wanted, #blockout.guests.spots) else 0
-end
-
--- Adds or removes figures until the plot shows as many as its "Guests" attribute asks, or as
--- many as it's `allowed`.
-local function fit(plot: Model, entry: PlotGuests, blockout: Types.Blockout?, locationId: string?, allowed: number)
-	local wanted = wantedGuests(plot, blockout)
-	local count = math.min(wanted, allowed)
-	if entry.locationId ~= locationId then
-		count = 0 -- moved on: everyone walks in again at the new place
-		entry.locationId = locationId
-		entry.settled = false
-	end
-	while #entry.guests > count do
-		local guest = table.remove(entry.guests) :: Guest
-		guest.model:Destroy()
-	end
-	if blockout then
-		while #entry.guests < count do
-			local index = #entry.guests + 1
-			table.insert(entry.guests, newGuest(plot, index, blockout.guests.spots[index]))
+local function ids(text: unknown): { number }
+	local list = {}
+	if typeof(text) == "string" then
+		for word in string.gmatch(text, "%d+") do
+			table.insert(list, tonumber(word) :: number)
 		end
 	end
-	-- A knock at the door when a friend arrives where you are (not for the crowd already there).
-	if entry.settled and wanted > entry.wanted and PlotMusic.listening() == plot then
-		Sfx.play("knock")
-	end
-	entry.wanted = wanted
-	entry.settled = blockout ~= nil
+	return list
 end
 
--- Arm angle (radians, 0 = hanging, pi = straight up) and knee dip for the moment in the track.
-local function pose(kind: Types.SectionKind, beat: number, through: number, style: number): (number, number)
-	local phase = beat % 1
-	local kick = (1 - phase) ^ 2
-	local swing = math.sin(beat * math.pi)
-	if kind == "drop" then
-		return math.rad(160 + 14 * swing), 1
-	elseif kind == "build" then
-		return math.rad(40 + 70 * through + 18 * kick * style), 0.6 + 0.3 * through
-	elseif kind == "breakdown" then
-		return math.rad(95 + 25 * math.sin(beat * math.pi / 2)), 0.3
+-- The rig a guest number wears: the numbers run through the 20 looks in order.
+local function rigFor(id: number): Model?
+	local rigs = ReplicatedStorage:FindFirstChild("GuestRigs")
+	if not rigs then
+		return nil
 	end
-	return math.rad(14 + 10 * swing), 0.5
+	local wanted = (id - 1) % #GuestConfig.outfits + 1
+	local fallback: Model? = nil
+	for _, rig in rigs:GetChildren() do
+		if rig:IsA("Model") then
+			if rig:GetAttribute("Outfit") == wanted then
+				return rig
+			end
+			fallback = fallback or rig
+		end
+	end
+	return fallback -- a look that failed to load is stood in for by another
 end
 
-local function animate(
-	plot: Model,
-	entry: PlotGuests,
-	blockout: Types.Blockout,
-	now: number,
-	parts: { BasePart },
-	frames: { CFrame }
-)
+local function spawnGuest(id: number, place: Place, position: Vector3, facing: Vector3): Guest?
+	local template = rigFor(id)
+	if not template then
+		return nil
+	end
+	local rig = template:Clone()
+	for _, child in rig:GetDescendants() do
+		if child:IsA("BaseScript") then
+			child:Destroy()
+		end
+	end
+	local humanoid = rig:FindFirstChildOfClass("Humanoid")
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		rig:Destroy()
+		return nil
+	end
+	humanoid.EvaluateStateMachine = false -- moved from here, never by physics
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	rig.Name = "Guest" .. id
+	rig.Parent = folder
+	local head = rig:FindFirstChild("Head")
+	local guest: Guest = {
+		id = id,
+		rig = rig,
+		root = root,
+		head = if head and head:IsA("BasePart") then head else nil,
+		lift = humanoid.HipHeight + root.Size.Y / 2,
+		walk = animator:LoadAnimation(clips.walk),
+		idle = animator:LoadAnimation(clips.idle),
+		dance = animator:LoadAnimation(clips.dances[(id - 1) % #clips.dances + 1]),
+		playing = nil,
+		place = place,
+		position = position,
+		facing = facing,
+		route = nil,
+		walked = 0,
+		length = 0,
+		spot = nil,
+	}
+	guest.walk.Looped = true
+	guest.idle.Looped = true
+	guest.dance.Looped = true
+	return guest
+end
+
+local function play(guest: Guest, track: AnimationTrack, speed: number?)
+	if guest.playing ~= track then
+		if guest.playing then
+			guest.playing:Stop(0.25)
+		end
+		track:Play(0.25)
+		guest.playing = track
+	end
+	track:AdjustSpeed(speed or 1)
+end
+
+local function walkTo(guest: Guest, route: GuestPaths.Route)
+	-- Start the route from wherever the guest stands now.
+	local from = { guest.position }
+	for index = 2, #route do
+		table.insert(from, route[index])
+	end
+	guest.route = from
+	guest.walked = 0
+	guest.length = GuestPaths.length(from)
+end
+
+local function freeSpot(entry: PlotGuests, spots: { Vector3 }, id: number): number?
+	for index = 1, #spots do
+		if not entry.taken[index] then
+			entry.taken[index] = id
+			return index
+		end
+	end
+	return nil
+end
+
+local function clear(entry: PlotGuests)
+	for _, guest in entry.guests do
+		guest.rig:Destroy()
+	end
+	table.clear(entry.guests)
+	table.clear(entry.taken)
+	table.clear(entry.inside)
+	entry.seen = false
+end
+
+local function flat(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+-- Brings the plot's guests in line with the door's lists: who arrives, who goes in, who leaves.
+local function follow(plot: Model, entry: PlotGuests, blockout: any, door: GuestPaths.Door, allowed: number)
+	local entrance: Vector3 = blockout.guests.entrance
+	local spots: { Vector3 } = blockout.guests.spots
+	local queue = ids(plot:GetAttribute("QueueIds"))
+	local inside = ids(plot:GetAttribute("InsideIds"))
+	entry.inside = inside
+	local inQueue, isInside = {}, {}
+	for index, id in queue do
+		inQueue[id] = index
+	end
+	for _, id in inside do
+		isInside[id] = true
+	end
+
+	-- Who moved on: in through the door, or out to the elevator.
+	for id, guest in entry.guests do
+		if guest.place == "queue" and isInside[id] then
+			local spot = freeSpot(entry, spots, id)
+			if spot then
+				guest.place = "inside"
+				guest.spot = spot
+				walkTo(guest, GuestPaths.letIn(door, guest.position, spots[spot]))
+			end
+		elseif guest.place ~= "leaving" and not inQueue[id] and not isInside[id] then
+			if guest.spot then
+				entry.taken[guest.spot] = nil
+				guest.spot = nil
+			end
+			local route = if guest.place == "queue"
+				then GuestPaths.walkOut(entrance, guest.position)
+				else GuestPaths.home(entrance, door, guest.position)
+			guest.place = "leaving"
+			walkTo(guest, route)
+		end
+	end
+
+	-- Who's new: the queue walks in from the elevator; guests already inside when the plot comes into view are
+	-- simply there.
+	local drawn = 0
+	for _, guest in entry.guests do
+		if guest.place ~= "leaving" then
+			drawn += 1
+		end
+	end
+	for index, id in queue do
+		if not entry.guests[id] and drawn < allowed then
+			local spot = GuestPaths.queueSpot(door, index)
+			local guest = spawnGuest(id, "queue", if entry.seen then entrance else spot, Vector3.zAxis)
+			if guest then
+				entry.guests[id] = guest
+				drawn += 1
+				if entry.seen then
+					walkTo(guest, GuestPaths.arrive(entrance, door, index))
+				end
+			end
+		end
+	end
+	for _, id in inside do
+		if not entry.guests[id] and drawn < allowed then
+			local spot = freeSpot(entry, spots, id)
+			if spot then
+				local guest = spawnGuest(id, "inside", spots[spot], Vector3.zAxis)
+				if guest then
+					guest.spot = spot
+					entry.guests[id] = guest
+					drawn += 1
+					-- A knock at the door when a guest arrives where you are (not for the crowd already there).
+					if entry.seen and PlotMusic.listening() == plot then
+						Sfx.play("knock")
+					end
+				end
+			end
+		end
+	end
+
+	-- The line steps up when its head goes in or gives up.
+	for index, id in queue do
+		local guest = entry.guests[id]
+		local spot = GuestPaths.queueSpot(door, index)
+		if guest and guest.place == "queue" and not guest.route and flat(guest.position, spot) > SETTLE then
+			walkTo(guest, { guest.position, spot })
+		end
+	end
+	entry.seen = true
+end
+
+-- Moves every guest on along its route and plays the clip that fits: walking, waiting, or dancing (with a jump
+-- on a drop's first beat or a cheer).
+local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, roots: { BasePart }, frames: { CFrame })
 	local origin = PlotSpace.origin(plot)
-	local _, main = PlotMixes.at(plot, now)
+	local lookAt: Vector3 = blockout.guests.lookAt
 	local mix = PlotMixes.get(plot)
-	-- Bigger moves during a drop boost or a star DJ's set (GDD: guests' reactions).
-	local boost = plot:GetAttribute("Boost")
-	local starSet = plot:GetAttribute("StarDj") ~= nil
-	local bigger = if starSet or (typeof(boost) == "number" and boost > 1) then 1.3 else 1
-
-	-- A jump on a drop's first beat, and on a Perfect press.
+	local now = PlotMixes.now()
 	local jumpAge = os.clock() - entry.jumpAt
 	if mix then
 		for _, drop in mix.drops do
@@ -209,70 +309,41 @@ local function animate(
 	end
 	local jump = if jumpAge < JUMP_SECONDS then math.sin(jumpAge / JUMP_SECONDS * math.pi) * JUMP_HEIGHT else 0
 
-	local lookAt = origin * blockout.guests.lookAt
-	local entrance = origin * blockout.guests.entrance
-	for _, guest in entry.guests do
-		local spot = origin * guest.spot
-		local walked = math.clamp((os.clock() - guest.arrivedAt) / WALK_SECONDS, 0, 1)
-		local position = entrance:Lerp(spot, walked * walked * (3 - 2 * walked))
-		local root: CFrame
-		local legSwing, armAngle, dip, sway = 0, math.rad(10), 0, 0
-		local bounce = 0
-		local leftArm, rightArm
-		if walked < 1 then
-			-- Walking in, facing the way they go, arms swinging against the legs.
-			root = CFrame.lookAt(position, Vector3.new(spot.X, position.Y, spot.Z))
-			legSwing = math.sin(os.clock() * 9) * math.rad(28)
-			leftArm, rightArm = armAngle - legSwing * 0.6, armAngle + legSwing * 0.6
-		else
-			root = CFrame.lookAt(position, Vector3.new(lookAt.X, position.Y, lookAt.Z))
-			if main then
-				local beat = main.beat + guest.offset
-				local section = TrackInfo.sectionAt(main.track, beat)
-				local index = table.find(main.track.sections, section) or 1
-				local sectionEnd = TrackInfo.sectionEnd(main.track, index, section.startBeat + 64)
-				local through =
-					math.clamp((beat - section.startBeat) / math.max(1, sectionEnd - section.startBeat), 0, 1)
-				local amount
-				armAngle, amount = pose(section.kind, beat, through, guest.style)
-				dip = (1 + math.cos(beat * 2 * math.pi)) / 2 * 0.3 * amount * guest.energy * bigger
-				sway = math.sin(beat * math.pi / 2) * math.rad(10) * guest.energy * bigger
-				bounce = jump
-			else
-				-- No music: just standing about.
-				sway = math.sin(os.clock() * 0.8 + guest.offset * 40) * math.rad(4)
+	for id, guest in entry.guests do
+		local route = guest.route
+		if route then
+			guest.walked += dt * WALK_SPEED
+			guest.position, guest.facing = GuestPaths.at(route, guest.walked)
+			if guest.walked >= guest.length then
+				guest.route = nil
+				if guest.place == "leaving" then
+					guest.rig:Destroy()
+					entry.guests[id] = nil
+					continue
+				end
 			end
-			-- The two styles hold one arm a little higher than the other.
-			local tilt = if guest.style == 1 then 0.12 else -0.12
-			leftArm, rightArm = armAngle - tilt, armAngle + tilt
 		end
-
-		root *= CFrame.Angles(0, sway, 0)
-		local upper = root * CFrame.new(0, bounce - dip, 0)
-		local legs = root * CFrame.new(0, bounce, 0)
-		frames[#frames + 1] = upper * CFrame.new(0, 3, 0)
-		frames[#frames + 1] = upper * CFrame.new(0, 4.6, 0)
-		frames[#frames + 1] = upper
-			* CFrame.new(-1.4, 3.9, 0)
-			* CFrame.Angles(leftArm, 0, -0.18)
-			* CFrame.new(0, -0.9, 0)
-		frames[#frames + 1] = upper
-			* CFrame.new(1.4, 3.9, 0)
-			* CFrame.Angles(rightArm, 0, 0.18)
-			* CFrame.new(0, -0.9, 0)
-		frames[#frames + 1] = legs * CFrame.new(-0.5, 2, 0) * CFrame.Angles(legSwing, 0, 0) * CFrame.new(0, -1, 0)
-		frames[#frames + 1] = legs * CFrame.new(0.5, 2, 0) * CFrame.Angles(-legSwing, 0, 0) * CFrame.new(0, -1, 0)
-		-- Hair sits on the head; long hair hangs a little lower at the back.
-		local hairSize = guest.parts[7].Size
-		frames[#frames + 1] = upper * CFrame.new(0, 5.2 - (hairSize.Y - 0.45) / 2, 0.08 + (hairSize.Y - 0.45) * 0.45)
-		for _, p in guest.parts do
-			parts[#parts + 1] = p
+		local up = 0
+		if guest.route then
+			play(guest, guest.walk, WALK_CLIP_SPEED)
+		elseif guest.place == "inside" then
+			local toBooth = Vector3.new(lookAt.X - guest.position.X, 0, lookAt.Z - guest.position.Z)
+			if toBooth.Magnitude > 1e-3 then
+				guest.facing = toBooth.Unit
+			end
+			play(guest, guest.dance)
+			up = jump
+		else
+			guest.facing = Vector3.zAxis -- waiting: facing into the room
+			play(guest, guest.idle)
 		end
+		local at = guest.position + Vector3.new(0, guest.lift + up, 0)
+		roots[#roots + 1] = guest.root
+		frames[#frames + 1] = origin * CFrame.lookAt(at, at + guest.facing)
 	end
 end
 
--- The screen the wish bubbles are drawn on: ordinary UI placed over each guest's head every frame
--- (a BillboardGui on a figure that is moved in bulk never showed).
+-- The screen the wish bubbles are drawn on: ordinary UI placed over each guest's head every frame.
 local bubbleScreen: ScreenGui? = nil
 
 local function bubbleParent(): ScreenGui
@@ -305,8 +376,8 @@ local function newBubble(): TextLabel
 	return label
 end
 
--- The speech bubble of the plot's wish over the friend who wishes (Services/Wishes publishes
--- "Wish", "WishGuest" and "WishEndsAt"), and a cheer from everyone when one is granted.
+-- The speech bubble of the plot's wish over the guest who wishes (Services/Wishes publishes "Wish", "WishGuest",
+-- the guest's place among those inside, and "WishEndsAt"), and a cheer from everyone when one is granted.
 local function wishBubble(plot: Model, entry: PlotGuests)
 	local count = plot:GetAttribute("WishCount")
 	if typeof(count) == "number" then
@@ -318,9 +389,10 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	local kind = plot:GetAttribute("Wish")
 	local number = plot:GetAttribute("WishGuest")
 	local wish = if typeof(kind) == "string" then WishConfig[kind] else nil
-	local guest = if wish and typeof(number) == "number" then entry.guests[number] else nil
+	local id = if wish and typeof(number) == "number" then entry.inside[number] else nil
+	local guest = if id then entry.guests[id] else nil
 	local camera = workspace.CurrentCamera
-	if not guest or not wish or not camera then
+	if not guest or not guest.head or not wish or not camera then
 		if entry.bubble then
 			entry.bubble.Visible = false
 		end
@@ -328,8 +400,7 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	end
 	local bubble = entry.bubble or newBubble()
 	entry.bubble = bubble
-	local head = guest.parts[2].Position + Vector3.new(0, 2.4, 0)
-	local point, onScreen = camera:WorldToViewportPoint(head)
+	local point, onScreen = camera:WorldToViewportPoint((guest.head :: BasePart).Position + Vector3.new(0, 2.4, 0))
 	bubble.Visible = onScreen and point.Z > 0 and point.Z < BUBBLE_DISTANCE
 	if not bubble.Visible then
 		return
@@ -352,30 +423,33 @@ function Guests.start()
 	folder = Instance.new("Folder")
 	folder.Name = "LocalGuests"
 	folder.Parent = workspace
+	local dances = {}
+	for _, id in GuestConfig.clips.dances do
+		table.insert(dances, animation(id))
+	end
+	clips = { walk = animation(GuestConfig.clips.walk), idle = animation(GuestConfig.clips.idle), dances = dances }
 
 	-- Plots stream in after this starts; each gets its entry when it arrives.
 	PlotMixes.onPlot(function(plot: Model)
 		plots[plot] = {
 			guests = {},
-			jumpAt = -math.huge,
-			settled = false,
-			wanted = 0,
+			inside = {},
+			taken = {},
 			locationId = nil,
+			seen = false,
+			jumpAt = -math.huge,
 			bubble = nil,
 			seenWishes = nil,
 		}
 	end)
 	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
 		end
-		local now = PlotMixes.now()
 		local eye = camera.CFrame.Position
-		local parts: { BasePart } = {}
-		local frames: { CFrame } = {}
 
 		-- The plots in view, nearest first, share the budget.
 		type InView = { plot: Model, distance: number }
@@ -394,21 +468,36 @@ function Guests.start()
 		local left = if small then Balance.Guests.renderBudgetMobile else Balance.Guests.renderBudget
 		for _, seen in inView do
 			allowed[seen.plot] = left
-			local locationId = PlotSpace.locationId(seen.plot)
-			left = math.max(0, left - wantedGuests(seen.plot, if locationId then Blockouts[locationId] else nil))
+			local queued, guests = seen.plot:GetAttribute("Queue"), seen.plot:GetAttribute("Guests")
+			left = math.max(
+				0,
+				left
+					- (if typeof(queued) == "number" then queued else 0)
+					- (if typeof(guests) == "number" then guests else 0)
+			)
 		end
 
+		local roots: { BasePart } = {}
+		local frames: { CFrame } = {}
 		for plot, entry in plots do
 			local locationId = PlotSpace.locationId(plot)
 			local blockout = if locationId then Blockouts[locationId] else nil
-			fit(plot, entry, blockout, locationId, allowed[plot] or 0)
-			wishBubble(plot, entry)
-			if blockout and #entry.guests > 0 then
-				animate(plot, entry, blockout, now, parts, frames)
+			local door = PlotSpace.layout(locationId).door
+			if entry.locationId ~= locationId or not allowed[plot] or not blockout or not door then
+				-- Moved on, out of view, or no room yet: start over when it's back.
+				if next(entry.guests) then
+					clear(entry)
+				end
+				entry.seen = false
+				entry.locationId = locationId
+			else
+				follow(plot, entry, blockout, door, allowed[plot])
+				move(plot, entry, blockout, dt, roots, frames)
 			end
+			wishBubble(plot, entry)
 		end
-		if #parts > 0 then
-			workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		if #roots > 0 then
+			workspace:BulkMoveTo(roots, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 	end)
 end

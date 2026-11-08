@@ -5,7 +5,8 @@
 -- leaves, so a neglected door means an emptier club. The rules are in Economy/Door; this service
 -- runs them for every plot and mirrors them for the clients: the plot's "Queue" attribute (guests
 -- waiting), "Guests" (guests inside, who the dance floor shows) and "Capacity" (how many the
--- floor holds, from its equipment).
+-- floor holds, from its equipment), and "QueueIds" and "InsideIds", the numbers of the guests waiting and inside,
+-- which the clients' guests follow (Controllers/Guests).
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -43,6 +44,8 @@ end
 local function publish(state: PlayerState.State, door: DoorRules.State)
 	state.plot:SetAttribute("Queue", #door.queue)
 	state.plot:SetAttribute("Guests", #door.inside)
+	state.plot:SetAttribute("QueueIds", DoorRules.ids(door.queue))
+	state.plot:SetAttribute("InsideIds", DoorRules.ids(door.inside))
 	state.plot:SetAttribute("Capacity", capacity(state))
 end
 

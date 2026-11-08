@@ -37,6 +37,14 @@ Guests.clubShirts = {
 	club_purple_bomber = 83000745704766, -- decal 116912873353886
 } :: { [string]: number }
 
+-- Roblox's own clips, read on 2026-11-08 from the default Animate script every R15 character carries (walk, idle,
+-- and its "dance", "dance2" and "dance3" emotes). Each guest dances one of the three.
+Guests.clips = {
+	walk = "rbxassetid://10921255446",
+	idle = "rbxassetid://10921248039",
+	dances = { "rbxassetid://507771019", "rbxassetid://507776043", "rbxassetid://507777268" },
+}
+
 Guests.skins = {
 	Color3.fromRGB(255, 224, 196),
 	Color3.fromRGB(245, 200, 165),

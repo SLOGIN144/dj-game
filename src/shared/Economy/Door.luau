@@ -3,7 +3,8 @@
 -- tested. Guests arrive and queue at the room's entrance; the owner lets them in one at a time, and
 -- each pays an entry fee and dances for a while, then goes home. A guest who waits too long leaves
 -- the queue. Guests keep coming while the club has room: what the floor has built sets how many it
--- holds. Times are seconds on one clock (the server's os.clock()).
+-- holds. Times are seconds on one clock (the server's os.clock()). Every guest gets a number when they arrive
+-- and keeps it until they leave, so clients can tell exactly who walked in, who gave up and who went home.
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Crowd = require(script.Parent.Crowd)
@@ -11,14 +12,28 @@ local Pricing = require(script.Parent.Pricing)
 
 local Door = {}
 
+export type Waiting = { arrived: number, id: number }
+export type Inside = { leaves: number, id: number }
+
 export type State = {
-	queue: { number }, -- when each waiting guest arrived, oldest first
-	inside: { number }, -- when each guest let in goes home
+	queue: { Waiting }, -- the guests waiting, oldest first
+	inside: { Inside }, -- the guests let in, first in first
 	lastArrival: number,
+	nextId: number, -- the number the next guest to arrive gets
 }
 
 function Door.new(now: number): State
-	return { queue = {}, inside = {}, lastArrival = now }
+	return { queue = {}, inside = {}, lastArrival = now, nextId = 1 }
+end
+
+-- The numbers of the guests in a queue or inside, in order, as the plot's "QueueIds" and "InsideIds" attributes
+-- carry them to the clients: "4,5,7".
+function Door.ids(list: { { id: number } }): string
+	local ids = table.create(#list)
+	for index, guest in list do
+		ids[index] = tostring(guest.id)
+	end
+	return table.concat(ids, ",")
 end
 
 -- How many guests the floor holds at once (inside and waiting): the room its equipment makes
@@ -41,18 +56,19 @@ end
 -- unserved (for the "they're leaving" hint), and whether one arrived.
 function Door.tick(state: State, now: number, capacity: number): (number, boolean)
 	local left = 0
-	while #state.queue > 0 and now - state.queue[1] >= Balance.Door.patienceSeconds do
+	while #state.queue > 0 and now - state.queue[1].arrived >= Balance.Door.patienceSeconds do
 		table.remove(state.queue, 1)
 		left += 1
 	end
 	for index = #state.inside, 1, -1 do
-		if state.inside[index] <= now then
+		if state.inside[index].leaves <= now then
 			table.remove(state.inside, index)
 		end
 	end
 	local room = #state.inside + #state.queue < capacity and #state.queue < Balance.Door.maxQueue
 	if room and now - state.lastArrival >= Balance.Door.arriveSeconds then
-		table.insert(state.queue, now)
+		table.insert(state.queue, { arrived = now, id = state.nextId })
+		state.nextId += 1
 		state.lastArrival = now
 		return left, true
 	end
@@ -67,8 +83,8 @@ function Door.checkIn(state: State, now: number): boolean
 	if #state.queue == 0 then
 		return false
 	end
-	table.remove(state.queue, 1)
-	table.insert(state.inside, now + Balance.Door.staySeconds)
+	local guest = table.remove(state.queue, 1) :: Waiting
+	table.insert(state.inside, { leaves = now + Balance.Door.staySeconds, id = guest.id })
 	return true
 end
 

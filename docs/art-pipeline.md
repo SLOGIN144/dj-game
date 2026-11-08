@@ -81,7 +81,7 @@ Uploaded and installed in the place on 2026-11-07; their ids are in `art/models/
 `plaza_hedge`, `plaza_festoon` and `plaza_road` (both in plaza numbers, pivot at the fountain),
 `plaza_traffic_light`, `plaza_taxi`, `plaza_car_pink`, `plaza_car_cyan`, and for the skyline `plaza_led_dj`,
 `plaza_led_crowd` and `plaza_globe`. `_plaza_life` renders the whole plaza to judge how full it reads. Built and
-gated 2026-11-07; **not uploaded yet**, so the game shows their blockouts until they are.
+gated 2026-11-07, uploaded and installed in `grow a club` on 2026-11-08 (ids in `art/models/assets.json`).
 
 The elevator (`tools/models/elevator.py`, folder `tower`) comes in pieces because the shaft grows with the
 tower: `elevator_base`, `elevator_segment` (one per floor), `elevator_cap` and `elevator_cabin`.

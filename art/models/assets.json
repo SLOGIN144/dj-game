@@ -54,7 +54,23 @@
     "elevator_base": 126215709995510,
     "elevator_segment": 118514950596204,
     "elevator_cap": 112894788485035,
-    "elevator_cabin": 122793797768476
+    "elevator_cabin": 122793797768476,
+    "plaza_taco_truck": 96311923067178,
+    "plaza_icecream_truck": 134183917835287,
+    "plaza_popcorn": 72163698022905,
+    "plaza_cafe_pink": 120850653053311,
+    "plaza_cafe_cyan": 112556667299377,
+    "plaza_bikes": 125081391423754,
+    "plaza_hedge": 118799708181733,
+    "plaza_festoon": 70932802693440,
+    "plaza_road": 70963477023979,
+    "plaza_traffic_light": 71066325490177,
+    "plaza_taxi": 102609505946052,
+    "plaza_car_pink": 134343889151709,
+    "plaza_car_cyan": 95205761120120,
+    "plaza_led_dj": 122664245582333,
+    "plaza_led_crowd": 140596904050938,
+    "plaza_globe": 90752891732313
   },
   "uploaded_frat_plaza": "2026-11-07"
 }

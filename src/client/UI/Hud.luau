@@ -76,8 +76,15 @@ function Hud.start()
 	money.BackgroundTransparency = 1
 	money.Parent = gui
 	local cash = Style.overGame(Style.label(money, "Cash", "$0", UDim2.new(1, 0, 0, 40), UDim2.new(), Style.GOLD))
+	-- Under the cash: the income, and beside it the guests in the room and how many it holds
+	-- (Services/Door), so buying equipment shows it makes room. One row, so nothing below moves down.
 	local income =
-		Style.overGame(Style.label(money, "Income", "", UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 42), Style.GOOD))
+		Style.overGame(Style.label(money, "Income", "", UDim2.new(0.5, -6, 0, 24), UDim2.fromOffset(0, 42), Style.GOOD))
+	income.TextXAlignment = Enum.TextXAlignment.Right
+	local guests = Style.overGame(
+		Style.label(money, "Guests", "", UDim2.new(0.5, -6, 0, 24), UDim2.new(0.5, 6, 0, 42), Style.TEXT)
+	)
+	guests.TextXAlignment = Enum.TextXAlignment.Left
 
 	local function update()
 		cash.Text = Format.money(number(player:GetAttribute("Cash")))
@@ -113,6 +120,10 @@ function Hud.start()
 		end
 		sinceRefresh = 0
 		local plot = OwnPlot.get()
+		local room = if plot then number(plot:GetAttribute("Capacity")) else 0
+		guests.Text = if room > 0
+			then string.format("Guests %d/%d", number(plot and plot:GetAttribute("Guests")), room)
+			else ""
 		local multiplier = if plot then number(plot:GetAttribute("Boost")) else 0
 		local left = if plot then number(plot:GetAttribute("BoostEndsAt")) - workspace:GetServerTimeNow() else 0
 		boost.Visible = multiplier > 1 and left > 0

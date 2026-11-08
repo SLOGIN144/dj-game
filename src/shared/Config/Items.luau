@@ -25,6 +25,7 @@ local function floor(id: string, entries: { { string } }): { Types.Item }
 		table.insert(items, {
 			id = id .. "_" .. slot,
 			name = name,
+			slot = slot,
 			kind = if slot == "gear" then "gear" elseif feature then "feature" else "income",
 			feature = feature,
 		})

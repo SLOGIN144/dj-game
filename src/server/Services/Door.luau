@@ -4,7 +4,8 @@
 -- E), each pays an entry fee and dances for a while, then goes home. A guest who waits too long
 -- leaves, so a neglected door means an emptier club. The rules are in Economy/Door; this service
 -- runs them for every plot and mirrors them for the clients: the plot's "Queue" attribute (guests
--- waiting) and "Guests" (guests inside, who the dance floor shows).
+-- waiting), "Guests" (guests inside, who the dance floor shows) and "Capacity" (how many the
+-- floor holds, from its equipment).
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -30,16 +31,19 @@ local PRESS_LOCK = 0.2 -- seconds between two check-ins from one player
 local doors: { [Player]: DoorRules.State } = {}
 local lastPress: { [Player]: number } = {}
 
-local function publish(state: PlayerState.State, door: DoorRules.State)
-	state.plot:SetAttribute("Queue", #door.queue)
-	state.plot:SetAttribute("Guests", #door.inside)
-end
-
 -- How many guests the owner's floor holds right now; a star DJ's set draws more, and so does a
 -- levelled-up bouncer.
 local function capacity(state: PlayerState.State): number
 	local bonus = if state.starDj then Balance.StarDjs.crowdBonus else 0
-	return DoorRules.capacity(state.locationId, state.baseIncome, bonus, StaffRules.bonus("bouncer", state.staff))
+	return DoorRules.capacity(state.locationId, state.bought, bonus, StaffRules.bonus("bouncer", state.staff))
+end
+
+-- Mirrors the door for the clients. An attribute set to the value it already has fires no change,
+-- so this runs on every run of the door.
+local function publish(state: PlayerState.State, door: DoorRules.State)
+	state.plot:SetAttribute("Queue", #door.queue)
+	state.plot:SetAttribute("Guests", #door.inside)
+	state.plot:SetAttribute("Capacity", capacity(state))
 end
 
 -- Starts an empty door for the owner's current floor (a new plot, or after moving on).
@@ -111,11 +115,8 @@ function Door.start()
 		for player, state in PlayerState.all() do
 			local door = doors[player]
 			if door then
-				local queued, inside = #door.queue, #door.inside
 				DoorRules.tick(door, now, capacity(state))
-				if #door.queue ~= queued or #door.inside ~= inside then
-					publish(state, door)
-				end
+				publish(state, door)
 			end
 		end
 	end)

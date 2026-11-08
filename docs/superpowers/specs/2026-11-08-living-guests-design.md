@@ -18,6 +18,10 @@ figures that slide into place. Filip wants people you believe in: real Roblox ch
   angry, guests sit down now and then and drink soda. **The owner can hand out soda himself when there's no
   bartender**; a bartender does it for him. Soda, juice and water only (content rules: no alcohol).
 - Order: the bug first, then characters and walking, then dancing, then angry guests, then sitting and soda.
+- **The room's equipment sets how many guests fit** (Filip, after the bug fix). Done 2026-11-08: each item makes
+  room by its slot's weight (`Balance.Door.room`: dance floor 4, seats 3, booth, speakers and counter 2, lights and
+  decor 1, register and controller 0), filling the floor's `guests` range from `Config/Locations` (the frat club
+  now 3 to 10). The shop shows "+N guests" per item, the HUD "Guests 3/4" beside the income.
 
 ## How it's built (from the vault's rules)
 

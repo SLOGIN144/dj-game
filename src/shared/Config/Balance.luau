@@ -166,6 +166,21 @@ Balance.Door = {
 	staySeconds = 240, -- a guest let in dances this long, then goes home
 	feeSeconds = 8, -- the entry fee, in seconds of the floor's income
 	minCapacity = 3, -- a floor always has room for at least this many guests
+	-- How much room each piece of equipment makes for guests, by its room kit slot (Config/Items).
+	-- A floor's room runs from its location's guests.min (just the booth) to guests.max (everything),
+	-- shared out by these weights: places to dance and sit count most, a register none. Not listed: 0.
+	room = {
+		dancefloor = 4,
+		lounge = 3,
+		booth = 2,
+		speakers = 2,
+		counter = 2,
+		lights = 1,
+		disco = 1,
+		neon = 1,
+		propA = 1,
+		propB = 1,
+	} :: { [string]: number },
 	checkInRange = 12, -- studs from the door stand within which the owner can let a guest in
 }
 

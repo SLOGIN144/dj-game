@@ -14,7 +14,7 @@ local Locations: { Types.Location } = {
 		name = "Frat Club",
 		colour = rgb(255, 150, 60),
 		lights = { rgb(255, 150, 60), rgb(255, 70, 200), rgb(150, 90, 255) },
-		guests = { min = 0, max = 6 },
+		guests = { min = 3, max = 10 },
 		events = { "speaker" },
 		sky = "fratLoft",
 	},

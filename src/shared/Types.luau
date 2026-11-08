@@ -50,6 +50,7 @@ export type Feature = "booking" | "confetti" | "co2" | "fireworks" | "register"
 export type Item = {
 	id: string, -- unique across all locations, prefixed with its location ("dorm_lamp")
 	name: string, -- shown on the button
+	slot: string?, -- the room kit piece it builds (Config/Items); it also sets the room it makes for guests
 	kind: ItemKind, -- income and feature items add cash per second; gear multiplies the plot's income
 	feature: Feature?, -- what a feature item switches on
 	replaces: string?, -- an item of the same location this one takes the place of (its parts are hidden)
@@ -64,7 +65,7 @@ export type Location = {
 	name: string,
 	colour: Color3, -- neon accent for this location's UI and lights
 	lights: { Color3 }, -- the light show's palette; the first is the location's own colour
-	guests: { min: number, max: number }, -- guests shown, from no income to a finished location
+	guests: { min: number, max: number }, -- room for guests, with just the free booth and once everything is built
 	events: { EventKind }, -- the club events that can happen here
 	sky: string?, -- a look from Config/Skies while the camera is in the location's room
 }

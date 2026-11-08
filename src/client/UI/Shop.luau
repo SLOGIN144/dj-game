@@ -16,6 +16,7 @@ local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Hud = require(script.Parent.Hud)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
+local Crowd = require(ReplicatedStorage.Shared.Economy.Crowd)
 local Pricing = require(ReplicatedStorage.Shared.Economy.Pricing)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sfx = require(script.Parent.Parent.Controllers.Sfx)
@@ -187,11 +188,19 @@ local function buildItems(id: string)
 		if not item or not effect then
 			continue
 		end
+		-- What it earns, and the room it makes for guests (Economy/Crowd), when it makes any.
+		local earns = if item.kind == "gear"
+			then string.format("x%.2f income", effect.multiplier)
+			else Format.rate(effect.flat)
+		local room = Crowd.gain(id, itemId)
+		local detail = if room > 0
+			then string.format("%s  +%d guest%s", earns, room, if room == 1 then "" else "s")
+			else earns
 		local button, price = addRow(
 			itemId,
 			order,
 			item.name,
-			if item.kind == "gear" then string.format("x%.2f income", effect.multiplier) else Format.rate(effect.flat),
+			detail,
 			if effect.cost == 0 then "FREE" else Format.money(effect.cost),
 			"Buy"
 		)

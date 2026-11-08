@@ -4,10 +4,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Balance = require(Shared.Config.Balance)
 local Door = require(Shared.Economy.Door)
+local Items = require(Shared.Config.Items)
+local Locations = require(Shared.Config.Locations)
 local Pricing = require(Shared.Economy.Pricing)
 local T = require(script.Parent.TestUtil)
 
 local D = Balance.Door
+
+local function boughtFirst(locationId: string, count: number): { [string]: boolean }
+	local bought = {}
+	for index = 1, count do
+		bought[Items[locationId][index].id] = true
+	end
+	return bought
+end
 
 return {
 	["guests arrive one interval apart while there's room"] = function()
@@ -64,18 +74,17 @@ return {
 		T.equal(arrived, false)
 	end,
 
-	["a floor always has room for a few guests, and the room grows with what it has built"] = function()
-		T.equal(Door.capacity("frat", 0), D.minCapacity)
-		T.truthy(Door.capacity("frat", Pricing.endIncome("frat")) >= Door.capacity("frat", 0))
-		T.truthy(
-			Door.capacity("frat", Pricing.endIncome("frat"), 0.25) >= Door.capacity("frat", Pricing.endIncome("frat"))
-		)
+	["a floor always has room for a few guests, and every piece of equipment can make more"] = function()
+		T.equal(Door.capacity("frat", {}), D.minCapacity)
+		local all = boughtFirst("frat", #Items.frat)
+		T.equal(Door.capacity("frat", all), Locations[1].guests.max)
+		T.truthy(Door.capacity("frat", all, 0.25) > Door.capacity("frat", all), "a star DJ draws more")
 	end,
 
 	["a levelled-up bouncer makes room for more guests"] = function()
-		local base = Door.capacity("frat", Pricing.endIncome("frat"))
-		T.equal(Door.capacity("frat", Pricing.endIncome("frat"), 0, 4), base + 4)
-		T.equal(Door.capacity("frat", 0, 0, 2), D.minCapacity + 2)
+		local all = boughtFirst("frat", #Items.frat)
+		T.equal(Door.capacity("frat", all, 0, 4), Door.capacity("frat", all) + 4)
+		T.equal(Door.capacity("frat", {}, 0, 2), D.minCapacity + 2)
 	end,
 
 	["the fee is seconds of the floor's income, and never below its start"] = function()

@@ -21,11 +21,11 @@ function Door.new(now: number): State
 	return { queue = {}, inside = {}, lastArrival = now }
 end
 
--- How many guests the floor holds at once (inside and waiting): its crowd for what it has built, but
--- never fewer than a few, so a new floor gets its first guests straight away. `bonus` is a share more
--- (a star DJ's set), `extra` a number more (a levelled-up bouncer).
-function Door.capacity(locationId: string, baseIncome: number, bonus: number?, extra: number?): number
-	local crowd = Crowd.count(locationId, baseIncome)
+-- How many guests the floor holds at once (inside and waiting): the room its equipment makes
+-- (Economy/Crowd), but never fewer than a few, so a new floor gets its first guests straight away.
+-- `bonus` is a share more (a star DJ's set), `extra` a number more (a levelled-up bouncer).
+function Door.capacity(locationId: string, bought: { [string]: boolean }, bonus: number?, extra: number?): number
+	local crowd = Crowd.count(locationId, bought)
 	return math.max(Balance.Door.minCapacity, math.ceil(crowd * (1 + (bonus or 0)))) + (extra or 0)
 end
 

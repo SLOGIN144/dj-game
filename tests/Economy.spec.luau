@@ -174,25 +174,42 @@ return {
 	end,
 
 	-- Crowd
-	["the crowd grows from none to the floor's maximum as the frat club is built"] = function()
-		T.equal(Crowd.count("frat", 0), 0, "an empty room")
-		T.equal(Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", 1))), 0, "just the laptop")
-		T.equal(Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", #Items.frat))), 6, "everything")
+	["the frat club's room grows with every piece of equipment, from its minimum to its maximum"] = function()
+		local range = Locations[1].guests
+		T.equal(Crowd.count("frat", boughtFirst("frat", 1)), range.min, "just the laptop")
+		T.equal(Crowd.count("frat", boughtFirst("frat", #Items.frat)), range.max, "everything")
 		local previous = 0
 		for count = 1, #Items.frat do
-			local guests = Crowd.count("frat", Income.perSecond("frat", boughtFirst("frat", count)))
+			local guests = Crowd.count("frat", boughtFirst("frat", count))
 			T.truthy(guests >= previous, "never fewer guests after a purchase")
 			previous = guests
 		end
-		T.equal(Crowd.count("frat", 1e9), 6, "capped at the range")
 	end,
 
-	["every location's crowd starts at its minimum and ends at its maximum"] = function()
+	["every location's room starts at its minimum and ends at its maximum"] = function()
 		for _, location in Locations do
 			local id = location.id
-			T.equal(Crowd.count(id, Pricing.startIncome(id)), location.guests.min, id)
-			T.equal(Crowd.count(id, Pricing.endIncome(id)), location.guests.max, id)
+			T.equal(Crowd.count(id, boughtFirst(id, 1)), location.guests.min, id)
+			T.equal(Crowd.count(id, boughtFirst(id, #Items[id])), location.guests.max, id)
 		end
+	end,
+
+	["the shop's guest gains add up to the floor's whole range"] = function()
+		for _, location in Locations do
+			local id = location.id
+			local total = 0
+			for index = 2, #Items[id] do
+				local gain = Crowd.gain(id, Items[id][index].id)
+				T.truthy(gain >= 0, id)
+				total += gain
+			end
+			T.equal(total, location.guests.max - location.guests.min, id)
+		end
+	end,
+
+	["seats and the dance floor make more room than a banner"] = function()
+		T.truthy(Crowd.gain("frat", "frat_dancefloor") > Crowd.gain("frat", "frat_propA"))
+		T.equal(Crowd.gain("frat", "frat_register"), 0, "a register brings no guests")
 	end,
 
 	["a location is complete once every item is bought"] = function()

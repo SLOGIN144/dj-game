@@ -314,9 +314,8 @@ function LightShow.flash(plot: Model, strength: number)
 end
 
 function LightShow.start()
-	for _, plot in PlotMixes.plots() do
-		task.spawn(watch, plot)
-	end
+	-- Plots stream in after this starts; each is watched when it arrives.
+	PlotMixes.onPlot(watch)
 	RunService.RenderStepped:Connect(function()
 		local camera = workspace.CurrentCamera
 		if not camera then

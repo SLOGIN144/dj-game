@@ -17,6 +17,7 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **`AudioPlayer:GetWaveformAsync(range, n)` caps at 8192 samples per call.** Fetch 1 s chunks for real sample rates.
 - **Two prompts on the same key closer than their ranges added up show only one** (measured 2026-11-07): Roblox shows one prompt per key (`OnePerButton`), so the door stand's "Let in" right next to the elevator's "Ride down" made E let guests in instead of riding down. Keep prompts on one key more than their two ranges apart; `tests/Config.spec.luau` checks the door stand against the elevator.
 - **Rojo-built test copies have streaming off** (Workspace defaults), while a place made from Roblox's template has it on. `default.project.json` now sets the streaming properties and `SignalBehavior`, so test copies and the real place behave the same.
+- **With streaming on, the plots reach the client after its scripts start** (measured 2026-11-08). `Guests` and `LightShow` read `PlotMixes.plots()` once in `start()`, got an empty list and never drew a guest or drove a light: money came in at the door but the dance floor stayed empty. A controller that keeps per-plot state registers with `PlotMixes.onPlot(callback)`, which also runs for plots that arrive later; reading `plots()` every frame is fine too.
 - **ProximityPrompts only show when their part is on screen,** and E only works once the prompt's UI has shown (about 2 s after arriving). A stuck camera looks like a broken prompt.
 
 ## Testing through the Studio MCP

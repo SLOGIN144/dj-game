@@ -353,7 +353,8 @@ function Guests.start()
 	folder.Name = "LocalGuests"
 	folder.Parent = workspace
 
-	for _, plot in PlotMixes.plots() do
+	-- Plots stream in after this starts; each gets its entry when it arrives.
+	PlotMixes.onPlot(function(plot: Model)
 		plots[plot] = {
 			guests = {},
 			jumpAt = -math.huge,
@@ -363,7 +364,7 @@ function Guests.start()
 			bubble = nil,
 			seenWishes = nil,
 		}
-	end
+	end)
 	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	RunService.RenderStepped:Connect(function()

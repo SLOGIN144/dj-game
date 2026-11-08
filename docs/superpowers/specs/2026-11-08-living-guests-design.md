@@ -23,6 +23,38 @@ figures that slide into place. Filip wants people you believe in: real Roblox ch
   decor 1, register and controller 0), filling the floor's `guests` range from `Config/Locations` (the frat club
   now 3 to 10). The shop shows "+N guests" per item, the HUD "Guests 3/4" beside the income.
 
+## Outfits (proposed 2026-11-08, waiting for Filip's OK)
+
+Filip chose Roblox catalog items over generated avatars (most Roblox games dress NPCs this way, and they look like
+the players). Only **free items made by Roblox** (creator "Roblox", price 0), read from the catalog API
+(`catalog.roblox.com/v2/search/items/details?CreatorName=Roblox&MaxPrice=0`) on 2026-11-08. Classic shirts and
+pants plus one hair each, because they're the lightest (17 parts a guest); layered clothing is left out. Shirts
+with the Roblox logo are left out (content rules: no real brands). A test lineup of 8 loaded in 2 s:
+`docs/renders/2026-11-08-guest-lineup.jpg`.
+
+- **Hair (26):** 9243992729 Short and Sleek Black, 6993758617 Short and Sleek Brown, 9244021842 Side Part Black,
+  7193386173 Side Part Blonde, 7193442167 Pony Tail Black, 9244095135 Pony Tail Blonde, 7193444640 Pony Tail Red,
+  9174355709 Sideswept Dreads Black, 7193448258 Wavy Middle Part Brown, 7193445686 Wavy Middle Part Blonde,
+  3814476174 Colorful Braids, 6993754725 Straight Bangs Black, 7193449810 Straight Bangs Brown, 9174354743 Top Knot
+  Black, 9244038785 Surfer Red, 9174353649 Surfer Black, 7193450455 Curly Afro Black, 7193405096 Curly Fade Black,
+  9244010432 Curly Fade Brown, 7193454569 Braided Hair Black, 9244148336 Braided Hair Blonde, 7193452166 Short Curls
+  Black, 451221329 True Blue Hair, 451220849 Lavender Updo, 3814474927 Cool Side Shave, 7193401217 Short Fringe Black.
+- **Shirts (11):** 398633584 Denim Jacket with White Hoodie, 144076358 Blue and Black Motorcycle Shirt, 382538059
+  Green Jersey, 398634295 Pastel Starburst Top with Gray Jacket, 398635081 Blue Plaid Shirt, 4047886060 Purple and
+  Teal Top, 4047884939 My Favorite Pizza Shirt, 4047884046 Guitar Tee with Black Jacket, 382537702 Teal Shirt,
+  144076436 Grey Striped Shirt with Denim Jacket, 382537085 I <3 Pizza Shirt.
+- **Pants (8):** 398633812 Black Jeans with White Shoes, 398635338 Ripped Skater Pants, 398634487 Beautiful You
+  Jeans, 144076760 Dark Green Jeans, 382538503 Black Jeans with Sneakers, 382537569 Black Jeans, 382537950 Jean
+  Shorts with White Shoes, 382537806 Jean Shorts.
+- Skin tones: the five the block figures use now.
+- **More variety (Filip, 2026-11-08: "more different guests").** All 68 free Roblox hairstyles instead of 26, 8
+  skin tones, Orange Shades, Stylish Aviators (376527500, 376526673) or the Jade Necklace (376527115) on about a
+  third, and body proportions from `HumanoidDescription` (HeightScale 0.9–1.05, WidthScale and DepthScale 0.8–1,
+  HeadScale 0.95–1, BodyTypeScale 0–0.3, ProportionScale 0–1). Tested with 10 guests:
+  `docs/renders/2026-11-08-guest-variety.jpg`. Left out: the free "Base Body" bundles (anime style with dynamic heads
+  and layered clothes, they'd stand out and cost more on a phone), the flag fedoras and a branded top hat. Shirts
+  still repeat: Roblox has only 11 free classic shirts and 8 pants.
+
 ## How it's built (from the vault's rules)
 
 - **The server owns the truth, every client draws it** (vault: NPC AI and Behaviour, Client-Server Model). The door

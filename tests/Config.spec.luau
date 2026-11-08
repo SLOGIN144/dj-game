@@ -9,6 +9,7 @@ local Balance = require(Shared.Config.Balance)
 local Blockouts = require(Shared.Config.Blockouts)
 local Floors = require(Shared.Config.Blockouts.Floors)
 local Goals = require(Shared.Config.Goals)
+local Guests = require(Shared.Config.Guests)
 local Items = require(Shared.Config.Items)
 local Locations = require(Shared.Config.Locations)
 local PlotSpace = require(Shared.Util.PlotSpace)
@@ -212,6 +213,30 @@ return {
 					end
 				end
 				T.truthy(any, location.id)
+			end
+		end
+	end,
+
+	["there are 20 guests, each with a hair and a shirt no other guest wears"] = function()
+		T.equal(#Guests.outfits, 20)
+		local hairs, shirts = {}, {}
+		for _, outfit in Guests.outfits do
+			T.truthy(not hairs[outfit.hair], "hair worn twice: " .. outfit.name)
+			T.truthy(not shirts[outfit.shirt], "shirt worn twice: " .. outfit.name)
+			hairs[outfit.hair] = true
+			shirts[outfit.shirt] = true
+		end
+	end,
+
+	["every guest's look is in range and every club shirt exists"] = function()
+		for _, outfit in Guests.outfits do
+			T.truthy(Guests.skins[outfit.skin] ~= nil, "skin " .. outfit.name)
+			T.truthy(outfit.height >= 0.9 and outfit.height <= 1.05, "height " .. outfit.name)
+			T.truthy(outfit.width >= 0.8 and outfit.width <= 1, "width " .. outfit.name)
+			T.truthy(outfit.bodyType >= 0 and outfit.bodyType <= 0.3, "body type " .. outfit.name)
+			T.truthy(outfit.proportion >= 0 and outfit.proportion <= 1, "proportion " .. outfit.name)
+			if typeof(outfit.shirt) == "string" then
+				T.truthy(Guests.clubShirts[outfit.shirt] ~= nil, "club shirt " .. outfit.shirt)
 			end
 		end
 	end,

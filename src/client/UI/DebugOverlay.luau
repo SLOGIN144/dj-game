@@ -2,7 +2,7 @@
 -- Dev-only overlay, toggled with F2 in Studio: the mix plan of the plot you hear, each deck's
 -- drift from the plan, the phase error between the decks during a blend (the GDD wants under 1/16
 -- beat), the next drop, income and FPS. While it's open, F3 gives cash, F4 finishes the location,
--- F6 starts an event and F7 rests every star DJ (the server only allows these in Studio).
+-- F6 starts an event, F7 rests every star DJ and F8 makes the next wish a soda (the server only allows these in Studio).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +24,7 @@ local CHEATS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.F4] = "finish",
 	[Enum.KeyCode.F6] = "event",
 	[Enum.KeyCode.F7] = "rest",
+	[Enum.KeyCode.F8] = "soda",
 }
 
 local function phaseError(a: number, b: number): number
@@ -146,7 +147,7 @@ function DebugOverlay.start()
 		sinceRefresh = 0
 		local income = player:GetAttribute("Income")
 		text.Text = string.format(
-			"%s\nIncome %s/s   FPS %.0f   [F3 cash  F4 finish  F6 event  F7 rest DJs]",
+			"%s\nIncome %s/s   FPS %.0f   [F3 cash  F4 finish  F6 event  F7 rest DJs  F8 soda]",
 			describe(),
 			tostring(if typeof(income) == "number" then math.floor(income * 100) / 100 else 0),
 			fps

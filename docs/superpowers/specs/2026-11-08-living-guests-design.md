@@ -84,6 +84,13 @@ with the Roblox logo are left out (content rules: no real brands). A test lineup
 Angry guests (step 4) are done too: 20 s before giving up a waiting guest shows "...", 10 s before "!", and one who
 gives up shakes their head and stomps off under "Too slow!" (`docs/renders/2026-11-08-too-slow.jpg`). Playtested.
 
+Sitting and soda (step 5) are done: once the lounge is bought, guests take turns on its seats (45 s dancing, 25 s
+sitting, `Balance.Guests`), and a "Soda please!" wish comes up once the counter is bought. The owner serves it with E
+at the counter (not at the guest: guests exist only on the clients, so the server can't put a prompt on them), or a
+hired bartender does it 20/12/6 s after the wish, +25%/+50% soda tips at levels 2/3. The guest then holds a can for
+40 s. F8 in the Studio overlay makes the next wish a soda. Playtested: `docs/renders/2026-11-08-sitting.jpg`,
+`docs/renders/2026-11-08-soda.jpg`.
+
 The door gives every guest a number (`Economy/Door`); the plot carries `QueueIds` and `InsideIds`, and
 `Controllers/Guests` follows them with clones of the 20 rigs (the number picks the look). Routes are straight legs
 between the floor's points (`Util/GuestPaths`, specced on all 10 floors so none cuts through the door stand).

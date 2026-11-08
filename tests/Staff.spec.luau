@@ -85,4 +85,15 @@ return {
 		T.equal(fresh.staff.bouncer, 2)
 		T.equal(fresh.staff.nobody, nil)
 	end,
+
+	["the bartender serves soda and earns more soda tips with each level"] = function()
+		local role = Staff.find("bartender")
+		T.truthy(role ~= nil)
+		if role then
+			T.equal(Staff.bonusText(role, 1), nil)
+			T.equal(Staff.bonusText(role, 2), "+25% soda tips")
+			T.equal(Staff.bonus("bartender", { bartender = 3 }), 0.5)
+			T.truthy(Staff.worksOn(role, "frat"), "every floor has a counter")
+		end
+	end,
 }

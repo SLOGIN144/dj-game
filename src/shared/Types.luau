@@ -131,6 +131,9 @@ export type Blockout = {
 		entrance: Vector3, -- where friends walk in from
 		spots: { Vector3 }, -- where they dance, in the order they arrive
 		lookAt: Vector3, -- what they face (the DJ)
+		-- Where guests sit (on the seat, at its top) once `loungeItem` is bought, and the way they face.
+		seats: { Vector3 }?,
+		seatFacing: Vector3?,
 	},
 	decks: {
 		itemId: string, -- the item that is the DJ booth
@@ -142,6 +145,10 @@ export type Blockout = {
 		photographer: Vector3?,
 	},
 	speakerItem: string?, -- the item the blown speaker event happens to
+	loungeItem: string?, -- the item whose seats guests sit on
+	-- The counter where the owner serves soda (a guest's wish): the item, the point on its top for the prompt, and
+	-- where a bartender stands, on the floor.
+	bar: { itemId: string, counter: Vector3, bartender: Vector3 }?,
 	-- Where the buttons and the register go, when not where Config/PlotLayout says. `spawn` is where one
 	-- arrives from the elevator and `exit` where the elevator door stands, facing out of the room.
 	-- `door`: the door stand where the owner lets guests in, and the queue, from its head along `step`.

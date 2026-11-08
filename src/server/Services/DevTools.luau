@@ -55,12 +55,16 @@ function DevTools.start()
 		elseif command == "event" then
 			Events.soon(state)
 			Wishes.soon(state)
+		elseif command == "soda" then
+			Wishes.soon(state, "soda")
 		elseif command == "rest" then
 			table.clear(state.djRestUntil)
 			PlayerState.mirror(state)
 		end
 	end)
-	print("[DevTools] Studio shortcuts on: open the overlay with F2, then F3 cash, F4 finish, F6 event, F7 rest DJs")
+	print(
+		"[DevTools] Studio shortcuts on: open the overlay with F2, then F3 cash, F4 finish, F6 event, F7 rest DJs, F8 soda wish"
+	)
 end
 
 return DevTools

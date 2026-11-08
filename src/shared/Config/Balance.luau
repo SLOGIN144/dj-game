@@ -135,6 +135,11 @@ Balance.Register = {
 Balance.Guests = {
 	renderBudget = 40,
 	renderBudgetMobile = 15,
+	-- Guests inside dance a while, then sit a while if the floor has seats (Controllers/Guests). Each guest's turn starts
+	-- at its own point of the cycle, so they don't all sit down at once.
+	danceSeconds = 45,
+	sitSeconds = 25,
+	sodaSeconds = 40, -- how long a guest holds the soda they were served
 }
 
 Balance.Buttons = {

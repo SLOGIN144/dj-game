@@ -1,7 +1,8 @@
 --!strict
 -- The staff working on each plot's floor, from the plot's "Staff" attribute (Services/Staff), drawn as
 -- simple figures (Controllers/Figure) where they work: the bouncer beside the door stand, the cashier
--- behind the register, the technician by the speakers and the host at the entrance. Each role has its own uniform and a cap that gets brighter with its level.
+-- behind the register, the technician by the speakers, the host at the entrance and the bartender at the
+-- end of the counter. Each role has its own uniform and a cap that gets brighter with its level.
 -- Every client draws them, so visitors see who works there. Only floors near the camera are drawn.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +41,11 @@ local LOOKS: { [string]: { shirt: Color3, pants: Color3, caps: { Color3 } } } = 
 		pants = rgb(30, 30, 40),
 		caps = { rgb(100, 30, 50), rgb(160, 160, 176), rgb(255, 214, 90) },
 	},
+	bartender = {
+		shirt = rgb(245, 245, 240),
+		pants = rgb(30, 30, 40),
+		caps = { rgb(40, 120, 200), rgb(160, 160, 176), rgb(255, 214, 90) },
+	},
 }
 
 type Shown = { figure: Figure.Figure, level: number }
@@ -73,6 +79,9 @@ local function spot(roleId: string, layout: PlotSpace.Layout, blockout: Types.Bl
 	elseif roleId == "host" and blockout then
 		-- A few steps into the room from the elevator, out of its doorway, facing the room.
 		return CFrame.new(blockout.guests.entrance + Vector3.new(-6, 0, 6)) * CFrame.Angles(0, math.pi, 0)
+	elseif roleId == "bartender" and blockout and blockout.bar then
+		-- At the far end of the counter, facing the room (+X).
+		return CFrame.new(blockout.bar.bartender) * CFrame.Angles(0, -math.pi / 2, 0)
 	end
 	if roleId == "bouncer" and layout.door then
 		-- Beside the stand, facing the queue.

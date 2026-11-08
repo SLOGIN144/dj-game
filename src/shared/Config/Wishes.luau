@@ -18,6 +18,9 @@ local Wishes: { [string]: Wish } = {
 	order = { text = "More stuff!", line = "Now it's a party!" },
 	-- Collect the cash from the register once it has filled a little.
 	collect = { text = "Cash out!", line = "Treat yourself!" },
+	-- Serve a soda at the counter (E), or have a bartender do it. Soda, juice and water only: no alcohol (GDD content
+	-- rules).
+	soda = { text = "Soda please!", line = "Cheers!" },
 }
 
 return Wishes

@@ -240,4 +240,26 @@ return {
 			end
 		end
 	end,
+
+	["every floor has seats inside the room, clear of the dance floor, and a counter with a place for the bartender"] = function()
+		for _, location in Locations do
+			local blockout = Blockouts[location.id]
+			local size = PlotSpace.size(location.id)
+			local seats = blockout.guests.seats
+			T.truthy(seats ~= nil and #seats >= 3, location.id .. " has seats")
+			T.truthy(blockout.loungeItem ~= nil, location.id .. " has a lounge")
+			T.truthy(blockout.bar ~= nil, location.id .. " has a counter")
+			for _, seat in seats or {} do
+				T.truthy(math.abs(seat.X) < size.X / 2 and math.abs(seat.Z) < size.Z / 2, location.id .. " seat inside")
+				for _, spot in blockout.guests.spots do
+					local gap = Vector3.new(seat.X - spot.X, 0, seat.Z - spot.Z).Magnitude
+					T.truthy(gap > 2, location.id .. " seat on the dance floor")
+				end
+			end
+			local bar = blockout.bar
+			if bar then
+				T.truthy(math.abs(bar.bartender.Z) < size.Z / 2, location.id .. " bartender inside")
+			end
+		end
+	end,
 }

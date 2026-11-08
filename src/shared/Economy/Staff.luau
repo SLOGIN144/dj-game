@@ -61,6 +61,8 @@ function Staff.bonusText(role: StaffConfig.Role, level: number): string?
 		return string.format("+%d%% income", percent)
 	elseif role.bonusKind == "tip" then
 		return string.format("+%d%% VIP tips", percent)
+	elseif role.bonusKind == "sodaTip" then
+		return string.format("+%d%% soda tips", percent)
 	end
 	return string.format("+%d%% register cash", percent)
 end

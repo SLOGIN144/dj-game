@@ -13,7 +13,7 @@
 
 local Types = require(script.Parent.Parent.Types)
 
-export type BonusKind = "guests" | "share" | "income" | "tip"
+export type BonusKind = "guests" | "share" | "income" | "tip" | "sodaTip"
 
 export type Role = {
 	id: string,
@@ -64,6 +64,15 @@ local Staff: { Role } = {
 		bonusKind = "tip",
 		bonus = { 0, 0.25, 0.5 }, -- this share more on every VIP tip
 		event = "vip",
+	},
+	{
+		id = "bartender",
+		name = "Bartender",
+		job = "Serves soda at the counter",
+		priceSeconds = { 30, 80, 200 },
+		every = { 20, 12, 6 }, -- seconds after a guest wishes for a soda (a wish stays up 75)
+		bonusKind = "sodaTip",
+		bonus = { 0, 0.25, 0.5 }, -- this share more on every soda tip
 	},
 }
 

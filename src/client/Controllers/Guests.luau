@@ -7,6 +7,8 @@
 -- elevator; one that drops out of inside goes home the same way. The rest of the line steps up when the head
 -- goes in. Routes are in Util/GuestPaths. A guest near the end of their patience ("QueueGiveUp") shows it over
 -- their head, "..." then "!", and one who gives up shakes their head and stomps off, "Too slow!".
+-- Guests inside dance a while, then sit a while on the floor's seats once they're bought (Balance.Guests), and a
+-- guest served the soda they wished for holds the can for a while.
 --
 -- The looks are the 20 rigs the server builds at start (World/GuestRigs); a guest's number picks one, so every
 -- client dresses the same guest the same way and no two guests in a room look alike until there are more than
@@ -40,6 +42,8 @@ local WALK_CLIP_SPEED = WALK_SPEED / 12 -- the walk clip's pace at speed 1 is ab
 local SETTLE = 0.3 -- studs off its place before a waiting guest steps up
 local JUMP_SECONDS = 0.45
 local JUMP_HEIGHT = 1.1
+local SIT_LIFT = 0.55 -- studs from the seat's top up to a sitting guest's hips (above half the root, by eye)
+local SEAT_STEP = 1.6 -- studs in front of a seat where a guest walks to before sitting down
 local SHAKE_SECONDS = 0.9 -- a guest who gives up shakes their head this long before stomping off
 local STOMP = 1.6 -- how much faster an angry guest walks
 local MOOD_DISTANCE = 60 -- studs from the camera within which the mood bubbles show
@@ -72,12 +76,20 @@ type Guest = {
 	angry: boolean, -- gave up waiting: shakes their head, then stomps off
 	shakeUntil: number, -- os.clock() until which they shake their head before walking
 	mood: TextLabel?, -- the bubble over their head
+	seat: number?, -- index into the floor's seats, while sitting or on the way there
+	seated: boolean, -- sitting down on it now
+	sit: AnimationTrack,
+	soda: BasePart?, -- the can in their hand
+	sodaUntil: number,
 }
 
 type PlotGuests = {
 	guests: { [number]: Guest },
 	inside: { number }, -- InsideIds in order, for the wish bubble's "WishGuest"
 	taken: { [number]: number }, -- dance spot index -> guest number
+	seatsTaken: { [number]: number }, -- seat index -> guest number
+	wish: string?, -- the wish that was up last frame, and the guest who wished it
+	wisher: number?,
 	locationId: string?,
 	seen: boolean, -- false until the plot's guests have been placed once: then nobody walks in
 	jumpAt: number,
@@ -87,7 +99,7 @@ type PlotGuests = {
 
 local plots: { [Model]: PlotGuests } = {}
 local folder: Folder
-local clips: { walk: Animation, idle: Animation, dances: { Animation } }
+local clips: { walk: Animation, idle: Animation, sit: Animation, dances: { Animation } }
 
 local function animation(id: string): Animation
 	local clip = Instance.new("Animation")
@@ -156,6 +168,7 @@ local function spawnGuest(id: number, place: Place, position: Vector3, facing: V
 		lift = humanoid.HipHeight + root.Size.Y / 2,
 		walk = animator:LoadAnimation(clips.walk),
 		idle = animator:LoadAnimation(clips.idle),
+		sit = animator:LoadAnimation(clips.sit),
 		dance = animator:LoadAnimation(clips.dances[(id - 1) % #clips.dances + 1]),
 		playing = nil,
 		place = place,
@@ -169,10 +182,15 @@ local function spawnGuest(id: number, place: Place, position: Vector3, facing: V
 		angry = false,
 		shakeUntil = 0,
 		mood = nil,
+		seat = nil,
+		seated = false,
+		soda = nil,
+		sodaUntil = 0,
 	}
 	guest.walk.Looped = true
 	guest.idle.Looped = true
 	guest.dance.Looped = true
+	guest.sit.Looped = true
 	return guest
 end
 
@@ -215,12 +233,43 @@ local function remove(guest: Guest)
 	end
 end
 
+-- Puts a soda can in the guest's right hand (welded, so it follows the hand through the dance) for a while.
+local function giveSoda(guest: Guest)
+	if guest.soda then
+		guest.soda:Destroy()
+	end
+	local hand = guest.rig:FindFirstChild("RightHand")
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local can = Instance.new("Part")
+	can.Name = "Soda"
+	can.Shape = Enum.PartType.Cylinder
+	can.Size = Vector3.new(0.7, 0.4, 0.4)
+	can.Color = Color3.fromRGB(220, 40, 50)
+	can.Material = Enum.Material.Metal
+	can.CanCollide = false
+	can.CanQuery = false
+	can.CanTouch = false
+	can.Massless = true
+	-- Upright in the palm: the cylinder's axis is X, turned to the hand's up.
+	can.CFrame = hand.CFrame * CFrame.new(0, -0.35, -0.1) * CFrame.Angles(0, 0, math.pi / 2)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hand
+	weld.Part1 = can
+	weld.Parent = can
+	can.Parent = guest.rig
+	guest.soda = can
+	guest.sodaUntil = os.clock() + Balance.Guests.sodaSeconds
+end
+
 local function clear(entry: PlotGuests)
 	for _, guest in entry.guests do
 		remove(guest)
 	end
 	table.clear(entry.guests)
 	table.clear(entry.taken)
+	table.clear(entry.seatsTaken)
 	table.clear(entry.inside)
 	entry.seen = false
 end
@@ -258,6 +307,11 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 			if guest.spot then
 				entry.taken[guest.spot] = nil
 				guest.spot = nil
+			end
+			if guest.seat then
+				entry.seatsTaken[guest.seat] = nil
+				guest.seat = nil
+				guest.seated = false
 			end
 			if guest.place == "queue" then
 				guest.angry = true
@@ -321,6 +375,42 @@ local function follow(plot: Model, entry: PlotGuests, blockout: any, door: Guest
 			walkTo(guest, { guest.position, spot })
 		end
 	end
+	-- Dancers take a seat in their turn, and get up again when it's over (all clients agree: the turn comes from the
+	-- server's clock and the guest's number, and seats go to the lowest numbers first).
+	local seats: { Vector3 }? = blockout.guests.seats
+	local items = plot:FindFirstChild("Items")
+	local canSit = seats ~= nil
+		and blockout.loungeItem ~= nil
+		and items ~= nil
+		and items:FindFirstChild(blockout.loungeItem) ~= nil
+	local serverNow = workspace:GetServerTimeNow()
+	local cycle = Balance.Guests.danceSeconds + Balance.Guests.sitSeconds
+	for _, id in inside do
+		local guest = entry.guests[id]
+		if not guest or guest.place ~= "inside" or guest.route then
+			continue
+		end
+		local turn = canSit and (serverNow + id * 17.3) % cycle >= Balance.Guests.danceSeconds
+		if guest.seat and not turn then
+			entry.seatsTaken[guest.seat] = nil
+			guest.seat = nil
+			guest.seated = false
+			if guest.spot then
+				walkTo(guest, { guest.position, spots[guest.spot] })
+			end
+		elseif turn and not guest.seat and seats then
+			for index, seat in seats do
+				if not entry.seatsTaken[index] then
+					entry.seatsTaken[index] = id
+					guest.seat = index
+					local facing: Vector3 = blockout.guests.seatFacing or Vector3.xAxis
+					local front = Vector3.new(seat.X, guest.position.Y, seat.Z) + facing * SEAT_STEP
+					walkTo(guest, { guest.position, front })
+					break
+				end
+			end
+		end
+	end
 	entry.seen = true
 end
 
@@ -329,6 +419,8 @@ end
 local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, roots: { BasePart }, frames: { CFrame })
 	local origin = PlotSpace.origin(plot)
 	local lookAt: Vector3 = blockout.guests.lookAt
+	local seats: { Vector3 }? = blockout.guests.seats
+	local seatFacing: Vector3 = blockout.guests.seatFacing or Vector3.xAxis
 	local mix = PlotMixes.get(plot)
 	local now = PlotMixes.now()
 	local jumpAge = os.clock() - entry.jumpAt
@@ -357,8 +449,13 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 				end
 			end
 		end
+		if guest.soda and os.clock() >= guest.sodaUntil then
+			guest.soda:Destroy()
+			guest.soda = nil
+		end
 		local up = 0
 		local facing = guest.facing
+		local base = guest.position + Vector3.new(0, guest.lift, 0)
 		if shaking then
 			-- No, no, no: the head (the whole body, these rigs turn as one) shakes from side to side.
 			local angle = math.sin((guest.shakeUntil - os.clock()) * 22) * math.rad(25)
@@ -366,6 +463,13 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 			play(guest, guest.idle)
 		elseif guest.route then
 			play(guest, guest.walk, WALK_CLIP_SPEED * (if guest.angry then STOMP else 1))
+		elseif guest.place == "inside" and guest.seat and seats then
+			-- Sitting on the seat, facing into the room.
+			guest.seated = true
+			facing = seatFacing
+			guest.facing = seatFacing
+			base = seats[guest.seat] + Vector3.new(0, SIT_LIFT + guest.root.Size.Y / 2, 0)
+			play(guest, guest.sit)
 		elseif guest.place == "inside" then
 			local toBooth = Vector3.new(lookAt.X - guest.position.X, 0, lookAt.Z - guest.position.Z)
 			if toBooth.Magnitude > 1e-3 then
@@ -377,7 +481,7 @@ local function move(plot: Model, entry: PlotGuests, blockout: any, dt: number, r
 			guest.facing = Vector3.zAxis -- waiting: facing into the room
 			play(guest, guest.idle)
 		end
-		local at = guest.position + Vector3.new(0, guest.lift + up, 0)
+		local at = base + Vector3.new(0, up, 0)
 		roots[#roots + 1] = guest.root
 		frames[#frames + 1] = origin * CFrame.lookAt(at, at + facing)
 	end
@@ -424,6 +528,11 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	if typeof(count) == "number" then
 		if entry.seenWishes and count > entry.seenWishes then
 			entry.jumpAt = os.clock()
+			-- A soda served: the guest who wished for it gets the can.
+			local served = if entry.wish == "soda" and entry.wisher then entry.guests[entry.wisher] else nil
+			if served then
+				giveSoda(served)
+			end
 		end
 		entry.seenWishes = count
 	end
@@ -432,6 +541,8 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	local wish = if typeof(kind) == "string" then WishConfig[kind] else nil
 	local id = if wish and typeof(number) == "number" then entry.inside[number] else nil
 	local guest = if id then entry.guests[id] else nil
+	entry.wish = if wish then kind :: string else nil
+	entry.wisher = id
 	local camera = workspace.CurrentCamera
 	if not guest or not guest.head or not wish or not camera then
 		if entry.bubble then
@@ -506,7 +617,12 @@ function Guests.start()
 	for _, id in GuestConfig.clips.dances do
 		table.insert(dances, animation(id))
 	end
-	clips = { walk = animation(GuestConfig.clips.walk), idle = animation(GuestConfig.clips.idle), dances = dances }
+	clips = {
+		walk = animation(GuestConfig.clips.walk),
+		idle = animation(GuestConfig.clips.idle),
+		sit = animation(GuestConfig.clips.sit),
+		dances = dances,
+	}
 
 	-- Plots stream in after this starts; each gets its entry when it arrives.
 	PlotMixes.onPlot(function(plot: Model)
@@ -514,6 +630,9 @@ function Guests.start()
 			guests = {},
 			inside = {},
 			taken = {},
+			seatsTaken = {},
+			wish = nil,
+			wisher = nil,
 			locationId = nil,
 			seen = false,
 			jumpAt = -math.huge,

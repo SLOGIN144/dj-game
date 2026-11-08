@@ -3,9 +3,9 @@
 -- current floor in the B shop's Staff tab ("HireStaff"), one level at a time, with in-game cash. Each
 -- takes over a chore: the bouncer lets queuing guests in (Services/Door), the cashier empties the
 -- register (Services/Economy), the technician fixes a blown speaker and the host greets VIPs
--- (Services/Events). Staff is per floor: moving on starts the new floor with nobody. The
--- rules are in Economy/Staff and the numbers in Config/Staff; the plot's "Staff" attribute (mirrored
--- by PlayerState) lets every client draw who works there.
+-- (Services/Events), and the bartender serves a wished-for soda (Services/Wishes). Staff is per floor:
+-- moving on starts the new floor with nobody. The rules are in Economy/Staff and the numbers in Config/Staff;
+-- the plot's "Staff" attribute (mirrored by PlayerState) lets every client draw who works there.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +21,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
 local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
+local Wishes = require(script.Parent.Wishes)
 
 local Staff = {}
 
@@ -65,6 +66,14 @@ local function work(state: PlayerState.State, roleId: string, now: number)
 	local role = StaffRules.find(roleId)
 	local every = if role then StaffRules.every(role, state.staff) else nil
 	if not role or not every then
+		return
+	end
+	-- The bartender serves a soda a guest wished for (Services/Wishes), `every` seconds after the wish came up.
+	if roleId == "bartender" then
+		local kind, startedAt = Wishes.current(state)
+		if kind == "soda" and startedAt and now - startedAt >= every then
+			Wishes.serve(state)
+		end
 		return
 	end
 	local event = role.event

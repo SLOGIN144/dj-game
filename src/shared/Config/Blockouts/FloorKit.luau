@@ -325,6 +325,16 @@ local PROPS: { [string]: (ctx: Ctx, at: Vector3) -> { Types.PartSpec } } = {
 }
 
 -- The item slots: what each one adds to the room.
+-- The couch along the right wall and the counter along the left: their lengths, shared by their builders, the
+-- guests' seats and the bar.
+local function loungeLength(ctx: Ctx): number
+	return math.min(ctx.hz * 2 - 20, 20)
+end
+
+local function counterLength(ctx: Ctx): number
+	return math.min(ctx.hz * 2 - 20, 18)
+end
+
 local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	-- The DJ booth at the back, facing the room; the decks are the player's (ProximityPrompt "Play").
 	booth = function(ctx)
@@ -425,7 +435,7 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	lounge = function(ctx)
 		local f = ctx.theme.fabric
 		local x = ctx.hx - 2.5
-		local length = math.min(ctx.hz * 2 - 20, 20)
+		local length = loungeLength(ctx)
 		return {
 			part(v(4, 1.4, length), v(x, TOP + 0.7, 2), f),
 			part(v(1, 2.6, length), v(x + 1.9, TOP + 1.7, 2), f),
@@ -437,7 +447,7 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	counter = function(ctx)
 		local t = ctx.theme
 		local x = -ctx.hx + 2.5
-		local length = math.min(ctx.hz * 2 - 20, 18)
+		local length = counterLength(ctx)
 		local specs = {
 			part(v(3, 3.4, length), v(x, TOP + 1.7, 2), t.wood),
 			part(v(3.4, 0.3, length + 0.4), v(x, TOP + 3.55, 2), t.trim),
@@ -541,6 +551,17 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	end,
 }
 
+-- Where guests sit: along the lounge's couch by the right wall (the lounge builder), a seat every 2.6 studs, on
+-- the cushion's top, a little in front of the backrest. They face into the room (-X).
+local function guestSeats(ctx: Ctx): { Vector3 }
+	local seats = {}
+	local length = loungeLength(ctx)
+	for z = 2 - length / 2 + 1.3, 2 + length / 2 - 1.3 + 0.01, 2.6 do
+		table.insert(seats, v(ctx.hx - 2.8, TOP + 1.4, z))
+	end
+	return seats
+end
+
 -- Where guests dance: a grid over the dance floor, nearest the booth first.
 local function guestSpots(ctx: Ctx): { Vector3 }
 	local spots = {}
@@ -585,6 +606,7 @@ function FloorKit.build(
 	local itemSpecs: { [string]: { Types.PartSpec } } = {}
 	local boothId = items[1].id
 	local speakerId = nil
+	local loungeId, counterId = nil, nil
 	for _, item in items do
 		local slot = string.sub(item.id, #id + 2)
 		local builder = SLOTS[slot]
@@ -594,6 +616,11 @@ function FloorKit.build(
 		itemSpecs[item.id] = specs
 		if slot == "speakers" then
 			speakerId = item.id
+		end
+		if slot == "lounge" then
+			loungeId = item.id
+		elseif slot == "counter" then
+			counterId = item.id
 		end
 	end
 	local arrival = v(ctx.doorX, 0, -hz + 4)
@@ -608,6 +635,8 @@ function FloorKit.build(
 			entrance = v(ctx.doorX, TOP, -hz + 3),
 			spots = guestSpots(ctx),
 			lookAt = v(0, TOP, ctx.back - 4),
+			seats = guestSeats(ctx),
+			seatFacing = v(-1, 0, 0),
 		},
 		decks = {
 			itemId = boothId,
@@ -616,6 +645,16 @@ function FloorKit.build(
 			cameraLookAt = v(0, 2.6, ctx.danceFront),
 		},
 		speakerItem = speakerId,
+		loungeItem = loungeId,
+		-- The counter by the left wall (the counter builder): the prompt on its top in the middle, the bartender at
+		-- its far end, out of the guests' way.
+		bar = if counterId
+			then {
+				itemId = counterId,
+				counter = v(-ctx.hx + 2.5, TOP + 3.7, 2),
+				bartender = v(-ctx.hx + 2.5, TOP, 2 + counterLength(ctx) / 2 + 1.6),
+			}
+			else nil,
 		layout = {
 			buttonSlots = buttons,
 			register = v(-hx + 5, 0, -hz + 5),

@@ -42,6 +42,7 @@ Guests.clubShirts = {
 Guests.clips = {
 	walk = "rbxassetid://10921255446",
 	idle = "rbxassetid://10921248039",
+	sit = "rbxassetid://2506281703", -- the Animate script's "sit"
 	dances = { "rbxassetid://507771019", "rbxassetid://507776043", "rbxassetid://507777268" },
 }
 

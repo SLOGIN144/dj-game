@@ -83,6 +83,21 @@ Uploaded and installed in the place on 2026-11-07; their ids are in `art/models/
 `plaza_led_crowd` and `plaza_globe`. `_plaza_life` renders the whole plaza to judge how full it reads. Built and
 gated 2026-11-07, uploaded and installed in `grow a club` on 2026-11-08 (ids in `art/models/assets.json`).
 
+### Floor 2, the Garage (2026-11-08)
+
+`tools/models/garage.py` holds the Garage's room (`garage_Shell.glb`, filed as `Shell` in the `garage` folder) and
+its 10 items, semi-realistic after Filip's reference `docs/concept/grow-a-club/10-garage-ref.webp`: cinder block
+walls, red I-beams, a real sectional garage door with a warm gap under it, the workbench booth under a pegboard, a
+pickup in its bay (`garage_propB`, the item is now called Old Pickup), tyre seats, oil-drum stools, a soda fridge
+and a painted concrete dance floor. The reference is mirrored to fit FloorKit's slots (shelves and counter on -x,
+lounge and pickup on +x). The anchors are worked out from FloorKit, not read from the game. `_garage_room` renders
+the room, the booth and the door to `art/review/`. Uploaded and installed in `grow a club` on 2026-11-08; the room
+is 26k triangles over four big meshes (one cinder block per box), the items 1-10k each.
+
+```bash
+"/c/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python tools/models/build.py -- garage_Shell garage_booth garage_gear garage_speakers garage_lounge garage_lights garage_counter garage_dancefloor garage_propA garage_propB garage_disco _garage_room
+```
+
 The elevator (`tools/models/elevator.py`, folder `tower`) comes in pieces because the shaft grows with the
 tower: `elevator_base`, `elevator_segment` (one per floor), `elevator_cap` and `elevator_cabin`.
 World/Tower stacks them. Meshes named `...__Glass` are made see-through (0.6) by the installer.

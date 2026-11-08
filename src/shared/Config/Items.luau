@@ -54,7 +54,7 @@ local Items: { [string]: { Types.Item } } = {
 		{ "dancefloor", "Painted Floor" },
 		{ "counter", "Soda Fridge" },
 		{ "gear", "Two-Deck Controller" },
-		{ "propB", "Old Car Hood" },
+		{ "propB", "Old Pickup" },
 		{ "disco", "Disco Ball" },
 	}),
 	laundromat = floor("laundromat", {

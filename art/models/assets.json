@@ -70,7 +70,19 @@
     "plaza_car_cyan": 95205761120120,
     "plaza_led_dj": 122664245582333,
     "plaza_led_crowd": 140596904050938,
-    "plaza_globe": 90752891732313
+    "plaza_globe": 90752891732313,
+    "garage_Shell": 99088811606189,
+    "garage_booth": 71738280419004,
+    "garage_gear": 129476411926342,
+    "garage_speakers": 97470394349648,
+    "garage_lounge": 99717576627077,
+    "garage_lights": 118332656329382,
+    "garage_counter": 140456905313499,
+    "garage_dancefloor": 129493491322335,
+    "garage_propA": 137221519280878,
+    "garage_propB": 110828458737556,
+    "garage_disco": 100525145631167
   },
-  "uploaded_frat_plaza": "2026-11-07"
+  "uploaded_frat_plaza": "2026-11-07",
+  "uploaded_garage": "2026-11-08"
 }

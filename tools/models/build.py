@@ -11,6 +11,7 @@ sys.path.append(os.path.dirname(__file__))
 import dorm  # noqa: E402
 import elevator  # noqa: E402
 import frat  # noqa: E402
+import garage  # noqa: E402
 import kit  # noqa: E402
 import plaza  # noqa: E402
 import plaza_life  # noqa: E402
@@ -18,7 +19,7 @@ import street  # noqa: E402
 from kit import Space, Vector, rgb  # noqa: E402
 
 # Triangles a whole model may use; the skill's classes, with the room as a hero piece.
-BUDGET = {"Shell": 12000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "elevator_cabin": 6000, "elevator_base": 5000, "elevator_segment": 5000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000, "plaza_taco_truck": 6000, "plaza_icecream_truck": 6000, "plaza_popcorn": 6000, "plaza_bikes": 6000, "plaza_festoon": 9000, "plaza_road": 8000, "plaza_globe": 9000, "plaza_led_dj": 5000, "plaza_led_crowd": 5000, "plaza_taxi": 5000}
+BUDGET = {"Shell": 12000, "garage_Shell": 30000, "garage_lights": 12000, "garage_lounge": 10000, "garage_counter": 12000, "garage_propA": 12000, "garage_propB": 10000, "garage_booth": 10000, "garage_speakers": 8000, "garage_dancefloor": 6000, "frat_Shell": 16000, "frat_lights": 8000, "frat_counter": 8000, "frat_lounge": 6000, "frat_propA": 6000, "plaza_fountain": 10000, "plaza_palm": 6000, "plaza_billboard": 7000, "elevator_cabin": 6000, "elevator_base": 5000, "elevator_segment": 5000, "shell_frat": 16000, "street_jet": 6000, "block_4": 10000, "block_5": 10000, "block_6": 10000, "building_free": 10000, "building_dorm": 10000, "plaza_taco_truck": 6000, "plaza_icecream_truck": 6000, "plaza_popcorn": 6000, "plaza_bikes": 6000, "plaza_festoon": 9000, "plaza_road": 8000, "plaza_globe": 9000, "plaza_led_dj": 5000, "plaza_led_crowd": 5000, "plaza_taxi": 5000}
 DEFAULT_BUDGET = 4000
 
 
@@ -29,6 +30,8 @@ def catalogue():
     # The frat room's shell is filed as "Shell" in the frat folder; its GLB is frat_Shell.glb.
     models += [("frat_Shell", "frat", frat.shell, (0, 0, 0))]
     models += [(i, "frat", build, frat.ANCHORS[i]) for i, build in frat.ITEMS.items()]
+    models += [("garage_Shell", "garage", garage.shell, (0, 0, 0))]
+    models += [(i, "garage", build, garage.ANCHORS[i]) for i, build in garage.ITEMS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza.MODELS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in elevator.MODELS.items()]
     models += [(i, folder, build, (0, 0, 0)) for i, (folder, build) in plaza_life.MODELS.items()]
@@ -87,6 +90,29 @@ def frat_room():
         kit.point(s.at(at), colour, energy, radius=1.5)
     kit.render(os.path.join(kit.REVIEW, "_frat_room.png"), s.at((14, 17.4, -23)), s.at((-2, 1, 8)), lens=18, size=(1440, 900), samples=96)
     kit.render(os.path.join(kit.REVIEW, "_frat_booth.png"), s.at((-8, 7, -6)), s.at((2, 6, 22)), lens=24, size=(1280, 800), samples=96)
+
+
+def garage_room():
+    """The garage with everything bought, from over the front wall like the reference, and the booth."""
+    kit.clear()
+    s = Space()
+    garage.shell(s)
+    for build in garage.ITEMS.values():
+        build(s)
+    kit.stage()
+    for at, colour, energy in (
+        ((0, 16, 0), rgb(255, 200, 150), 4500),
+        ((-16, 15, 12), rgb(255, 200, 150), 1800),
+        ((16, 15, -12), rgb(255, 200, 150), 1800),
+        ((16, 15, 14), rgb(255, 200, 150), 1500),
+        ((-16, 15, -12), rgb(255, 200, 150), 1500),
+        ((0, 1.2, -27.5), rgb(255, 170, 90), 900),
+        ((0, 12, 20), rgb(80, 220, 210), 1200),
+    ):
+        kit.point(s.at(at), colour, energy, radius=1.5)
+    kit.render(os.path.join(kit.REVIEW, "_garage_room.png"), s.at((9, 16.4, -25.0)), s.at((-2, 0, 6)), lens=15, size=(1440, 900), samples=96)
+    kit.render(os.path.join(kit.REVIEW, "_garage_booth.png"), s.at((-6, 7, -4)), s.at((2, 5, 22)), lens=24, size=(1280, 800), samples=96)
+    kit.render(os.path.join(kit.REVIEW, "_garage_door.png"), s.at((-8, 8, 14)), s.at((4, 6, -24)), lens=24, size=(1280, 800), samples=96)
 
 
 def plaza_scene():
@@ -267,6 +293,8 @@ def main():
         card(model_id)
     if "_frat_room" in only:
         frat_room()
+    if "_garage_room" in only:
+        garage_room()
     if "_plaza" in only:
         plaza_scene()
     if "_plaza_life" in only:

@@ -54,6 +54,7 @@ The rules and their limits are in `src/shared/Util/UiLayout.luau`, tested in `te
 | A click on a panel does nothing | Max's dialogue has a full-size tap zone and sat above the shop in DisplayOrder | Anything with a tap zone sits under the panels the player opens |
 | One list with several text sizes | Scaled text picks its size per row | Second lines in a list use a fixed `TextSize` |
 | Stale positions in a report | A hidden panel's `AbsolutePosition` doesn't update | Don't read it from hidden frames; use the checker |
+| A guest's bubble drawn over the goals panel | Bubbles and the goal tracker both had DisplayOrder 3, and a tie draws in any order | Labels that follow something in the world (wish and mood bubbles) go in a ScreenGui with DisplayOrder -1, under every panel |
 
 ## When something breaks
 

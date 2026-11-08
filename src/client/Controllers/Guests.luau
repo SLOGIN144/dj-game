@@ -391,7 +391,8 @@ local function bubbleParent(): ScreenGui
 		local screen = Instance.new("ScreenGui")
 		screen.Name = "WishBubbles"
 		screen.ResetOnSpawn = false
-		screen.DisplayOrder = 3
+		-- Under every panel: these belong to the world, and must never cover the HUD or the goals (roblox-ui skill).
+		screen.DisplayOrder = -1
 		screen.IgnoreGuiInset = true
 		screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 		bubbleScreen = screen

@@ -81,6 +81,9 @@ with the Roblox logo are left out (content rules: no real brands). A test lineup
 
 ## Done: walking and dancing (2026-11-08)
 
+Angry guests (step 4) are done too: 20 s before giving up a waiting guest shows "...", 10 s before "!", and one who
+gives up shakes their head and stomps off under "Too slow!" (`docs/renders/2026-11-08-too-slow.jpg`). Playtested.
+
 The door gives every guest a number (`Economy/Door`); the plot carries `QueueIds` and `InsideIds`, and
 `Controllers/Guests` follows them with clones of the 20 rigs (the number picks the look). Routes are straight legs
 between the floor's points (`Util/GuestPaths`, specced on all 10 floors so none cuts through the door stand).

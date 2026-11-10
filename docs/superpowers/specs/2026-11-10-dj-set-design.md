@@ -54,7 +54,7 @@ every phase lines up with what is heard.
 ## Combo and multiplier
 
 - Every hit adds 1 to the combo. Reaching a threshold steps the multiplier up: ×2, ×3, ×4 (first numbers: combo
-  10, 25, 50). The equipped deck sets the highest step (see "Mixing decks from crates").
+  8, 16, 26). The equipped deck sets the highest step (see "Mixing decks from crates").
 - Every step up plays its own sound and the club reacts, each step louder than the last: lights, guests
   jumping, a crowd cheer; confetti and the biggest light show at ×4. A hit drop gets the largest reaction of all.
 - A miss drops the multiplier **one step and the combo to that step's threshold**, never to zero. There is no
@@ -95,20 +95,23 @@ player, a deck makes the player's own set stronger.
 - **Removed:** `Config/StarDjs`, `Services/StarDjs`, `Economy/Booking`, `Controllers/StarDjView`, `UI/DjBoard`'s
   booking list, the booked-set income multiplier, and goals that ask for a booking. The code stays on the
   `prototype` branch and in git history. The booking board in each room becomes the **crate stand**.
-- **Decks:** a new `Config/Decks`, about 2–3 decks per rarity, 5 rarities: **basic, common, rare, epic,
-  legendary**. Names and looks are made up, no real brands (content rules). Every player owns one basic deck from
+- **Decks:** a new `Config/Decks`, about 2–3 decks per rarity (1–2 mythic), 6 rarities: **basic, common,
+  rare, epic, legendary, mythic** (mythic added by Filip the same day). Names and looks are made up, no real brands (content rules). Every player owns one basic deck from
   the start.
 - **What a deck gives** (Filip: "a bigger multiplier and more earnings overall"):
   1. **The highest multiplier a set can reach.** First numbers: basic ×4, common ×5, rare ×6, epic ×7,
-     legendary ×8. The steps above ×4 need longer combos (first numbers: 80, 120, 170, 230), each with its own
-     sound and a bigger reaction. The hype after a set grows with the top step reached.
-  2. **A standing income bonus** on the floor it stands on. First numbers: +0% / +5% / +10% / +20% / +35%. Kept
+     legendary ×8, mythic ×9. The steps above ×4 need longer combos (first numbers: 38, 52, 68, 86, 106 for
+     ×5 to ×9), each with its own sound and a bigger reaction. A set has roughly 110–150 notes, so every
+     threshold must fit inside one set and the top step takes a nearly clean one; a spec checks that each
+     track's chart has enough notes for the highest step. The hype after a set grows with the top step reached.
+  2. **A standing income bonus** on the floor it stands on. First numbers: +0% / +5% / +10% / +20% / +35% /
+     +50%. Kept
      small on purpose, so the deck's worth is mostly in sets and waiting doesn't become the best move again.
   3. **Its look and sound:** each deck has its own model at the booth and its own colour in the light show.
 - **Crates stay as they are in shape** (`Config/Crates`, `Economy/Crates`, `Services/Crates`): opened at the crate
   stand for in-game cash only, never Robux; odds shown to the player; the price in seconds of the floor's
-  income; a deck already owned pays back `duplicateShare`. `Types.Rarity` gets `basic`; basic decks never drop
-  from a crate.
+  income; a deck already owned pays back `duplicateShare`. `Types.Rarity` gets `basic` and `mythic`; basic decks never
+  drop from a crate, and mythic drops only from the Gold Crate (first number: 0.5%, taken from its common share).
 - **Equip:** owned decks are listed at the crate stand (and in the B shop on a "Decks" tab). One deck is equipped
   at a time; it appears on the booth of the **current floor** in place of that floor's controller item's model,
   and visitors see it. Moving on carries the equipped deck to the new floor. Sealed floors don't need one.

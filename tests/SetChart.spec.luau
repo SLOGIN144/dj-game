@@ -7,6 +7,7 @@ local MixPlanner = require(Shared.Music.MixPlanner)
 local MixTimeline = require(Shared.Music.MixTimeline)
 local Rng = require(Shared.Util.Rng)
 local SetChart = require(Shared.Music.SetChart)
+local SetScore = require(Shared.Music.SetScore)
 local TrackInfo = require(Shared.Music.TrackInfo)
 local Tracks = require(Shared.Config.Tracks)
 local Types = require(Shared.Types)
@@ -100,6 +101,47 @@ return {
 		T.equal(faders, 1)
 		T.equal(drops, 1)
 		T.truthy(lastTarget <= 1)
+	end,
+
+	["every filter target is above the Good window, at most 1, and still rises"] = function()
+		local chart = set(Tracks[1], Tracks[2], 5)
+		local last = 0
+		local ticks = 0
+		for _, note in chart.notes do
+			if note.kind == "filter" then
+				ticks += 1
+				local target = note.target :: number
+				T.truthy(target > S.filterGood, "above the Good window: " .. target)
+				T.truthy(target <= 1, "at most 1")
+				T.truthy(target > last, "rising")
+				last = target
+			end
+		end
+		T.truthy(ticks > 0, "has filter ticks")
+	end,
+
+	["a filter left at rest misses every filter tick"] = function()
+		for _, pair in { { 1, 2 }, { 2, 3 }, { 3, 1 } } do
+			local chart = set(Tracks[pair[1]], Tracks[pair[2]], 7)
+			for _, note in chart.notes do
+				if note.kind == "filter" then
+					T.equal(SetScore.grade("filter", 0 - (note.target :: number)), "miss")
+				end
+			end
+		end
+	end,
+
+	["no filter tick is due in the first filterLeadBeats beats of the build-up"] = function()
+		local chart, _, b = set(Tracks[1], Tracks[2], 5)
+		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
+		for _, note in chart.notes do
+			if note.kind == "filter" then
+				T.truthy(
+					note.time >= chart.buildTime + S.filterLeadBeats * beatSeconds - 0.01,
+					"a tick at " .. (note.time - chart.buildTime) .. " s"
+				)
+			end
+		end
 	end,
 
 	["every pair of real tracks gives a chart with enough notes for the highest step"] = function()

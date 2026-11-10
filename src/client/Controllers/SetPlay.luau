@@ -243,12 +243,15 @@ local function moveSweep(current: SetChart.Chart, now: number, dt: number)
 		end
 		return
 	end
-	local rate = dt / math.max(1, current.dropTime - current.buildTime) -- the target's own speed
+	local length = math.max(1, current.dropTime - current.buildTime)
+	local rate = dt * (1 - S.filterFloor) / length -- the target's own speed
 	local hold = dragging
 	if hold then
 		setSweep(hold)
 	elseif next(held) ~= nil then
-		setSweep(sweep + rate)
+		-- Rises fast to the target band's level (it starts at filterFloor), then follows it.
+		local band = S.filterFloor + (1 - S.filterFloor) * math.clamp((now - current.buildTime) / length, 0, 1)
+		setSweep(if sweep < band then math.min(band, sweep + math.max(rate, dt * S.filterHoldRise)) else sweep + rate)
 	else
 		setSweep(sweep - rate)
 	end

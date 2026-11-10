@@ -656,7 +656,8 @@ local function drawBuildUp(current: SetChart.Chart, now: number, sweep: number, 
 		releaseFilter()
 	end
 
-	local target = math.clamp((now - current.buildTime) / math.max(0.001, current.dropTime - current.buildTime), 0, 1)
+	local share = math.clamp((now - current.buildTime) / math.max(0.001, current.dropTime - current.buildTime), 0, 1)
+	local target = Balance.Set.filterFloor + (1 - Balance.Set.filterFloor) * share -- as SetChart's filter targets
 	filterBand.Position = UDim2.fromScale(0, 1 - target)
 	filterFill.Size = UDim2.fromScale(1, sweep)
 	filterMarker.Position = UDim2.fromScale(0.5, 1 - sweep)

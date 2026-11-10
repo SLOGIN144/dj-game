@@ -117,8 +117,9 @@ function SetChart.build(
 	for beat = b.fromBeat + 1, b.dropBeat - 1 do
 		if beat == faderBeat then
 			add(b, bTrack, beat, "fader")
-		else
-			add(b, bTrack, beat, "filter", (beat - b.fromBeat) / blend)
+		elseif beat >= b.fromBeat + 1 + S.filterLeadBeats then
+			-- The target starts above the Good window, so a filter at rest never scores.
+			add(b, bTrack, beat, "filter", S.filterFloor + (1 - S.filterFloor) * (beat - b.fromBeat) / blend)
 		end
 	end
 

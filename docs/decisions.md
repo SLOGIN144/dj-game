@@ -61,6 +61,18 @@ Not part of the autonomous run: built in a Studio session after Filip's playtest
 | 29 | **Guests with wishes**: one friend at a time wishes for a caught drop, a new track, another built item or an emptied register; granting it within 75 s pays a tip of 45 s of income. | Filip asked for it; the cheapest version, with no guest interaction. | `Services/Wishes`, `Config/Wishes`, `Balance.Wishes` |
 | 30 | **DJ crates** (Street and Gold) hatch the star DJs, who are no longer bookable until owned (Kiko is the starter). 4 new fictional DJs bring the list to 8 with rarities. Crates cost seconds of the location's finished income, **in-game cash only, never Robux**; the odds are shown on the board; a DJ you already have pays back 40%. Booking a set still costs its fee. **Needs Filip's OK: save schema version 3** (adds `ownedDjs`; older saves load with none). Check the 4 new names against real artists. | Filip: hatch DJs instead of buying them. The GDD forbids paid random loot boxes, so Robux is not involved. | `Services/Crates`, `Config/Crates`, `Data/SaveSchema` |
 
+## The DJ set (2026-11-10)
+
+Design: `docs/superpowers/specs/2026-11-10-dj-set-design.md`. Built and checked by one player in Studio, not by ear.
+
+| # | Decision | Why | Where |
+| --- | --- | --- | --- |
+| 31 | **The three step sounds**: x2 `setStep2` 9120438387 "Vision Transition 2 (SFX)", x3 `setStep3` 9114075649 "Diesel Truck Horn Air Horn Exterior 4 (SFX)", x4 `setStep4` 9120974708 "Wrestling Crowd 8 (SFX)". Steps above x4 reuse x4's (`setStepUp` is 0). **Filip has to approve them by ear.** | Found in the Creator Store, all by the creator "ProSoundEffects"; nothing else fit the three tiers. | `Config/Sounds.luau`, `Controllers/SetCheers` |
+| 32 | **`activeFactor` 2.2** (was 1.3) and the higher prices that follow from it. Whether floor 1 still takes about 5 minutes isn't checked. | Active play was only 1.3x idling, so waiting was the best move. | `Balance.Pricing.activeFactor` |
+| 33 | **The set's first tuning numbers**: windows (perfect 0.09 s, good 0.2 s, filter 0.12 and 0.25), combo steps 8, 16, 26 ..., the filter floor 0.35 and 4 lead beats, the drop's weight 5, 96 peak beats, the hype and tip by stars, the club's reaction per step. | First numbers, to be tuned from a playtest by hand and ear. | `Balance.Set` |
+| 34 | **The goal tracker and the HUD lines are hidden during a set**, so the screen is clear on a small phone. | The notes, pads and sliders need the room. The star DJ and event lines are hidden too. | `Controllers/SetPlay` (`Hud.setHidden`, `GoalTracker.setHidden`) |
+| 35 | **The lanes stay during the build-up**: the filter slider beside them, the crossfader over them. | The drop note has to fall through the build-up. | `UI/SetUI` |
+
 ## Polish added on top (tune freely)
 
 These need no OK, but they're Filip's to like or change:

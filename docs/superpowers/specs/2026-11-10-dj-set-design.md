@@ -1,7 +1,7 @@
 # The DJ set: a short minigame that drives the club's hype
 
-2026-11-10. Asked for by Filip, shaped in chat the same day. Status: **design approved by Filip on 2026-11-10**,
-not built yet. Branch: `grow-a-club`. Builds on `2026-11-07-grow-a-club-design.md` and the living guests.
+2026-11-10. Asked for by Filip, shaped in chat the same day. Status: **design approved by Filip on 2026-11-10**;
+order of work 1-5 is built (2026-11-10), 6 (decks from crates) is the next plan. Branch: `grow-a-club`. Builds on `2026-11-07-grow-a-club-design.md` and the living guests.
 
 ## Why
 
@@ -40,11 +40,15 @@ every phase lines up with what is heard.
 | 5 | Rating | a few seconds | reads the result | plays on |
 
 - **Pads:** D F J K on a keyboard, 4 large buttons on touch, the 4 face buttons on a gamepad.
+- **In the build-up the lanes stay:** the filter slider sits beside them and the crossfader over them (the drop
+  note needs time to fall, so the lanes can't give way).
 - **Notes are generated,** not charted by hand: a pure function of the track's beat grid, its sections, the phase
   and a seed. Density rises with the phase (warm-up sparse, peak dense) and gently with the floor. Any track from
   the Track Tagger works with no extra tagging.
 - **Filter move:** hold and drag (mouse or finger; pad keys as a fallback) to keep a marker inside a target
-  that rises through the build-up. Scored in ticks, one per beat, each a hit or a miss like a note.
+  that rises through the build-up. Scored in ticks, one per beat, each a hit or a miss like a note. Ticks start
+  4 beats into the build-up (`Balance.Set.filterLeadBeats`, time to grab the slider) and the target starts at
+  `filterFloor` (0.35), above the Good window, so a filter at rest never scores.
 - **Crossfader move:** one slide across at the bass swap (`bassSwapAt`), scored as one note.
 - **Leaving early** (walking away from the decks) ends the set and rates what was played.
 - A set started while a blend is already running plays on the incoming track, counts its lead from that
@@ -59,6 +63,9 @@ every phase lines up with what is heard.
   jumping, a crowd cheer; confetti and the biggest light show at ×4. A hit drop gets the largest reaction of all.
 - A miss drops the multiplier **one step and the combo to that step's threshold**, never to zero. There is no
   fail state.
+- Step sounds found 2026-11-10 in the Creator Store (ids in `src/shared/Config/Sounds.luau`): x2 `setStep2`
+  9120438387 "Vision Transition 2 (SFX)", x3 `setStep3` 9114075649 "Diesel Truck Horn Air Horn Exterior 4 (SFX)",
+  x4 `setStep4` 9120974708 "Wrestling Crowd 8 (SFX)". Filip still has to approve them by ear.
 - Timing windows start wider than `Balance.Timing` (first numbers: perfect ±0.09 s, good ±0.2 s), because no
   latency calibration exists yet.
 - Visitors on the floor see and hear all of it: the reactions run from plot attributes, as the drop boost does.

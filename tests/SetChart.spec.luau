@@ -1,0 +1,90 @@
+--!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Balance = require(Shared.Config.Balance)
+local MixPlanner = require(Shared.Music.MixPlanner)
+local MixTimeline = require(Shared.Music.MixTimeline)
+local Rng = require(Shared.Util.Rng)
+local SetChart = require(Shared.Music.SetChart)
+local TrackInfo = require(Shared.Music.TrackInfo)
+local Tracks = require(Shared.Config.Tracks)
+local Types = require(Shared.Types)
+local T = require(script.Parent.TestUtil)
+
+local S = Balance.Set
+local TRACKS = TrackInfo.byId(Tracks)
+local NOW = 1000
+
+-- A set started 10 beats after `first`'s drop, mixing into `second`.
+local function set(
+	first: Types.Track,
+	second: Types.Track,
+	seed: number
+): (SetChart.Chart, Types.MixSegment, Types.MixSegment)
+	local rng = Rng.new(3)
+	local plan = { MixPlanner.start(first, NOW) }
+	local time = MixTimeline.timeAt(plan[1], first, plan[1].dropBeat + 10)
+	local a, b = MixPlanner.mixNow(plan, TRACKS, { second }, rng, time, S.warmBeats, S.minLeadBeats)
+	assert(a and b, "the set should start")
+	return SetChart.build(a, first, b, second, time, seed), a, b
+end
+
+return {
+	["the same segments and seed give the same chart"] = function()
+		local one = set(Tracks[1], Tracks[2], 42)
+		local two = set(Tracks[1], Tracks[2], 42)
+		T.equal(#one.notes, #two.notes)
+		for index, note in one.notes do
+			T.equal(note.time, two.notes[index].time)
+			T.equal(note.lane, two.notes[index].lane)
+		end
+	end,
+
+	["notes are in time order, on a lane, and none comes before the lead-in"] = function()
+		local chart = set(Tracks[1], Tracks[2], 5)
+		local previous = chart.startTime
+		for _, note in chart.notes do
+			T.truthy(note.time >= previous, "in order")
+			T.truthy(note.lane >= 1 and note.lane <= 4, "a lane")
+			previous = note.time
+		end
+		local beatSeconds = 60 / Tracks[1].bpm
+		T.truthy(chart.notes[1].time >= chart.startTime + (S.leadInBeats - 1) * beatSeconds, "after the lead-in")
+	end,
+
+	["the build-up is filter ticks with a rising target and one crossfader note, then the drop"] = function()
+		local chart, _, b = set(Tracks[1], Tracks[2], 5)
+		local lastTarget = 0
+		local faders, drops = 0, 0
+		for _, note in chart.notes do
+			if note.kind == "filter" then
+				T.truthy((note.target :: number) > lastTarget, "rising")
+				lastTarget = note.target :: number
+			elseif note.kind == "fader" then
+				faders += 1
+			elseif note.kind == "drop" then
+				drops += 1
+				T.near(note.time, MixTimeline.dropTime(b, Tracks[2]), 0.001)
+				T.equal(note.weight, S.dropWeight)
+				T.near(chart.dropTime, note.time, 0.001)
+			end
+		end
+		T.equal(faders, 1)
+		T.equal(drops, 1)
+		T.truthy(lastTarget <= 1)
+	end,
+
+	["every pair of real tracks gives a chart with enough notes for the highest step"] = function()
+		for _, first in Tracks do
+			for _, second in Tracks do
+				if first.id ~= second.id then
+					local chart = set(first, second, 9)
+					local label = first.id .. " -> " .. second.id
+					T.truthy(#chart.notes >= S.minNotes, label .. ": " .. #chart.notes .. " notes")
+					T.truthy(chart.endTime - chart.startTime <= 100, label .. ": under 100 s")
+				end
+			end
+		end
+	end,
+}

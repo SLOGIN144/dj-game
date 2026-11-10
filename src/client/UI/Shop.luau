@@ -293,6 +293,10 @@ function Shop.close()
 	panel.Visible = false
 end
 
+function Shop.isOpen(): boolean
+	return panel ~= nil and panel.Visible
+end
+
 function Shop.toggle()
 	if panel.Visible then
 		Shop.close()
@@ -330,7 +334,7 @@ end
 function Shop.start()
 	plotRef = OwnPlot.wait()
 	gui = Style.screen("Shop")
-	gui.DisplayOrder = 6
+	gui.DisplayOrder = 7 -- above the DJ set's lanes (UI/SetUI, 6)
 
 	-- The button at the right edge: a little cart, drawn until there are generated icons.
 	iconButton = Style.button(gui, "Open", "", UDim2.fromOffset(ICON, ICON), UDim2.new(1, -16, 0.72, 0), "accent")

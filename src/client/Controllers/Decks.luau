@@ -2,8 +2,10 @@
 -- The owner's side of the decks (GDD: drop bonus). A "Play" ProximityPrompt on the plot's decks
 -- item, made on this client so only the owner sees it, puts the player at the decks: the camera
 -- moves to the decks shot and the main button appears. Space, a click or a tap on the button asks
--- the server to start a DJ set (Services/Decks). E (the prompt, now "Leave"), the Leave button or
--- walking away leaves. Away from the decks, drops still fire the lights but give no hype.
+-- the server to start a DJ set (Services/Decks). While the set runs (Controllers/SetPlay) the pads are bound:
+-- D F J K and the gamepad's face buttons, unbound again when the set ends or the player leaves, and passed on
+-- while a menu is open over the decks. E (the prompt, now "Leave"), the Leave button or walking away leaves and
+-- ends the set. Away from the decks, drops still fire the lights but give no hype.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -19,12 +21,16 @@ local OwnPlot = require(script.Parent.OwnPlot)
 local PlotMixes = require(script.Parent.PlotMixes)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SetPlay = require(script.Parent.SetPlay)
 local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Decks = {}
 
 local ACTION = "DecksMain"
+local PAD_ACTION = "SetPad"
+-- Above the main action, so the gamepad's A is a pad during a set and starts one otherwise.
+local PAD_PRIORITY = Enum.ContextActionPriority.High.Value + 1
 local PROMPT_DISTANCE = 9
 local DROP_SHAKE = 0.35
 
@@ -32,8 +38,12 @@ local player = Players.LocalPlayer
 local plot: Model? = nil
 local prompt: ProximityPrompt? = nil
 local playing = false
+local padsBound = false
 local lastShaken = -math.huge -- the drop time the camera last shook for
 local openTracks: () -> () = function() end
+local menuOpen: () -> boolean = function()
+	return false
+end
 
 local function blockout(): Types.Blockout?
 	local locationId = if plot then plot:GetAttribute("LocationId") else nil
@@ -53,10 +63,41 @@ local function startSet()
 end
 
 local function onAction(_: string, state: Enum.UserInputState, _: InputObject): Enum.ContextActionResult
+	if menuOpen() then
+		return Enum.ContextActionResult.Pass
+	end
 	if state == Enum.UserInputState.Begin then
 		startSet()
 	end
 	return Enum.ContextActionResult.Sink -- Space doesn't jump at the decks
+end
+
+local function bindPads()
+	if padsBound then
+		return
+	end
+	padsBound = true
+	for lane, key in SetPlay.KEYS do
+		ContextActionService:BindActionAtPriority(PAD_ACTION .. lane, function(_, state)
+			if menuOpen() then
+				return Enum.ContextActionResult.Pass -- a menu is open over the decks
+			end
+			if state == Enum.UserInputState.Begin then
+				SetPlay.press(lane)
+			end
+			return Enum.ContextActionResult.Sink -- D doesn't walk the player off the decks mid-set
+		end, false, PAD_PRIORITY, key, SetPlay.BUTTONS[lane])
+	end
+end
+
+local function unbindPads()
+	if not padsBound then
+		return
+	end
+	padsBound = false
+	for lane in SetPlay.KEYS do
+		ContextActionService:UnbindAction(PAD_ACTION .. lane)
+	end
 end
 
 -- Space presses at the decks, so jumping is off there; sinking the key alone may not stop the
@@ -76,7 +117,10 @@ local function leave()
 	playing = false
 	setJumping(true)
 	ContextActionService:UnbindAction(ACTION)
+	unbindPads()
+	SetPlay.leave()
 	Camera.release()
+	DecksUI.setPlaying(false)
 	DecksUI.show(false)
 	if prompt then
 		prompt.ActionText = "Play"
@@ -165,6 +209,15 @@ local function update()
 		return
 	end
 
+	-- The pads are bound for as long as a set runs; the lanes take the bottom of the screen.
+	local inSet = SetPlay.active()
+	if inSet then
+		bindPads()
+	else
+		unbindPads()
+	end
+	DecksUI.setPlaying(inSet)
+
 	local now = PlotMixes.now()
 	local entry = PlotMixes.get(plot)
 	local _, main = PlotMixes.at(plot, now)
@@ -211,6 +264,12 @@ end
 -- The track shop opens from the decks; UI/TrackShop sets this.
 function Decks.setTracksHandler(handler: () -> ())
 	openTracks = handler
+end
+
+-- Whether a menu (the shop, the track shop, the settings) is open over the decks: the pads and Space pass
+-- their keys on then. Main.client sets this.
+function Decks.setMenuCheck(check: () -> boolean)
+	menuOpen = check
 end
 
 function Decks.isPlaying(): boolean

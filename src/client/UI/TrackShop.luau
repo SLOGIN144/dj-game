@@ -114,6 +114,10 @@ function TrackShop.close()
 	gui.Enabled = false
 end
 
+function TrackShop.isOpen(): boolean
+	return gui ~= nil and gui.Enabled
+end
+
 function TrackShop.start()
 	gui = Style.screen("TrackShop")
 	gui.Enabled = false

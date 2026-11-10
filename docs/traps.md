@@ -29,6 +29,7 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **`execute_luau` saves `CameraType` when it starts and restores it when it ends,** so a camera set from it is lost or stuck. Use `task.delay` to change it after the script returns, or `RunService:BindToRenderStep` above Camera priority to hold a test view.
 - **`user_keyboard_input` text does not land in Roblox TextBoxes, and `user_mouse_input` x/y don't match `screen_capture` pixels.** Set `TextBox.Text` with `execute_luau` in the Client datamodel, and click buttons by `instance_path`. Name UI instances so the paths are stable.
 - **Pressing on an exact moment:** in one message, send a Client `execute_luau` that waits until T-5 s, then `user_keyboard_input` with a 4900 ms wait and the key.
+- **Playing a DJ set through the MCP** (measured 2026-11-10): each `keyPress` costs about 110 ms on top of its `wait` (390 ms waits gave presses 500 ms apart), the keyboard call starts about 30 ms after the Client `execute_luau` before it returns, and a new tool call starts 10-20 s after the last result was read. Two sets missed every note because the "wait until T" was already past when it ran. Build the set's notes in Lune from the plot's `Set` and `MixPlan` attributes (a throwaway spec that calls `SetChart.build`), aim T at least 30 s ahead, and subtract 110 ms from each wait. Log grades with a `GetPropertyChangedSignal("Text")` on the set screen's labels.
 - **Every reopen gives Studio a new `studio_id`.** Call `list_roblox_studios` again.
 - **While Studio isn't the front window, the game view stops:** the viewport reads 1×1, `screen_capture` and `user_mouse_input` time out, and keys never reach the game. Scripts, `execute_luau` and the Output still work. Ask Filip to bring it forward before testing input or taking captures.
 - **`require` of game modules fails in `execute_luau` in Edit too** (Network capability), so a UI can't be previewed in Edit with the real `Style`.
@@ -46,6 +47,7 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 ## Tools on this Windows machine
 
 - **`rojo serve` crashes when StyLua rewrites files** (Os NotFound in `change_processor.rs`). Restart it after formatting.
+- **A `rojo serve` that survived StyLua can keep running with a stale tree** (2026-11-10): the process was alive, the plugin connected and offered only a Lighting patch, and the new `SetPlay` module never reached Studio. Check that a new file exists in Studio, not just that the plugin says Connected; if not, stop and restart `rojo serve`, then Disconnect and Connect in the plugin.
 - **PowerShell 5.1 mangles double quotes in native-command arguments.** Commit messages containing `"` go through `git commit -F <file>`.
 - **`tools/cloud/setup.sh` downloads Linux binaries,** so `tools/cloud/check.sh` doesn't run here. Use `tools/check.sh`.
 - **Rojo's plugin doesn't always reconnect to a freshly opened copy.** Check a script's `Source` before trusting a test; if it's old, rebuild the copy and reopen it.

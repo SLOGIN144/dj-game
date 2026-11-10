@@ -2,11 +2,13 @@
 -- The decks screen (GDD: at the decks): a big round main button bottom centre (about 96 px) that starts a DJ set, a
 -- ring that closes in on it in time with the beat before each drop with a 4-3-2-1 count, the
 -- playing track's title and a small bar with its drops marked, "Perfect" / "Good" on a press, and
--- buttons for the track shop and leaving. Controllers/Decks feeds it every frame.
+-- buttons for the track shop and leaving. Controllers/Decks feeds it every frame. While a set runs, only the
+-- two side buttons stay, spread to the sides, and UI/SetUI's lanes take the bottom of the screen.
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local SetUI = require(script.Parent.SetUI)
 local Style = require(script.Parent.Style)
 
 local DecksUI = {}
@@ -16,6 +18,10 @@ local BUTTON_SHADOW = 5 -- room under the main button for its shadow
 local RING_GROWTH = 0.5 -- the ring is this many button sizes bigger per beat before the drop
 local BAR_WIDTH = 260
 local BOTTOM_WIDTH = 360
+local SIDE_BUTTON = 96 -- the Tracks and Leave buttons' width
+local SIDE_GAP = 8 -- between a side button and the DJ set's lanes
+local SIDE_HIGH = 72 -- px from the bottom of the screen's bottom frame to the top of the side buttons
+local SIDE_LOW = 48 -- the same during a DJ set: just above their shadow
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type View = {
@@ -30,6 +36,11 @@ export type View = {
 export type Handlers = { press: () -> (), leave: () -> (), tracks: () -> () }
 
 local gui: ScreenGui
+local bottom: Frame
+local bar: Frame
+local tracksButton: TextButton
+local leaveButton: TextButton
+local inSet = false
 local ring: Frame
 local ringStroke: UIStroke
 local mainButton: TextButton
@@ -51,7 +62,7 @@ function DecksUI.build(handlers: Handlers)
 	gui.Enabled = false
 	gui.DisplayOrder = 5
 
-	local bottom = Instance.new("Frame")
+	bottom = Instance.new("Frame")
 	bottom.Name = "Bottom"
 	bottom.AnchorPoint = Vector2.new(0.5, 1)
 	bottom.Position = UDim2.new(0.5, 0, 1, -6)
@@ -73,7 +84,7 @@ function DecksUI.build(handlers: Handlers)
 	title = Style.label(bottom, "Title", "", UDim2.fromOffset(BAR_WIDTH, 20), UDim2.fromOffset(side, 18))
 	Style.overGame(nextDrop)
 	Style.overGame(title)
-	local bar = Instance.new("Frame")
+	bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
 	bar.Position = UDim2.new(0.5, 0, 0, 46)
@@ -129,16 +140,47 @@ function DecksUI.build(handlers: Handlers)
 	gradeLabel.TextStrokeTransparency = 1
 
 	-- Side buttons
-	local tracks = Style.button(bottom, "Tracks", "Tracks", UDim2.fromOffset(96, 44), UDim2.new(0, 0, 1, -72))
-	tracks.Activated:Connect(handlers.tracks)
-	local leave = Style.button(bottom, "Leave", "Leave", UDim2.fromOffset(96, 44), UDim2.new(1, -96, 1, -72))
-	leave.Activated:Connect(handlers.leave)
+	tracksButton =
+		Style.button(bottom, "Tracks", "Tracks", UDim2.fromOffset(SIDE_BUTTON, 44), UDim2.new(0, 0, 1, -SIDE_HIGH))
+	tracksButton.Activated:Connect(handlers.tracks)
+	leaveButton = Style.button(
+		bottom,
+		"Leave",
+		"Leave",
+		UDim2.fromOffset(SIDE_BUTTON, 44),
+		UDim2.new(1, -SIDE_BUTTON, 1, -SIDE_HIGH)
+	)
+	leaveButton.Activated:Connect(handlers.leave)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
 function DecksUI.show(visible: boolean)
 	gui.Enabled = visible
+end
+
+-- While a set runs: the main button, its ring and the track bar make room for the lanes, and the side
+-- buttons move out beside them.
+function DecksUI.setPlaying(playing: boolean)
+	if playing == inSet then
+		return
+	end
+	inSet = playing
+	mainButton.Visible = not playing
+	title.Visible = not playing
+	nextDrop.Visible = not playing
+	bar.Visible = not playing
+	gradeLabel.Visible = not playing
+	if playing then
+		ring.Visible = false
+	end
+	-- Just outside the lanes and down at the bottom edge: higher up, Leave met the shop's cart button on a
+	-- small phone (UI/UiChecker).
+	local width = SetUI.LANES_WIDTH + 2 * (SIDE_BUTTON + SIDE_GAP)
+	bottom.Size = UDim2.fromOffset(if playing then width else BOTTOM_WIDTH, BUTTON + 60)
+	local high = if playing then SIDE_LOW else SIDE_HIGH
+	tracksButton.Position = UDim2.new(0, 0, 1, -high)
+	leaveButton.Position = UDim2.new(1, -SIDE_BUTTON, 1, -high)
 end
 
 local function placeDrops(drops: { number })
@@ -167,7 +209,9 @@ function DecksUI.update(view: View)
 	buttonScale.Scale = 1 + 0.05 * view.kick
 
 	local beats = view.beatsToDrop
-	if beats and beats > 0 then
+	if inSet then
+		ring.Visible = false
+	elseif beats and beats > 0 then
 		ring.Visible = true
 		local size = BUTTON * (1 + beats * RING_GROWTH)
 		ring.Size = UDim2.fromOffset(size, size)

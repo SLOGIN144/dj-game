@@ -192,7 +192,7 @@ function Decks.start()
 		onStart(player, refused)
 	end)
 	Guard.handle("SetHits", {
-		rate = { burst = 8, perSecond = 6 },
+		rate = { burst = 6, perSecond = 4 }, -- about 2x the honest client's 2 reports a second
 		args = { Validate.number(1, 2 ^ 30), Validate.number(1, 1000), Validate.numbers(MAX_REPORT, -10, 10) },
 	}, function(player, seed: number, from: number, errors: { number })
 		onHits(player, seed, from, errors, hit)

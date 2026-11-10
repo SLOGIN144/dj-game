@@ -184,6 +184,10 @@ function DjBoard.close()
 	gui.Enabled = false
 end
 
+function DjBoard.isOpen(): boolean
+	return gui ~= nil and gui.Enabled
+end
+
 function DjBoard.start()
 	gui = Style.screen("DjBoard")
 	gui.Enabled = false

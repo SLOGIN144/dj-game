@@ -20,6 +20,8 @@ local SLIDERS: { { key: string, label: string } } = {
 
 type Slider = { draw: (number) -> () }
 
+local shownPanel: Frame? = nil
+
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	local name =
 		Style.label(parent, key .. "Label", text, UDim2.new(0.36, -24, 0, 22), UDim2.fromOffset(16, y), Style.TEXT)
@@ -96,6 +98,11 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	return { draw = draw }
 end
 
+function SettingsPanel.isOpen(): boolean
+	local panel = shownPanel
+	return panel ~= nil and panel.Visible
+end
+
 function SettingsPanel.start()
 	local gui = Style.screen("Settings")
 	gui.DisplayOrder = 12
@@ -112,6 +119,7 @@ function SettingsPanel.start()
 		true
 	)
 	panel.Visible = false
+	shownPanel = panel
 	Style.label(panel, "Title", "Settings", UDim2.new(1, -84, 0, 26), UDim2.fromOffset(16, 18)).TextXAlignment =
 		Enum.TextXAlignment.Left
 	local close = Style.closeButton(panel)

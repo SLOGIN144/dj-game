@@ -22,7 +22,7 @@ local SCREENS = {
 }
 
 -- The screens to check, whether they're open now or not.
-local GUIS = { "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks" }
+local GUIS = { "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks", "Set" }
 -- Panels that cover the screen on purpose, so what's under them doesn't count as touching.
 local MODAL = { Panel = true, Reveal = true }
 local function dim(value: UDim2): UiLayout.Dim

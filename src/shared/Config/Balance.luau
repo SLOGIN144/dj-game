@@ -87,6 +87,35 @@ Balance.Boost = {
 	decksRange = 8, -- studs from the DJ spot within which the owner counts as at the decks
 }
 
+-- The DJ set (docs/superpowers/specs/2026-11-10-dj-set-design.md). First numbers, to tune after Filip's playtest.
+Balance.Set = {
+	perfectWindow = 0.09, -- seconds either side of a note; wider than Balance.Timing, there's no latency calibration yet
+	goodWindow = 0.2,
+	filterPerfect = 0.12, -- how far the filter may be from its target (0..1) on a tick
+	filterGood = 0.25,
+	-- The combo that steps the multiplier up to x2, x3, ... x10. The equipped deck sets the highest step.
+	steps = { 8, 16, 26, 38, 52, 68, 86, 106, 124 },
+	baseMaxMultiplier = 4, -- the highest multiplier without a better deck
+	goodValue = 0.7, -- a Good note scores this share of a Perfect one
+	dropWeight = 5, -- the drop note counts as this many notes
+	leadInBeats = 4, -- beats after the press before the first note
+	warmBeats = 32, -- the mix starts on the first phrase at least this many beats after the press
+	warmEvery = 2, -- warm-up notes fall on every this-many-th beat
+	peakBeats = 96, -- beats of notes after the drop
+	offbeatOneIn = 4, -- in the peak, one beat in this many gets an extra note on its half beat
+	minLeadBeats = 8, -- a set can't start when the current track mixes out sooner than this
+	minNotes = 140, -- every chart has at least this many notes (so the x10 step fits)
+	reportSeconds = 0.5, -- the client reports its judged notes at least this often
+	settleSeconds = 1.5, -- the server ends a set this long after its last note
+	starShares = { 0.15, 0.4, 0.75 }, -- the share of the best possible score for 1, 2 and 3 stars
+	hype = { -- the income multiplier after a set, by stars
+		{ multiplier = 1.5, seconds = 150 },
+		{ multiplier = 2, seconds = 150 },
+		{ multiplier = 3, seconds = 150 },
+	},
+	tipSeconds = { 10, 25, 45 }, -- the tip burst after a set, in seconds of the floor's built income, by stars
+}
+
 Balance.Tracks = {
 	bonusPerTrack = 0.05, -- each track bought in the shop adds this share to the plot's income, for good
 }

@@ -21,7 +21,7 @@ can't be failed, and feeds the tycoon loop instead of replacing it.
 
 1. Direction: a hype multiplier the player raises by DJing (over "guests with character" and "nights as rounds").
 2. The hands: **a mix of pads on the beat and DJ moves** (filter, crossfader).
-3. Length: **a short set that follows the real track**, about 60–90 s, ending in a star rating. Then another set,
+3. Length: **a short set that follows the real track**, about 75–85 s, ending in a star rating. Then another set,
    or back to the door and the shop.
 4. Not too hard: wide timing windows, a miss never ends a set.
 
@@ -36,7 +36,7 @@ every phase lines up with what is heard.
 | 1 | Warm-up | ~16 beats, until the blend starts | hits notes on 4 pads | the current track plays on |
 | 2 | Build-up | the blend (`Balance.Transition.blendBars`, 8 bars) | holds and drags the filter after a rising target, then slides the crossfader | the next track blends in; the filter is really heard |
 | 3 | Drop | one beat | hits one big note | the incoming track's drop lands |
-| 4 | Peak | 32–64 beats after the drop | hits denser notes; the highest combos happen here | the new track plays from its drop |
+| 4 | Peak | 96 beats after the drop | hits denser notes; the highest combos happen here | the new track plays from its drop |
 | 5 | Rating | a few seconds | reads the result | plays on |
 
 - **Pads:** D F J K on a keyboard, 4 large buttons on touch, the 4 face buttons on a gamepad.
@@ -65,8 +65,7 @@ every phase lines up with what is heard.
 
 ## Reward
 
-- **Score** = hits weighted by the multiplier they were made at, as a share of the best possible score. Stars:
-  1 for finishing, 2 and 3 at score thresholds.
+- **Score** = hits weighted by the multiplier they were made at, as a share of the best possible score. Stars: 1, 2 and 3 at score thresholds (first numbers: 15%, 40%, 75%). A set below the first threshold earns no star, no hype and no tip, so pressing E and walking away is worth nothing.
 - **Hype:** after the set the plot's income is multiplied for a few minutes by the stars earned (first numbers:
   ×1.5 / ×2 / ×3 for 150 s with a basic deck; a better deck's higher top step adds to it). A new set replaces a weaker hype and never stacks, the rule `Economy/Boost` already
   has. This **replaces today's single drop press**; the photographer event that waits for a caught drop then
@@ -142,8 +141,8 @@ Rules stay pure modules with specs; all numbers in a new `Balance.Set`; remote n
   same chart from the same seed and rejects a result with more hits than notes, hits outside a note's window
   (with `lagAllowance` and `clockSlack`, as the drop press does), or a set that wasn't started. The reward comes
   from the server's own scoring of the accepted hits.
-- **The filter is audible** through the new Audio API (an `AudioFilter` on the plot's mix), checked against the
-  docs before use. It is local to each listener, driven by a plot attribute so visitors hear it too.
+- **The filter is audible to the owner** through the new Audio API (an `AudioFilter` on the owner's own mix), checked against the
+  docs before use. Visitors don't hear it in this version (that would need the filter position streamed through the server).
 - **UI** with the `roblox-ui` skill: depth stack through `Style.luau`, generated icons, the 4 screen sizes in the
   checker. Pads sit within thumb reach on a small phone.
 

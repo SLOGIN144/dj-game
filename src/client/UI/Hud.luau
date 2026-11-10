@@ -34,6 +34,12 @@ local MISSED: { [string]: string } = {
 
 local gui: ScreenGui
 local floating = 0 -- floats on screen right now, so new ones stack under them
+-- While the owner plays a DJ set the star DJ line and the event banner stay hidden: on a phone they would sit
+-- over the lanes (Hud.setHidden).
+local held = false
+local starSetPanel: Frame? = nil
+local noticePanel: Frame? = nil
+local noticeActive = false
 
 local function number(value: unknown): number
 	return if typeof(value) == "number" then value else 0
@@ -55,6 +61,23 @@ function Hud.float(text: string, colour: Color3, position: UDim2?)
 		popup:Destroy()
 	end)
 	tween:Play()
+end
+
+-- Hides the star DJ line and the event banner while the owner plays a DJ set (Controllers/SetPlay), and
+-- brings them back after; the cash and the hype stay.
+function Hud.setHidden(hide: boolean)
+	held = hide
+	local starSet, notice = starSetPanel, noticePanel
+	if starSet then
+		Style.hold(starSet, hide)
+		if hide then
+			starSet.Visible = false -- the refresh shows it again when it's released
+		end
+	end
+	if notice then
+		Style.hold(notice, hide)
+		notice.Visible = noticeActive and not hide
+	end
 end
 
 -- The HUD's ScreenGui, for other panels that sit in it.
@@ -102,6 +125,7 @@ function Hud.start()
 	starLimit.Parent = starSet
 	local starStroke = Style.outline(starSet, Style.GOLD)
 	starSet.Visible = false
+	starSetPanel = starSet
 	local starText = Style.label(starSet, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
 	local noticeText: TextLabel
 	local noticeBase = ""
@@ -134,7 +158,7 @@ function Hud.start()
 		local djId = if plot then plot:GetAttribute("StarDj") else nil
 		local dj = if typeof(djId) == "string" then Booking.find(djId) else nil
 		local setLeft = if plot then number(plot:GetAttribute("StarDjEndsAt")) - workspace:GetServerTimeNow() else 0
-		starSet.Visible = dj ~= nil and setLeft > 0
+		starSet.Visible = not held and dj ~= nil and setLeft > 0
 		if dj and starSet.Visible then
 			starText.Text = string.format(
 				"%s  x%s  %d:%02d",
@@ -159,6 +183,8 @@ function Hud.start()
 	noticeLimit.Parent = notice
 	Style.outline(notice, Style.WARN)
 	notice.Visible = false
+	noticePanel = notice
+	Hud.setHidden(held)
 	noticeText = Style.label(notice, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.WARN)
 	noticeText.TextWrapped = true
 	Remotes.event("EventNotice").OnClientEvent
@@ -170,10 +196,12 @@ function Hud.start()
 				noticeBase = NOTICES[kind]
 				noticeText.Text = noticeBase
 				noticeEndsAt = if typeof(seconds) == "number" and seconds > 0 then os.clock() + seconds else nil
-				notice.Visible = true
+				noticeActive = true
+				notice.Visible = not held
 				Sfx.play(if kind == "speaker" then "speakerBlow" elseif kind == "vip" then "vip" else "notice")
 				return
 			end
+			noticeActive = false
 			notice.Visible = false
 			noticeEndsAt = nil
 			local paid = typeof(tip) == "number" and tip > 0

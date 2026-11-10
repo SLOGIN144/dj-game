@@ -332,6 +332,12 @@ function Style.subtitle(panel: Instance, text: string): TextLabel
 	return label
 end
 
+-- Marks a ScreenGui or a screen-level frame as held hidden for now (e.g. during a DJ set), so UI/UiChecker
+-- leaves it out: it can't show until it's released. The owner hides it itself.
+function Style.hold(instance: Instance, held: boolean)
+	instance:SetAttribute("UiHeld", if held then true else nil)
+end
+
 -- Marks a frame whose children are one drawing (a slider, an icon), for UI/UiChecker.
 function Style.graphic(frame: GuiObject)
 	frame:SetAttribute("UiGraphic", true)

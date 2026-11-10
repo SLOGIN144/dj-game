@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local GoalTracker = require(script.Parent.Parent.UI.GoalTracker)
+local Hud = require(script.Parent.Parent.UI.Hud)
 local OwnPlot = require(script.Parent.OwnPlot)
 local PlotMixes = require(script.Parent.PlotMixes)
 local PlotMusic = require(script.Parent.PlotMusic)
@@ -109,9 +111,17 @@ function SetPlay.press(lane: number)
 	SetUI.stray(lane) -- a press on nothing: no penalty
 end
 
+-- The goal tracker and the HUD's star DJ and event lines would cover the lanes on a small phone.
+local function clearScreen(clear: boolean)
+	Hud.setHidden(clear)
+	GoalTracker.setHidden(clear)
+end
+
+-- Every way a set ends comes here: its last note, walking away, dying (the server clears "Set").
 local function stop()
 	chart, score, setText = nil, nil, nil
 	SetUI.stop()
+	clearScreen(false)
 end
 
 local function begin(text: string): boolean
@@ -133,6 +143,7 @@ local function begin(text: string): boolean
 	score = SetScore.new(S.baseMaxMultiplier)
 	results, applied, outbox, outboxFrom, lastSent = {}, 0, {}, 1, os.clock()
 	SetUI.begin(chart :: SetChart.Chart)
+	clearScreen(true)
 	return true
 end
 

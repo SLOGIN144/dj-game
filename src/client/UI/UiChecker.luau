@@ -93,9 +93,10 @@ local function report()
 	local roots: { UiLayout.Node } = {}
 	for _, name in GUIS do
 		local gui = playerGui:FindFirstChild(name)
-		if gui then
+		-- Held hidden for now (Style.hold): it can't show until it's released.
+		if gui and gui:GetAttribute("UiHeld") ~= true then
 			for _, child in gui:GetChildren() do
-				if child:IsA("GuiObject") and child.Name ~= "Float" then
+				if child:IsA("GuiObject") and child.Name ~= "Float" and child:GetAttribute("UiHeld") ~= true then
 					table.insert(roots, snapshot(child, true))
 				end
 			end

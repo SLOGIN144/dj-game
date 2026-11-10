@@ -24,6 +24,8 @@ local MAX_WIDTH = 280
 local FADE_AFTER = 8 -- seconds the "all done" tracker stays before fading
 
 local player = Players.LocalPlayer
+local goalsGui: ScreenGui? = nil
+local hidden = false -- while the owner plays a DJ set: the tracker would cover the lanes on a phone
 
 local function doneSet(): { [string]: boolean }
 	local set = {}
@@ -145,9 +147,21 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 	return panel, update
 end
 
+-- Hides the tracker while the owner plays a DJ set (Controllers/SetPlay), and brings it back after.
+function GoalTracker.setHidden(hide: boolean)
+	hidden = hide
+	local gui = goalsGui
+	if gui then
+		gui.Enabled = not hide
+		Style.hold(gui, hide)
+	end
+end
+
 function GoalTracker.start()
 	local gui = Style.screen("Goals")
 	gui.DisplayOrder = 3
+	goalsGui = gui
+	GoalTracker.setHidden(hidden)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local plot = OwnPlot.wait()

@@ -21,6 +21,8 @@ breaks, add the rule and the reason here in the same commit as the fix, so no se
 - **Seated guests clipped into each other** (seen 2026-11-08): the seats were 2.6 studs apart along the blockout couch, but a guest with its arms out is 4 wide, and the imported lounges differ from the blockout (the garage has six tyres round a table). Seats now come from the model that's really built: parts named `Seat<key>` with their `Back<key>` (Util/Seats), cushions in one row joined into a bench, `Balance.Guests.seatWidth` apart. An imported lounge must keep those names.
 - **ProximityPrompts only show when their part is on screen,** and E only works once the prompt's UI has shown (about 2 s after arriving). A stuck camera looks like a broken prompt.
 
+- **`tools/cloud/simulate.luau` still fires `DropPress`,** which the DJ set removed (2026-11-10); rewrite it with the rest of the simulation (it is already broken since the old street went).
+
 ## Testing through the Studio MCP
 
 - **`execute_luau` can't fire remotes or require game modules** (Network capability). Drive the game with `user_keyboard_input` and `user_mouse_input`.

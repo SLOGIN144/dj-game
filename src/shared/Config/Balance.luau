@@ -77,13 +77,10 @@ Balance.Pricing = {
 	} :: { [string]: { minutes: number, incomeGrowth: number, startIncome: number? } },
 }
 
--- The drop bonus at the decks. A new boost replaces a weaker one; boosts never stack.
+-- Shared by the decks and the DJ set: how far a client's clock and messages may be off, and where the decks are.
 Balance.Boost = {
-	perfect = { multiplier = 2, seconds = 30 },
-	good = { multiplier = 1.5, seconds = 20 },
 	lagAllowance = 0.4, -- seconds the server allows between a press and its message arriving
 	clockSlack = 0.15, -- a client's copy of the server clock may run this far ahead
-	pressWindow = 0.5, -- seconds either side of a drop within which a press is for that drop
 	decksRange = 8, -- studs from the DJ spot within which the owner counts as at the decks
 }
 

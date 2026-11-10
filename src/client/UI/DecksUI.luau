@@ -1,5 +1,5 @@
 --!strict
--- The decks screen (GDD: at the decks): a big round main button bottom centre (about 96 px), a
+-- The decks screen (GDD: at the decks): a big round main button bottom centre (about 96 px) that starts a DJ set, a
 -- ring that closes in on it in time with the beat before each drop with a 4-3-2-1 count, the
 -- playing track's title and a small bar with its drops marked, "Perfect" / "Good" on a press, and
 -- buttons for the track shop and leaving. Controllers/Decks feeds it every frame.
@@ -110,7 +110,7 @@ function DecksUI.build(handlers: Handlers)
 	Style.round(mainButton)
 	buttonScale = Instance.new("UIScale")
 	buttonScale.Parent = mainButton
-	count = Style.label(mainButton, "Count", "DROP", UDim2.fromScale(0.7, 0.4), UDim2.fromScale(0.15, 0.3))
+	count = Style.label(mainButton, "Count", "PLAY", UDim2.fromScale(0.7, 0.4), UDim2.fromScale(0.15, 0.3))
 	mainButton.Activated:Connect(handlers.press)
 
 	ring = Instance.new("Frame")
@@ -178,7 +178,7 @@ function DecksUI.update(view: View)
 		count.Text = "NOW!"
 	else
 		ring.Visible = false
-		count.Text = "DROP"
+		count.Text = "PLAY"
 	end
 
 	local seconds = view.secondsToDrop

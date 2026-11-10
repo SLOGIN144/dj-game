@@ -8,8 +8,11 @@ local RunService = game:GetService("RunService")
 
 local NAMES = {
 	"Collected", -- server -> owner: cash collected from the register
-	"DropPress", -- client -> server: the owner pressed for a drop at the decks
-	"DropResult", -- server -> owner: the press's grade and boost
+	"SetStart", -- client -> server: the owner starts a DJ set at the decks
+	"SetHits", -- client -> server: judged notes of the running set, in order (first note's number, their errors)
+	"SetLeave", -- client -> server: the owner ends the set early
+	"SetResult", -- server -> owner: the set's stars, score share, top multiplier, tip and hype
+	"SetRefused", -- server -> owner: a set couldn't start right now
 	"DropHit", -- server -> everyone: a plot caught a drop (confetti, cheer, light blast)
 	"BuyTrack", -- client -> server: buy a track in the shop
 	"TrackResult", -- server -> buyer: whether it worked

@@ -1,10 +1,9 @@
 --!strict
 -- The owner's side of the decks (GDD: drop bonus). A "Play" ProximityPrompt on the plot's decks
 -- item, made on this client so only the owner sees it, puts the player at the decks: the camera
--- moves to the decks shot and the main button appears. Space, a click or a tap on the button
--- presses; the press is judged by the heard audio (TimingJudge) and sent to the server, which
--- checks it and grants the boost. E (the prompt, now "Leave"), the Leave button or walking away
--- leaves. Away from the decks, drops still fire the lights but give no boost.
+-- moves to the decks shot and the main button appears. Space, a click or a tap on the button asks
+-- the server to start a DJ set (Services/Decks). E (the prompt, now "Leave"), the Leave button or
+-- walking away leaves. Away from the decks, drops still fire the lights but give no hype.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -13,16 +12,13 @@ local RunService = game:GetService("RunService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
-local Boost = require(ReplicatedStorage.Shared.Economy.Boost)
 local Camera = require(script.Parent.Camera)
 local DecksUI = require(script.Parent.Parent.UI.DecksUI)
 local MixTimeline = require(ReplicatedStorage.Shared.Music.MixTimeline)
 local OwnPlot = require(script.Parent.OwnPlot)
 local PlotMixes = require(script.Parent.PlotMixes)
-local PlotMusic = require(script.Parent.PlotMusic)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local TimingJudge = require(ReplicatedStorage.Shared.Music.TimingJudge)
 local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 local Types = require(ReplicatedStorage.Shared.Types)
 
@@ -36,7 +32,6 @@ local player = Players.LocalPlayer
 local plot: Model? = nil
 local prompt: ProximityPrompt? = nil
 local playing = false
-local pressed: { [string]: boolean } = {} -- drops already pressed for
 local lastShaken = -math.huge -- the drop time the camera last shook for
 local openTracks: () -> () = function() end
 
@@ -51,33 +46,15 @@ local function rootPart(): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
-local function press()
-	if not playing or not plot then
-		return
+local function startSet()
+	if playing and plot and plot:GetAttribute("Set") == nil then
+		Remotes.event("SetStart"):FireServer()
 	end
-	local entry = PlotMixes.get(plot)
-	if not entry then
-		return
-	end
-	local drop, offset = MixTimeline.nearestDrop(entry.drops, PlotMixes.now())
-	if not drop or math.abs(offset) > Balance.Boost.pressWindow then
-		return -- not near a drop: nothing happens, and no penalty
-	end
-	local key = Boost.dropKey(drop)
-	if pressed[key] then
-		return
-	end
-	pressed[key] = true
-	-- Judge by what the player hears when their decks are playing this plot.
-	local heard = if PlotMusic.listening() == plot then PlotMusic.heardOffset(drop.n, drop.beat) else nil
-	local judged = heard or offset
-	DecksUI.grade(TimingJudge.grade(judged))
-	Remotes.event("DropPress"):FireServer(drop.time + judged)
 end
 
 local function onAction(_: string, state: Enum.UserInputState, _: InputObject): Enum.ContextActionResult
 	if state == Enum.UserInputState.Begin then
-		press()
+		startSet()
 	end
 	return Enum.ContextActionResult.Sink -- Space doesn't jump at the decks
 end
@@ -242,18 +219,12 @@ end
 
 function Decks.start()
 	DecksUI.build({
-		press = press,
+		press = startSet,
 		leave = leave,
 		tracks = function()
 			openTracks()
 		end,
 	})
-
-	Remotes.event("DropResult").OnClientEvent:Connect(function(grade: unknown, multiplier: unknown)
-		if typeof(grade) == "string" and grade ~= "miss" and typeof(multiplier) == "number" then
-			Camera.shake(if grade == "perfect" then 1 else 0.6)
-		end
-	end)
 
 	player.CharacterRemoving:Connect(leave)
 	RunService.RenderStepped:Connect(update)

@@ -1,10 +1,10 @@
 --!strict
--- The decks and the drop bonus on the server. The owner's client judges a press and sends when it
--- happened; the server checks it against the plot's own planned drops (Economy/Boost.judgePress):
--- only the plot's owner, standing at its decks, once per drop, with the grade worked out from the
--- press time. A Perfect or Good press starts a boost (it replaces a weaker one, never stacks), and
--- everyone sees the payoff through DropHit. Boosts are mirrored on the plot as "Boost" and
--- "BoostEndsAt" for the HUD, lights and guests.
+-- DJ sets on the server (docs/superpowers/specs/2026-11-10-dj-set-design.md). The owner starts a set at their
+-- decks; the server brings the next transition forward (Services/Music), builds the set's notes from it
+-- (Music/SetChart) and publishes the seed on the plot as "Set", from which the owner's client builds the same
+-- notes. The client judges each note and reports them in order; the server grades every report itself, checks it
+-- against its own clock, and keeps the score (Music/SetScore). "SetMultiplier" and "SetCombo" on the plot drive
+-- the club's reaction on every client. At the end the stars give the hype ("Boost", "BoostEndsAt") and a tip.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,18 +18,27 @@ local Music = require(script.Parent.Music)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SetChart = require(ReplicatedStorage.Shared.Music.SetChart)
+local SetScore = require(ReplicatedStorage.Shared.Music.SetScore)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
-local TimingJudge = require(ReplicatedStorage.Shared.Music.TimingJudge)
 local Validate = require(ReplicatedStorage.Shared.Util.Validate)
 
 local Decks = {}
 
--- Fires (state, grade) when an owner catches a drop with a Perfect or Good press.
+-- Fires (state, grade) when an owner hits a set's drop Perfect or Good.
 Decks.caught = Signal.new()
 
-local EXPIRY_CHECK = 0.25
+local CHECK = 0.25 -- seconds between checks for ended sets and expired hype
+local MAX_REPORT = 16 -- notes in one SetHits message
 
-local usedDrops: { [Player]: { [string]: boolean } } = {}
+type Run = {
+	chart: SetChart.Chart,
+	score: SetScore.State,
+	best: number, -- the best possible score of the chart
+	pointer: number, -- the next note to be judged
+}
+
+local runs: { [Player]: Run } = {}
 
 -- Whether the owner stands at their plot's decks, and has bought them.
 local function atDecks(state: PlayerState.State): boolean
@@ -47,75 +56,170 @@ local function atDecks(state: PlayerState.State): boolean
 	return Vector2.new(offset.X, offset.Z).Magnitude <= Balance.Boost.decksRange
 end
 
-local function publish(state: PlayerState.State)
+local function publishBoost(state: PlayerState.State)
 	local boost = state.boost
 	state.plot:SetAttribute("Boost", if boost then boost.multiplier else nil)
 	state.plot:SetAttribute("BoostEndsAt", if boost then boost.endsAt else nil)
 end
 
-local function onPress(player: Player, pressTime: unknown, result: RemoteEvent, hit: RemoteEvent)
-	if typeof(pressTime) ~= "number" or pressTime ~= pressTime then
-		return
-	end
-	local state = PlayerState.get(player)
-	if not state then
-		return
-	end
-	if not atDecks(state) or state.starDj then
-		return -- away from the decks, or a star DJ is playing them
-	end
+local function publishRun(state: PlayerState.State, run: Run?)
+	state.plot:SetAttribute("SetMultiplier", if run then run.score.multiplier else nil)
+	state.plot:SetAttribute("SetCombo", if run then run.score.combo else nil)
+end
 
-	local now = workspace:GetServerTimeNow()
-	local used = usedDrops[player] or {}
-	usedDrops[player] = used
-	local grade: TimingJudge.Grade = Boost.judgePress(Music.drops(state.plot), pressTime, now, used)
-	if grade ~= "miss" then
-		state.boost = Boost.combine(state.boost, Boost.forGrade(grade, now), now)
+-- Applies the next note of the run with `grade`.
+local function judge(state: PlayerState.State, run: Run, grade: SetScore.Grade, hit: RemoteEvent)
+	local note = run.chart.notes[run.pointer]
+	run.pointer += 1
+	SetScore.apply(run.score, grade, note.weight)
+	if note.kind == "drop" and grade ~= "miss" then
 		if grade == "perfect" then
 			state.stats.perfectDrops += 1
 		else
 			state.stats.goodDrops += 1
 		end
-		publish(state)
-		PlayerState.updateIncome(state)
 		hit:FireAllClients(state.plot, grade)
 		Decks.caught:fire(state, grade)
 	end
+end
+
+local function finish(player: Player, result: RemoteEvent, hit: RemoteEvent)
+	local run = runs[player]
+	local state = PlayerState.get(player)
+	runs[player] = nil
+	if not run or not state then
+		return
+	end
+	while run.pointer <= #run.chart.notes do
+		judge(state, run, "miss", hit)
+	end
+	local now = workspace:GetServerTimeNow()
+	local stars = SetScore.stars(run.score.score, run.best)
+	local tip = 0
+	if stars > 0 then
+		state.boost = Boost.combine(state.boost, Boost.forStars(stars, now), now)
+		tip = math.floor(state.baseIncome * Balance.Set.tipSeconds[stars] + 0.5)
+		PlayerState.earn(state, tip)
+		publishBoost(state)
+		PlayerState.updateIncome(state)
+	end
+	state.plot:SetAttribute("Set", nil)
+	publishRun(state, nil)
 	local boost = state.boost
-	result:FireClient(player, grade, if boost then boost.multiplier else 1, if boost then boost.endsAt else 0)
+	result:FireClient(
+		player,
+		stars,
+		if run.best > 0 then run.score.score / run.best else 0,
+		run.score.top,
+		tip,
+		if boost then boost.multiplier else 1
+	)
+end
+
+local function onStart(player: Player, refused: RemoteEvent)
+	local state = PlayerState.get(player)
+	if not state or runs[player] then
+		return
+	end
+	if not atDecks(state) or state.starDj then
+		return -- away from the decks, or a star DJ is playing them
+	end
+	local time = math.round(workspace:GetServerTimeNow() * 1000) / 1000 -- to the millisecond, as the plan's times are
+	local a, aTrack, b, bTrack = Music.mixNow(state.plot, time)
+	if not a or not aTrack or not b or not bTrack then
+		refused:FireClient(player)
+		return
+	end
+	local seed = Random.new():NextInteger(1, 2 ^ 30)
+	local chart = SetChart.build(a, aTrack, b, bTrack, time, seed)
+	local weights = table.create(#chart.notes)
+	for index, note in chart.notes do
+		weights[index] = note.weight
+	end
+	local max = Balance.Set.baseMaxMultiplier
+	local run: Run = { chart = chart, score = SetScore.new(max), best = SetScore.best(weights, max), pointer = 1 }
+	runs[player] = run
+	publishRun(state, run)
+	-- "seed,time,outgoing segment,incoming segment": with the plot's MixPlan, all a client needs for the notes.
+	state.plot:SetAttribute("Set", string.format("%d,%.3f,%d,%d", seed, time, a.n, b.n))
+end
+
+-- A report: the notes from number `from` on, each with its error (SetScore.MISS for a missed one).
+local function onHits(player: Player, from: number, errors: { number }, hit: RemoteEvent)
+	local run = runs[player]
+	local state = PlayerState.get(player)
+	if not run or not state or from ~= math.floor(from) or from < run.pointer then
+		return
+	end
+	local notes = run.chart.notes
+	if from + #errors - 1 > #notes then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	while run.pointer < from do
+		judge(state, run, "miss", hit) -- notes the client skipped
+	end
+	for _, err in errors do
+		local note = notes[run.pointer]
+		local grade = SetScore.grade(note.kind, err)
+		if grade ~= "miss" and not SetScore.onTime(note.time, now) then
+			grade = "miss" -- reported before it could be played, or far too late
+		end
+		judge(state, run, grade, hit)
+	end
+	publishRun(state, run)
+end
+
+-- Whether the player is playing a set right now (the door is kind to them, Services/Door).
+function Decks.inSet(player: Player): boolean
+	return runs[player] ~= nil
 end
 
 function Decks.start()
-	local result = Remotes.event("DropResult")
+	local result = Remotes.event("SetResult")
+	local refused = Remotes.event("SetRefused")
 	local hit = Remotes.event("DropHit")
-	Guard.handle("DropPress", {
-		rate = { burst = 2, perSecond = 5 },
-		args = { Validate.number(0, 1e11) }, -- a server time (workspace:GetServerTimeNow())
-	}, function(player, pressTime: number)
-		onPress(player, pressTime, result, hit)
+
+	Guard.handle("SetStart", { rate = { burst = 2, perSecond = 0.5 }, args = {} }, function(player)
+		onStart(player, refused)
+	end)
+	Guard.handle("SetHits", {
+		rate = { burst = 8, perSecond = 6 },
+		args = { Validate.number(1, 1000), Validate.numbers(MAX_REPORT, -10, 10) },
+	}, function(player, from: number, errors: { number })
+		onHits(player, from, errors, hit)
+	end)
+	Guard.handle("SetLeave", { rate = { burst = 2, perSecond = 1 }, args = {} }, function(player)
+		finish(player, result, hit)
 	end)
 
-	-- Ends boosts when their time is up.
+	-- Ends sets that are over or walked away from, and hype whose time is up.
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
-		if elapsed < EXPIRY_CHECK then
+		if elapsed < CHECK then
 			return
 		end
 		elapsed = 0
 		local now = workspace:GetServerTimeNow()
+		for player, run in runs do
+			local state = PlayerState.get(player)
+			if not state or not atDecks(state) or now > run.chart.endTime + Balance.Set.settleSeconds then
+				finish(player, result, hit)
+			end
+		end
 		for _, state in PlayerState.all() do
 			local boost = state.boost
 			if boost and boost.endsAt <= now then
 				state.boost = nil
-				publish(state)
+				publishBoost(state)
 				PlayerState.updateIncome(state)
 			end
 		end
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
-		usedDrops[player] = nil
+		runs[player] = nil
 	end)
 end
 

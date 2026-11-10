@@ -30,6 +30,17 @@ return {
 	end,
 
 	-- Validate
+	["a list of numbers is checked for length and every value"] = function()
+		local check = Validate.numbers(3, -1, 1)
+		T.equal(check({ 0.5, -1 }), true)
+		T.equal(check({}), false, "empty")
+		T.equal(check({ 0, 0, 0, 0 }), false, "too long")
+		T.equal(check({ 0, 2 }), false, "out of range")
+		T.equal(check({ 0, 0 / 0 }), false, "NaN")
+		T.equal(check({ a = 1 }), false, "not a list")
+		T.equal(check("no"), false)
+	end,
+
 	["numbers must be finite and in range"] = function()
 		local check = Validate.number(0, 1)
 		T.equal(check(0.5), true)

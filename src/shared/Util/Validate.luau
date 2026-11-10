@@ -29,6 +29,29 @@ function Validate.boolean(): Check
 	end
 end
 
+-- A list of 1 to `maxCount` finite numbers, each from `min` to `max`, and nothing else in the table.
+function Validate.numbers(maxCount: number, min: number, max: number): Check
+	local one = Validate.number(min, max)
+	return function(value)
+		if typeof(value) ~= "table" then
+			return false
+		end
+		local list = value :: { [any]: any }
+		local count = #list
+		if count < 1 or count > maxCount then
+			return false
+		end
+		local seen = 0
+		for key, item in list do
+			if typeof(key) ~= "number" or not one(item) then
+				return false
+			end
+			seen += 1
+		end
+		return seen == count
+	end
+end
+
 -- `check`, or nothing at all.
 function Validate.optional(check: Check): Check
 	return function(value)

@@ -60,7 +60,7 @@ Balance.Start = {
 -- startIncome × incomeGrowth, and saving for all of them takes about `minutes` of active play.
 -- Only the first location sets startIncome; later ones start from the previous one's end.
 Balance.Pricing = {
-	activeFactor = 1.3, -- active play (drops, events) earns this much more than idling
+	activeFactor = 2.2, -- active play (DJ sets, the door, events) earns this much more than idling; first number for the playtest
 	timeGrowth = 1.15, -- each button takes this much longer to save for than the one before
 	carryOver = 1.0, -- a location's free first item earns this share of the previous location's end income
 	locations = {

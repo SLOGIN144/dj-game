@@ -118,4 +118,16 @@ return {
 		T.equal(Door.fee("frat", 100), 100 * D.feeSeconds)
 		T.truthy(Door.fee("karaoke", 0) > Door.fee("frat", 0), "higher floors pay more")
 	end,
+
+	["holding the door keeps waiting guests from losing patience"] = function()
+		local door = Door.new(0)
+		Door.tick(door, D.arriveSeconds, 5)
+		T.equal(#door.queue, 1)
+		local arrived = door.queue[1].arrived
+		Door.hold(door, 30)
+		T.equal(door.queue[1].arrived, arrived + 30)
+		Door.tick(door, arrived + D.patienceSeconds + 1, 5)
+		T.equal(#door.queue >= 1, true, "still waiting: the 30 s didn't count")
+		T.equal(door.queue[1].id, 1, "the same guest, not a replacement")
+	end,
 }

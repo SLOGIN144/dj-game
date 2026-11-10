@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local DoorRules = require(ReplicatedStorage.Shared.Economy.Door)
+local Decks = require(script.Parent.Decks)
 local Economy = require(script.Parent.Economy)
 local PlayerState = require(script.Parent.PlayerState)
 local Progression = require(script.Parent.Progression)
@@ -127,6 +128,9 @@ function Door.start()
 		for player, state in PlayerState.all() do
 			local door = doors[player]
 			if door then
+				if Decks.inSet(player) then
+					DoorRules.hold(door, TICK)
+				end
 				DoorRules.tick(door, now, capacity(state))
 				publish(state, door)
 			end

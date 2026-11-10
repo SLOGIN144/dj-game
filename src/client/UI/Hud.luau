@@ -1,5 +1,5 @@
 --!strict
--- The HUD: cash and income per second in a panel at the top, the active drop boost or star DJ
+-- The HUD: cash and income per second in a panel at the top, the active hype or star DJ
 -- set with its timer under it, a banner while an event needs the player, and a floating "+$"
 -- when cash comes in. Values come from the server through Player attributes and the player's
 -- plot attributes.
@@ -107,7 +107,7 @@ function Hud.start()
 	local noticeBase = ""
 	local noticeEndsAt: number? = nil
 
-	-- The drop boost and how long it has left.
+	-- The hype and how long it has left.
 	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(170, 32), UDim2.new(0.5, 0, 0, 92), Vector2.new(0.5, 0))
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
@@ -128,7 +128,7 @@ function Hud.start()
 		local left = if plot then number(plot:GetAttribute("BoostEndsAt")) - workspace:GetServerTimeNow() else 0
 		boost.Visible = multiplier > 1 and left > 0
 		if boost.Visible then
-			boostText.Text = string.format("x%s BOOST  %ds", tostring(multiplier), math.ceil(left))
+			boostText.Text = string.format("x%s HYPE  %ds", tostring(multiplier), math.ceil(left))
 		end
 		-- A star DJ's guest set and how long it has left.
 		local djId = if plot then plot:GetAttribute("StarDj") else nil

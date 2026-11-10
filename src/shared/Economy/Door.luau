@@ -45,6 +45,13 @@ function Door.giveUpTimes(state: State): { number }
 	return times
 end
 
+-- Lets `seconds` pass without the waiting guests losing patience (the owner is playing a DJ set).
+function Door.hold(state: State, seconds: number)
+	for _, guest in state.queue do
+		guest.arrived += seconds
+	end
+end
+
 -- How a waiting guest feels with `secondsLeft` before they give up: calm, restless near the end, then angry.
 function Door.mood(secondsLeft: number): "calm" | "restless" | "angry"
 	if secondsLeft <= Balance.Door.angrySeconds then

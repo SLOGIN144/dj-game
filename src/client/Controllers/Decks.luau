@@ -89,7 +89,7 @@ local function bindPads()
 				SetPlay.hold(lane, false)
 			end
 			if menuOpen() then
-				return Enum.ContextActionResult.Pass -- a menu is open over the decks
+				return Enum.ContextActionResult.Sink -- a menu is open: no judging, and D doesn't walk the player off
 			end
 			if state == Enum.UserInputState.Begin then
 				SetPlay.press(lane)
@@ -187,6 +187,8 @@ local function attachPrompt(model: Instance)
 	newPrompt.ActionText = if playing then "Leave" else "Play"
 	newPrompt.ObjectText = "Decks"
 	newPrompt.KeyboardKeyCode = Enum.KeyCode.E
+	-- Not the default ButtonX: that is pad lane 1 (SetPlay.BUTTONS), so a pad press could trigger "Leave".
+	newPrompt.GamepadKeyCode = Enum.KeyCode.DPadDown
 	newPrompt.HoldDuration = 0
 	newPrompt.MaxActivationDistance = PROMPT_DISTANCE
 	newPrompt.RequiresLineOfSight = false
@@ -285,6 +287,7 @@ end
 -- their keys on then. Main.client sets this.
 function Decks.setMenuCheck(check: () -> boolean)
 	menuOpen = check
+	SetPlay.setMenuCheck(check) -- the on-screen pads too
 end
 
 function Decks.isPlaying(): boolean

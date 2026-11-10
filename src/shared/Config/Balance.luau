@@ -118,7 +118,8 @@ Balance.Set = {
 	-- left at rest (0) never scores.
 	filterFloor = 0.35,
 	filterLeadBeats = 4, -- beats at the start of the build-up with no filter tick, so there is time to grab the slider
-	filterHoldRise = 1.5, -- a held pad key raises the filter this fast (per second) until it reaches the target band
+	filterHoldRise = 1.5, -- a held pad key raises the filter this fast (per second), up to 1, with no stop at the target band: a held key must not track the target by itself, it has to be pulsed
+	filterFall = 0.9, -- a filter nobody holds (key up, pointer let go) falls this fast (per second), so it leaves the band within a second
 	-- The club's reaction to each multiplier step up (Controllers/SetCheers), the same for the owner and visitors.
 	-- `step` is the new multiplier (2, 3, 4); each step adds a layer and grows the ones before it (a tier ladder:
 	-- vault note "Reward Moments and Celebrations").

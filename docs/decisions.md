@@ -72,6 +72,7 @@ Design: `docs/superpowers/specs/2026-11-10-dj-set-design.md`. Built and checked 
 | 33 | **The set's first tuning numbers**: windows (perfect 0.09 s, good 0.2 s, filter 0.12 and 0.25), combo steps 8, 16, 26 ..., the filter floor 0.35 and 4 lead beats, the drop's weight 5, 96 peak beats, the hype and tip by stars, the club's reaction per step. | First numbers, to be tuned from a playtest by hand and ear. | `Balance.Set` |
 | 34 | **The goal tracker and the HUD lines are hidden during a set**, so the screen is clear on a small phone. | The notes, pads and sliders need the room. The star DJ and event lines are hidden too. | `Controllers/SetPlay` (`Hud.setHidden`, `GoalTracker.setHidden`) |
 | 35 | **The lanes stay during the build-up**: the filter slider beside them, the crossfader over them. | The drop note has to fall through the build-up. | `UI/SetUI` |
+| 36 | **The keyboard and gamepad filter has to be pulsed**: a held key raises it at 1.5 per second (`filterHoldRise`) with no stop at the target band, and a filter nobody holds falls at 0.9 per second (`filterFall`). Dragging with mouse or touch is unchanged. First numbers, for Filip to judge by hand. | A held key used to follow the target band exactly, so every tick was Perfect and a released filter stayed Good for seconds. | `Balance.Set`, `Controllers/SetPlay` |
 
 ## Polish added on top (tune freely)
 

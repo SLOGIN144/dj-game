@@ -87,3 +87,15 @@ to the fountain (`festoon.poleShift`).
 
 `open(p, 'w')` in `py` turns `\n` into `\r\n`, and StyLua then reports the whole file as changed. Pass
 `newline=''` (or run `sed -i 's/\r$//'` after) when a script rewrites a source file.
+
+## `Activated` fires on release; time-critical input listens to `InputBegan` (2026-11-10)
+
+`GuiButton.Activated` fires on mouse-up or finger-up, so a rhythm pad was judged late by the length of the
+press. Anything timing-critical (the set's pads) listens to `InputBegan` for `MouseButton1` and `Touch`
+instead, on an `Active` button. Every other button still uses `Activated`.
+
+## A touch release is matched to its own InputObject (2026-11-10)
+
+Matching an ended input to a held control by `UserInputType` made lifting any finger release both the
+filter and the crossfader knob. Each control keeps the `InputObject` that grabbed it, and a `Touch` ends it
+only when `input == held`; only `MouseButton1` matches by type (there is one mouse).

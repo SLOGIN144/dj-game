@@ -156,18 +156,21 @@ end
 local function onHits(player: Player, seed: number, from: number, errors: { number }, hit: RemoteEvent)
 	local run = runs[player]
 	local state = PlayerState.get(player)
-	if not run or not state or seed ~= run.seed or from ~= math.floor(from) or from < run.pointer then
+	if not run or not state or seed ~= run.seed then
 		return
 	end
+	-- Notes the Heartbeat already judged as overdue are skipped; the rest of the report still counts.
+	local start = SetScore.reportStart(run.pointer, from, #errors)
 	local notes = run.chart.notes
-	if from + #errors - 1 > #notes then
+	if not start or from + #errors - 1 > #notes then
 		return
 	end
 	local now = workspace:GetServerTimeNow()
 	while run.pointer < from do
 		judge(state, run, "miss", hit) -- notes the client skipped
 	end
-	for _, err in errors do
+	for index = start, #errors do
+		local err = errors[index]
 		local note = notes[run.pointer]
 		local grade = SetScore.grade(note.kind, err)
 		if grade ~= "miss" and not SetScore.onTime(note.time, now) then

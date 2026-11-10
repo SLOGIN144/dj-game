@@ -258,8 +258,17 @@ local function follows(held: InputObject?, input: InputObject): boolean
 		)
 end
 
+-- Whether `input` ending releases the control held by `held`. A finger is only released by its own InputObject
+-- (lifting another finger must not let go); the mouse button matches by type.
 local function ends(held: InputObject?, input: InputObject): boolean
-	return held ~= nil and (input == held or input.UserInputType == held.UserInputType)
+	if held == nil then
+		return false
+	end
+	if input == held then
+		return true
+	end
+	return held.UserInputType == Enum.UserInputType.MouseButton1
+		and input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
 local function filterAmount(y: number): number
@@ -456,8 +465,15 @@ local function buildPads(handlers: Handlers)
 			UDim2.fromOffset((lane - 1) * (PAD_WIDTH + GAP), 0),
 			"accent"
 		)
-		pad.Activated:Connect(function()
-			handlers.pad(lane)
+		-- A deliberate exception to "buttons use Activated": that fires on release, and a rhythm pad has to
+		-- react (and be judged) on the press. The pad is a TextButton, so it is Active and gets InputBegan.
+		pad.InputBegan:Connect(function(input)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				handlers.pad(lane)
+			end
 		end)
 		local flash = Instance.new("Frame")
 		flash.Name = "Flash"
@@ -620,17 +636,24 @@ function SetUI.begin(newChart: SetChart.Chart)
 
 	-- The build-up: when the crossfader's note is, and how long a beat is (filter ticks fall on every beat).
 	faderTime, faderJudgedAt, slideDone, dropDone, earlyAt = nil, nil, false, false, -math.huge
+	-- Always derived from this chart: from the filter ticks, else the first two peak notes, else half a second.
 	local lastTick: number? = nil
+	local tickGap: number? = nil
+	local peakTimes: { number } = {}
 	for _, note in newChart.notes do
 		if note.kind == "fader" then
 			faderTime = note.time
 		elseif note.kind == "filter" then
 			if lastTick and note.time > lastTick then
-				beatSeconds = note.time - lastTick
+				tickGap = note.time - lastTick
 			end
 			lastTick = note.time
+		elseif note.time >= newChart.dropTime and #peakTimes < 2 then
+			table.insert(peakTimes, note.time)
 		end
 	end
+	local peakGap = if #peakTimes == 2 and peakTimes[2] > peakTimes[1] then peakTimes[2] - peakTimes[1] else nil
+	beatSeconds = tickGap or peakGap or 0.5
 	releaseFilter()
 	releaseKnob()
 	placeKnob(0)

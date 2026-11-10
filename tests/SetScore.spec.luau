@@ -92,4 +92,13 @@ return {
 		T.equal(SetScore.overdue(100, bound), false)
 		T.equal(SetScore.overdue(100, bound + 0.01), true)
 	end,
+
+	["a report starts where the server's pointer is, skipping notes already judged"] = function()
+		T.equal(SetScore.reportStart(5, 5, 4), 1)
+		T.equal(SetScore.reportStart(5, 9, 4), 1) -- ahead: the caller misses the gap
+		T.equal(SetScore.reportStart(8, 5, 5), 4) -- 3 notes behind with 5 errors
+		T.equal(SetScore.reportStart(10, 5, 5), nil) -- entirely behind
+		T.equal(SetScore.reportStart(5, 2.5, 4), nil)
+		T.equal(SetScore.reportStart(5, 0, 4), nil)
+	end,
 }

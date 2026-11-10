@@ -93,6 +93,21 @@ function SetScore.apply(state: State, grade: Grade, weight: number): boolean
 	return stepped
 end
 
+-- Where in a report's `errors` the server starts reading. The report covers notes from..from+count-1; `pointer`
+-- is the next note the server has not judged (its Heartbeat may have judged the first ones overdue). Notes
+-- already judged are skipped; a report ahead of the pointer starts at 1 (the caller misses the gap). nil: the
+-- report is invalid (a non-integer or below-1 `from`) or has nothing new.
+function SetScore.reportStart(pointer: number, from: number, count: number): number?
+	if from ~= math.floor(from) or from < 1 then
+		return nil
+	end
+	if from >= pointer then
+		return 1
+	end
+	local start = pointer - from + 1
+	return if start <= count then start else nil
+end
+
 -- The score of hitting every note of these weights perfectly.
 function SetScore.best(weights: { number }, maxMultiplier: number): number
 	local state = SetScore.new(maxMultiplier)

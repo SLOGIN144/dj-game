@@ -49,6 +49,9 @@ local seed = 0 -- the running set's seed, from its fingerprint; names the set in
 local sweep = 0
 local dragging: number? = nil -- where the mouse or finger holds the slider
 local held: { [number]: boolean } = {} -- pad keys or buttons held down (the keyboard and gamepad way)
+local menuOpen: () -> boolean = function()
+	return false
+end
 local dropped = false
 
 local function segment(plan: { Types.MixSegment }, n: number): Types.MixSegment?
@@ -234,8 +237,8 @@ local function refresh()
 	end
 end
 
--- The filter during the build-up: where the slider is held, rising while a pad key is held, falling when
--- nothing holds it. Open outside the build-up.
+-- The filter during the build-up: where the slider is held, rising at a fixed rate while a pad key is held
+-- (it does not track the target by itself), falling when nothing holds it. Open outside the build-up.
 local function moveSweep(current: SetChart.Chart, now: number, dt: number)
 	if dropped or now < current.buildTime or now >= current.dropTime then
 		if sweep ~= 0 then
@@ -243,17 +246,14 @@ local function moveSweep(current: SetChart.Chart, now: number, dt: number)
 		end
 		return
 	end
-	local length = math.max(1, current.dropTime - current.buildTime)
-	local rate = dt * (1 - S.filterFloor) / length -- the target's own speed
 	local hold = dragging
 	if hold then
-		setSweep(hold)
+		setSweep(hold) -- the pointer sets the filter itself
 	elseif next(held) ~= nil then
-		-- Rises fast to the target band's level (it starts at filterFloor), then follows it.
-		local band = S.filterFloor + (1 - S.filterFloor) * math.clamp((now - current.buildTime) / length, 0, 1)
-		setSweep(if sweep < band then math.min(band, sweep + math.max(rate, dt * S.filterHoldRise)) else sweep + rate)
+		-- A held key rises at a fixed rate and does not stop at the target band: it has to be pulsed.
+		setSweep(sweep + dt * S.filterHoldRise)
 	else
-		setSweep(sweep - rate)
+		setSweep(sweep - dt * S.filterFall)
 	end
 end
 
@@ -340,9 +340,18 @@ local function keyLabels(): { string }
 	return labels
 end
 
+-- Whether a menu is open over the decks (Decks passes the check on from Main): the on-screen pads don't judge then.
+function SetPlay.setMenuCheck(check: () -> boolean)
+	menuOpen = check
+end
+
 function SetPlay.start()
 	SetUI.build({
-		pad = SetPlay.press,
+		pad = function(lane: number)
+			if not menuOpen() then
+				SetPlay.press(lane)
+			end
+		end,
 		keys = keyLabels(),
 		drag = SetPlay.drag,
 		slide = SetPlay.slide,

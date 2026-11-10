@@ -107,6 +107,24 @@ function Music.current(plot: Model): (Types.MixSegment?, Types.Track?)
 	return main.segment, main.track
 end
 
+-- Starts the mix into the next track now, for a DJ set (MixPlanner.mixNow). Returns the outgoing and incoming
+-- segments with their tracks, or nil when a set can't start in this moment. `time` is the server time of the press.
+function Music.mixNow(plot: Model, time: number): (Types.MixSegment?, Types.Track?, Types.MixSegment?, Types.Track?)
+	local mix = mixes[plot]
+	if not mix then
+		return nil, nil, nil, nil
+	end
+	local tracks = owned(mix.state)
+	local base, following =
+		MixPlanner.mixNow(mix.plan, TRACKS, tracks, mix.rng, time, Balance.Set.warmBeats, Balance.Set.minLeadBeats)
+	if not base or not following then
+		return nil, nil, nil, nil
+	end
+	MixPlanner.extend(mix.plan, TRACKS, tracks, mix.rng, time + Balance.Mix.planAheadSeconds)
+	publish(plot, mix)
+	return base, TRACKS[base.trackId], following, TRACKS[following.trackId]
+end
+
 function Music.start()
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)

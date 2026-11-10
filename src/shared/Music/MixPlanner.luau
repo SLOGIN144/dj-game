@@ -136,6 +136,54 @@ local function recentIds(plan: { Types.MixSegment }, count: number): { string }
 	return ids
 end
 
+-- Brings the next transition forward for a DJ set: the newest segment that has started mixes out on the first
+-- phrase at least `leadBeats` after `time` (counted from its drop while it is still blending in), never later
+-- than it already would. Everything planned after it is replanned. Returns that segment and the one that follows,
+-- or nil when it mixes out in under `minLeadBeats` anyway (a set can't start in that moment).
+function MixPlanner.mixNow(
+	plan: { Types.MixSegment },
+	tracks: MixTimeline.Tracks,
+	owned: { Types.Track },
+	rng: Rng.Rng,
+	time: number,
+	leadBeats: number,
+	minLeadBeats: number
+): (Types.MixSegment?, Types.MixSegment?)
+	local index = 0
+	for position, segment in plan do
+		if segment.startTime <= time then
+			index = position
+		end
+	end
+	local base = plan[index]
+	local baseTrack = if base then tracks[base.trackId] else nil
+	if not base or not baseTrack or #owned == 0 then
+		return nil, nil
+	end
+
+	local nowBeat = MixTimeline.beatAt(base, baseTrack, time)
+	local phrase = Balance.Transition.phraseBeats
+	local want = math.ceil((math.max(nowBeat, base.dropBeat) + leadBeats) / phrase) * phrase
+	local latest = math.floor((TrackInfo.safeEndBeat(baseTrack) - TransitionPlanner.blendBeats()) / 4) * 4
+	local out = math.min(want, latest, base.outBeat)
+	if out < nowBeat + minLeadBeats then
+		return nil, nil
+	end
+
+	local following = plan[index + 1]
+	if out ~= base.outBeat or not following then
+		for position = #plan, index + 1, -1 do
+			table.remove(plan, position)
+		end
+		base.outBeat = out
+		base.endBeat = nil
+		local nextTrack = MixPlanner.chooseNext(baseTrack, owned, recentIds(plan, Balance.Mix.recentTracks), rng)
+		following = MixPlanner.follow(base, baseTrack, nextTrack)
+		table.insert(plan, following)
+	end
+	return base, following
+end
+
 -- Adds segments until the last planned transition starts at or after `untilTime`. Returns whether
 -- anything was added. `owned` must be in a stable order (the order of Config/Tracks).
 function MixPlanner.extend(

@@ -291,4 +291,43 @@ return {
 		T.equal(MixPlanner.decode("not json"), nil)
 		T.equal(MixPlanner.decode('[{"n":1}]'), nil)
 	end,
+
+	["mixNow brings the next transition forward to the next phrase after the lead"] = function()
+		local rng = Rng.new(7)
+		local plan = { MixPlanner.start(A, NOW) }
+		MixPlanner.extend(plan, TEST_TRACKS, { A, B, C }, rng, NOW + 600)
+		local first = plan[1]
+		local time = MixTimeline.timeAt(first, A, first.dropBeat + 10) -- 10 beats after A's drop
+		local base, following = MixPlanner.mixNow(plan, TEST_TRACKS, { A, B, C }, rng, time, 32, 8)
+		T.equal(base, first)
+		T.truthy(following)
+		T.equal(first.outBeat, 112, "drop 64 + 10 + lead 32 = 106, up to the phrase at 112")
+		T.equal(#plan, 2, "everything planned after the old transition is replanned")
+		T.equal(plan[2], following)
+		T.near((following :: Types.MixSegment).startTime, MixTimeline.outTime(first, A), 0.001)
+	end,
+
+	["mixNow never pushes a transition later and keeps one that is already close"] = function()
+		local rng = Rng.new(7)
+		local plan = { MixPlanner.start(A, NOW) }
+		MixPlanner.extend(plan, TEST_TRACKS, { A, B, C }, rng, NOW + 600)
+		local first, second = plan[1], plan[2]
+		local time = MixTimeline.timeAt(first, A, first.outBeat - 20)
+		local base, following = MixPlanner.mixNow(plan, TEST_TRACKS, { A, B, C }, rng, time, 32, 8)
+		T.equal(base, first)
+		T.equal(following, second, "the planned segment stays")
+	end,
+
+	["mixNow refuses when the track is about to mix out, and plans from the newest segment during a blend"] = function()
+		local rng = Rng.new(7)
+		local plan = { MixPlanner.start(A, NOW) }
+		MixPlanner.extend(plan, TEST_TRACKS, { A, B, C }, rng, NOW + 600)
+		local first, second = plan[1], plan[2]
+		local soon = MixTimeline.timeAt(first, A, first.outBeat - 4)
+		T.equal((MixPlanner.mixNow(plan, TEST_TRACKS, { A, B, C }, rng, soon, 32, 8)), nil)
+		local blending = second.startTime + 1
+		local base = MixPlanner.mixNow(plan, TEST_TRACKS, { A, B, C }, rng, blending, 32, 8)
+		T.equal(base, second, "the incoming track is the one the set plays on")
+		T.truthy(second.outBeat >= second.dropBeat + 32, "the lead counts from its drop")
+	end,
 }

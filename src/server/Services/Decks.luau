@@ -32,6 +32,7 @@ local CHECK = 0.25 -- seconds between checks for ended sets and expired hype
 local MAX_REPORT = 16 -- notes in one SetHits message
 
 type Run = {
+	seed: number, -- names the set in the owner's reports
 	chart: SetChart.Chart,
 	score: SetScore.State,
 	best: number, -- the best possible score of the chart
@@ -137,18 +138,25 @@ local function onStart(player: Player, refused: RemoteEvent)
 		weights[index] = note.weight
 	end
 	local max = Balance.Set.baseMaxMultiplier
-	local run: Run = { chart = chart, score = SetScore.new(max), best = SetScore.best(weights, max), pointer = 1 }
+	local run: Run = {
+		seed = seed,
+		chart = chart,
+		score = SetScore.new(max),
+		best = SetScore.best(weights, max),
+		pointer = 1,
+	}
 	runs[player] = run
 	publishRun(state, run)
-	-- "seed,time,outgoing segment,incoming segment": with the plot's MixPlan, all a client needs for the notes.
-	state.plot:SetAttribute("Set", string.format("%d,%.3f,%d,%d", seed, time, a.n, b.n))
+	-- The set's fingerprint (SetChart.encode): with the plot's MixPlan, all a client needs for the notes, and what
+	-- tells it a plan that was replanned since is not the one the set was built from.
+	state.plot:SetAttribute("Set", SetChart.encode(seed, time, a, b))
 end
 
--- A report: the notes from number `from` on, each with its error (SetScore.MISS for a missed one).
-local function onHits(player: Player, from: number, errors: { number }, hit: RemoteEvent)
+-- A report on the set `seed`: the notes from number `from` on, each with its error (SetScore.MISS for a missed one).
+local function onHits(player: Player, seed: number, from: number, errors: { number }, hit: RemoteEvent)
 	local run = runs[player]
 	local state = PlayerState.get(player)
-	if not run or not state or from ~= math.floor(from) or from < run.pointer then
+	if not run or not state or seed ~= run.seed or from ~= math.floor(from) or from < run.pointer then
 		return
 	end
 	local notes = run.chart.notes
@@ -185,9 +193,9 @@ function Decks.start()
 	end)
 	Guard.handle("SetHits", {
 		rate = { burst = 8, perSecond = 6 },
-		args = { Validate.number(1, 1000), Validate.numbers(MAX_REPORT, -10, 10) },
-	}, function(player, from: number, errors: { number })
-		onHits(player, from, errors, hit)
+		args = { Validate.number(1, 2 ^ 30), Validate.number(1, 1000), Validate.numbers(MAX_REPORT, -10, 10) },
+	}, function(player, seed: number, from: number, errors: { number })
+		onHits(player, seed, from, errors, hit)
 	end)
 	Guard.handle("SetLeave", { rate = { burst = 2, perSecond = 1 }, args = {} }, function(player)
 		finish(player, result, hit)
@@ -204,6 +212,18 @@ function Decks.start()
 		local now = workspace:GetServerTimeNow()
 		for player, run in runs do
 			local state = PlayerState.get(player)
+			if state then
+				-- Notes the client never reported are misses, so the club's reaction can't stay frozen high.
+				local notes = run.chart.notes
+				local judged = false
+				while run.pointer <= #notes and SetScore.overdue(notes[run.pointer].time, now) do
+					judge(state, run, "miss", hit)
+					judged = true
+				end
+				if judged then
+					publishRun(state, run)
+				end
+			end
 			if not state or not atDecks(state) or now > run.chart.endTime + Balance.Set.settleSeconds then
 				finish(player, result, hit)
 			end

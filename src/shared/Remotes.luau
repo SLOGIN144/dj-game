@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local NAMES = {
 	"Collected", -- server -> owner: cash collected from the register
 	"SetStart", -- client -> server: the owner starts a DJ set at the decks
-	"SetHits", -- client -> server: judged notes of the running set, in order (first note's number, their errors)
+	"SetHits", -- client -> server: judged notes of the running set, in order (the set's seed, first note's number, their errors)
 	"SetLeave", -- client -> server: the owner ends the set early
 	"SetResult", -- server -> owner: the set's stars, score share, top multiplier, tip and hype
 	"SetRefused", -- server -> owner: a set couldn't start right now

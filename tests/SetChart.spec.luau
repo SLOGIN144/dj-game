@@ -31,6 +31,33 @@ local function set(
 end
 
 return {
+	["a set's fingerprint round-trips and matches its own segments only"] = function()
+		local _, a, b = set(Tracks[1], Tracks[2], 42)
+		local info = SetChart.decode(SetChart.encode(42, 1234.5678, a, b))
+		assert(info, "decodes")
+		T.equal(info.seed, 42)
+		T.near(info.time, 1234.568, 0.0005)
+		T.equal(info.a, a.n)
+		T.equal(info.b, b.n)
+		T.truthy(SetChart.matches(info, a, b), "the same segments")
+		local otherTrack = table.clone(b)
+		otherTrack.trackId = b.trackId .. "x"
+		T.equal(SetChart.matches(info, a, otherTrack), false, "another track")
+		local later = table.clone(b)
+		later.startTime = b.startTime + 1
+		T.equal(SetChart.matches(info, a, later), false, "another start time")
+		local otherOut = table.clone(a)
+		otherOut.outBeat = a.outBeat + 1
+		T.equal(SetChart.matches(info, otherOut, b), false, "another out beat")
+	end,
+
+	["a malformed fingerprint does not decode"] = function()
+		T.equal(SetChart.decode(""), nil)
+		T.equal(SetChart.decode("1,2,3"), nil)
+		T.equal(SetChart.decode("1,2.000,3,4,5x,6.000,track"), nil, "a letter in a number")
+		T.equal(SetChart.decode("1,2.000,3,4,5,6.000,"), nil, "an empty track id")
+	end,
+
 	["the same segments and seed give the same chart"] = function()
 		local one = set(Tracks[1], Tracks[2], 42)
 		local two = set(Tracks[1], Tracks[2], 42)

@@ -33,6 +33,45 @@ export type Chart = {
 
 local LANES = 4
 
+export type Info = {
+	seed: number,
+	time: number,
+	a: number, -- the outgoing segment's number
+	b: number, -- the incoming segment's number
+	outBeat: number, -- where the outgoing segment mixes out
+	startTime: number, -- when the incoming track starts playing
+	trackId: string, -- the incoming track
+}
+
+-- The fingerprint of a set on the plot's "Set" attribute. A mix replan can give the incoming segment the same
+-- number with another track or start time, so the numbers alone don't say a client's plan is the server's.
+function SetChart.encode(seed: number, time: number, a: Types.MixSegment, b: Types.MixSegment): string
+	return string.format("%d,%.3f,%d,%d,%d,%.3f,%s", seed, time, a.n, b.n, a.outBeat, b.startTime, b.trackId)
+end
+
+-- Nil for anything that isn't a fingerprint.
+function SetChart.decode(text: string): Info?
+	local parts = string.split(text, ",")
+	if #parts ~= 7 or parts[7] == "" then
+		return nil
+	end
+	local seed, time, a, b = tonumber(parts[1]), tonumber(parts[2]), tonumber(parts[3]), tonumber(parts[4])
+	local outBeat, startTime = tonumber(parts[5]), tonumber(parts[6])
+	if not seed or not time or not a or not b or not outBeat or not startTime then
+		return nil
+	end
+	return { seed = seed, time = time, a = a, b = b, outBeat = outBeat, startTime = startTime, trackId = parts[7] }
+end
+
+-- Whether a client's segments are the ones the server built the set from.
+function SetChart.matches(info: Info, a: Types.MixSegment, b: Types.MixSegment): boolean
+	return a.n == info.a
+		and b.n == info.b
+		and a.outBeat == info.outBeat
+		and b.trackId == info.trackId
+		and math.abs(b.startTime - info.startTime) < 0.002
+end
+
 function SetChart.build(
 	a: Types.MixSegment,
 	aTrack: Types.Track,

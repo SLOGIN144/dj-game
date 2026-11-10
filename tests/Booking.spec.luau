@@ -41,6 +41,7 @@ return {
 		T.equal(Booking.refusal(KIKO, situation({ hasBoard = false })), "noBoard")
 		T.equal(Booking.refusal(KIKO, situation({ owned = false })), "notOwned")
 		T.equal(Booking.refusal(KIKO, situation({ playing = true })), "playing")
+		T.equal(Booking.refusal(KIKO, situation({ inSet = true })), "inSet")
 		T.equal(Booking.refusal(KIKO, situation({ restUntil = 1001 })), "resting")
 		T.equal(Booking.refusal(KIKO, situation({ restUntil = 1000 })), nil, "rested exactly on time")
 		T.equal(Booking.refusal(KIKO, situation({ cash = KIKO.price - 1 })), "cash")

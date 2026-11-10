@@ -10,8 +10,8 @@ local Booking = {}
 
 -- Why a booking can't happen: the DJ isn't unlocked yet, the location has no booking board, the
 -- player doesn't have the DJ (they come from crates), a set is playing, the DJ is resting, or the
--- player can't afford them.
-export type Refusal = "locked" | "noBoard" | "notOwned" | "playing" | "resting" | "cash"
+-- player can't afford them. "inSet": the player is playing their own DJ set (Services/Decks).
+export type Refusal = "locked" | "noBoard" | "notOwned" | "playing" | "inSet" | "resting" | "cash"
 
 export type Situation = {
 	locationId: string,
@@ -19,6 +19,7 @@ export type Situation = {
 	owned: boolean, -- the player has this DJ (a starter, or one from a crate)
 	cash: number,
 	playing: boolean, -- a star DJ's set is on right now
+	inSet: boolean?, -- the player is playing a DJ set at their decks
 	restUntil: number?, -- when this DJ can be booked again (os.time)
 	now: number, -- os.time()
 }
@@ -56,6 +57,8 @@ function Booking.refusal(dj: Types.StarDj, situation: Situation): Refusal?
 		return "notOwned"
 	elseif situation.playing then
 		return "playing"
+	elseif situation.inSet then
+		return "inSet"
 	elseif situation.restUntil and situation.now < situation.restUntil then
 		return "resting"
 	elseif situation.cash < dj.price then
@@ -75,6 +78,8 @@ function Booking.explain(refusal: Refusal, dj: Types.StarDj): string
 		return "Not yet yours: open crates to find " .. dj.name
 	elseif refusal == "playing" then
 		return "A guest set is on right now"
+	elseif refusal == "inSet" then
+		return "Finish your set first"
 	elseif refusal == "resting" then
 		return dj.name .. " is resting"
 	end

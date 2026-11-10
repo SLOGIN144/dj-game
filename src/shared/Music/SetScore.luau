@@ -38,12 +38,22 @@ function SetScore.grade(kind: string, err: number): Grade
 	return "miss"
 end
 
+-- The last moment a report of a note at `noteTime` can reach the server: the client's reporting delay and the
+-- network's are used up.
+local function latestReport(noteTime: number): number
+	return noteTime + 2 * S.goodWindow + S.reportSeconds + Balance.Boost.lagAllowance
+end
+
 -- Whether a hit on a note at `noteTime` can have reached the server at `receivedAt`: not before the note could
 -- be played, and not after the client's reporting delay and the network's are used up.
 function SetScore.onTime(noteTime: number, receivedAt: number): boolean
 	local earliest = noteTime - S.goodWindow - Balance.Boost.clockSlack
-	local latest = noteTime + 2 * S.goodWindow + S.reportSeconds + Balance.Boost.lagAllowance
-	return receivedAt >= earliest and receivedAt <= latest
+	return receivedAt >= earliest and receivedAt <= latestReport(noteTime)
+end
+
+-- Whether it is too late for a report of the note at `noteTime`: the server judges it a miss itself.
+function SetScore.overdue(noteTime: number, now: number): boolean
+	return now > latestReport(noteTime)
 end
 
 -- The combo that holds `multiplier`: 0 for x1.

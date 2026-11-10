@@ -86,4 +86,10 @@ return {
 		local late = 100 + 2 * S.goodWindow + S.reportSeconds + Balance.Boost.lagAllowance
 		T.equal(SetScore.onTime(100, late + 0.01), false)
 	end,
+
+	["a note is overdue once the server's wait for its report is over"] = function()
+		local bound = 100 + 2 * S.goodWindow + S.reportSeconds + Balance.Boost.lagAllowance
+		T.equal(SetScore.overdue(100, bound), false)
+		T.equal(SetScore.overdue(100, bound + 0.01), true)
+	end,
 }

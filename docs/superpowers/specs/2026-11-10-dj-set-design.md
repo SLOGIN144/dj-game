@@ -47,9 +47,9 @@ every phase lines up with what is heard.
   that rises through the build-up. Scored in ticks, one per beat, each a hit or a miss like a note.
 - **Crossfader move:** one slide across at the bass swap (`bassSwapAt`), scored as one note.
 - **Leaving early** (walking away from the decks) ends the set and rates what was played.
-- If the server can't start a mix on demand at that moment (a blend is already running), the set starts with
-  the warm-up and joins the blend already planned. Checked against `Music/MixPlanner` and
-  `Music/TransitionPlanner` when the plan is written.
+- A set started while a blend is already running plays on the incoming track, counts its lead from that
+  track's drop, and so runs longer (about 100 s). A set can't start in the last few beats before a planned
+  blend, and the player is told to try again in a moment.
 
 ## Combo and multiplier
 
@@ -70,7 +70,7 @@ every phase lines up with what is heard.
   ×1.5 / ×2 / ×3 for 150 s with a basic deck; a better deck's higher top step adds to it). A new set replaces a weaker hype and never stacks, the rule `Economy/Boost` already
   has. This **replaces today's single drop press**; the photographer event that waits for a caught drop then
   waits for a hit drop inside a set.
-- **A tip burst** at the end, in seconds of the plot's income, by stars.
+- **A tip burst** at the end, in seconds of the floor's income **from what it has built** (without the hype), by stars, so hype doesn't multiply the tip.
 - **The door is kind during a set:** guests in the queue don't lose patience while the owner plays.
 - The HUD shows the hype and its remaining time beside the income.
 
@@ -149,7 +149,7 @@ Rules stay pure modules with specs; all numbers in a new `Balance.Set`; remote n
 ## Not in this version
 
 Hand-made charts per track, a score leaderboard per track, latency calibration in Settings, other players joining
-a set, special abilities per deck, trading decks.
+a set, special abilities per deck, trading decks, note density rising with the floor.
 
 ## Testing
 

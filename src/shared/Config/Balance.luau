@@ -114,6 +114,33 @@ Balance.Set = {
 	sweepHz = 1800, -- the build-up filter's high-pass cutoff when fully swept up (from 20 Hz, on a log scale)
 	faderLeadBeats = 4, -- the crossfader lights up and counts down this many beats before its note
 	slideAt = 0.8, -- the crossfader counts as slid once its knob passes this share of the way across
+	-- The club's reaction to each multiplier step up (Controllers/SetCheers), the same for the owner and visitors.
+	-- `step` is the new multiplier (2, 3, 4); each step adds a layer and grows the ones before it (a tier ladder:
+	-- vault note "Reward Moments and Celebrations").
+	cheer = {
+		maxStep = 4, -- steps above this react like this one (x4 is the biggest show today)
+		volume = 0.6, -- the step's sound plays at volume + volumePerStep x step (x2 0.8, x4 1), then fades with distance
+		volumePerStep = 0.1, -- like the plot's music (Balance.Music.streetVolume, hearDistance)
+		lightSeconds = 0.6, -- the light burst lasts lightSeconds + lightPerStep x step: x2 1.0 s, x4 1.4 s
+		lightPerStep = 0.2,
+		lightStrength = 0.25, -- burst strength per step, 0..1 (x4 = 1); it fades to 0 over the burst
+		lightBlast = 0.9, -- how far the lights go to white at full strength (a Perfect drop press is 1.2)
+		lightIntensity = 0.3, -- the show's extra intensity at full strength (a running hype adds 0.15)
+		lowShare = 0.5, -- the burst's strength with low graphics or on a phone
+		jumpHeight = 0.6, -- studs: the dancing guests jump jumpHeight + jumpPerStep x step (x2 1.2, x4 1.8)
+		jumpPerStep = 0.3,
+		jumpSeconds = 0.35,
+		wildFrom = 3, -- from this multiplier on the floor dances harder: faster clips and a bounce on every beat
+		wildDanceSpeed = 1.3, -- the dance clips' speed then
+		wildBounce = 0.35, -- studs, the bounce on every beat then
+		confettiFrom = 4, -- confetti over the dance floor from this step on (and on every hit drop, Controllers/Effects)
+		-- The owner's camera shake at the decks (Camera.shake, 0..1; a drop is 0.35): shake + shakePerStep x step, so x4 is
+		-- 0.25, about 0.4 degrees or 0.5% of the screen's height, small enough to keep reading the notes (vault note
+		-- "Hit-Stop and Screen Shake Tuning by Numbers": a heavy hit's kick is 0.5%).
+		shake = 0.05,
+		shakePerStep = 0.05,
+		viewDistance = 180, -- studs from the camera within which a plot's steps fire confetti (LightShow's view distance)
+	},
 }
 
 Balance.Tracks = {

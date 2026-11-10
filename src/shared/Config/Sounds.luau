@@ -1,6 +1,6 @@
 --!strict
--- Sound effect asset IDs. Roblox library SFX only; never invent IDs: Filip picks each sound in
--- the Creator Store and pastes its ID here. 0 means not chosen yet, and that sound stays silent.
+-- Sound effect asset IDs. Roblox library SFX only; never invent IDs: each one is looked up in the
+-- Creator Store (Filip picks or approves it by ear). 0 means not chosen yet, and that sound stays silent.
 
 local Sounds: { [string]: number } = {
 	cheer = 0, -- crowd cheer swell on a Perfect drop
@@ -21,6 +21,12 @@ local Sounds: { [string]: number } = {
 	firework = 0, -- a firework bursting
 	click = 0, -- UI buttons
 	crowd = 0, -- a looping crowd bed (chatter, whoops); its volume follows the guest count
+	-- A DJ set's multiplier steps (Controllers/SetCheers). Found 2026-11-10 in the Creator Store, all by the creator
+	-- "ProSoundEffects" (Pro Sound Effects' library licensed to Roblox); waiting for Filip's ear.
+	setStep2 = 9120438387, -- x2: "Vision Transition 2 (SFX)", a reversed airy whoosh rising into the step, 2.8 s
+	setStep3 = 9114075649, -- x3: "Diesel Truck Horn Air Horn Exterior 4 (SFX)", several air horn blasts, 3.1 s
+	setStep4 = 9120974708, -- x4: "Wrestling Crowd 8 (SFX)", a crowd cheering in surges, 3.8 s
+	setStepUp = 0, -- every step above x4 (better decks, a later plan); x4's sound plays while this is 0
 }
 
 return Sounds

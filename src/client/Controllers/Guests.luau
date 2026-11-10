@@ -92,7 +92,9 @@ type PlotGuests = {
 	wisher: number?,
 	locationId: string?,
 	seen: boolean, -- false until the plot's guests have been placed once: then nobody walks in
-	jumpAt: number,
+	jumpAt: number, -- os.clock() of the last cheer jump, how high it goes and how long it lasts
+	jumpHeight: number,
+	jumpSeconds: number,
 	bubble: TextLabel?,
 	seenWishes: number?,
 }
@@ -449,16 +451,31 @@ local function move(
 	local lookAt: Vector3 = blockout.guests.lookAt
 	local mix = PlotMixes.get(plot)
 	local now = PlotMixes.now()
-	local jumpAge = os.clock() - entry.jumpAt
+	local dropAge = math.huge
 	if mix then
 		for _, drop in mix.drops do
 			local age = now - drop.time
-			if age >= 0 and age < jumpAge then
-				jumpAge = age
+			if age >= 0 and age < dropAge then
+				dropAge = age
 			end
 		end
 	end
-	local jump = if jumpAge < JUMP_SECONDS then math.sin(jumpAge / JUMP_SECONDS * math.pi) * JUMP_HEIGHT else 0
+	local cheerAge = os.clock() - entry.jumpAt
+	local jump = math.max(
+		if dropAge < JUMP_SECONDS then math.sin(dropAge / JUMP_SECONDS * math.pi) * JUMP_HEIGHT else 0,
+		if cheerAge < entry.jumpSeconds then math.sin(cheerAge / entry.jumpSeconds * math.pi) * entry.jumpHeight else 0
+	)
+	-- A DJ set at x3 or more: the floor goes wild, dancing faster with a bounce on every beat (Balance.Set.cheer).
+	local cheer = Balance.Set.cheer
+	local multiplier = plot:GetAttribute("SetMultiplier")
+	local wild = typeof(multiplier) == "number" and multiplier >= cheer.wildFrom
+	local danceSpeed = if wild then cheer.wildDanceSpeed else 1
+	if wild then
+		local _, main = PlotMixes.at(plot, now)
+		if main then
+			jump += math.abs(math.sin(main.beat * math.pi)) * cheer.wildBounce
+		end
+	end
 
 	for id, guest in entry.guests do
 		local route = guest.route
@@ -502,7 +519,7 @@ local function move(
 			if toBooth.Magnitude > 1e-3 then
 				guest.facing = toBooth.Unit
 			end
-			play(guest, guest.dance)
+			play(guest, guest.dance, danceSpeed)
 			up = jump
 		else
 			guest.facing = Vector3.zAxis -- waiting: facing into the room
@@ -548,13 +565,20 @@ local function newBubble(): TextLabel
 	return label
 end
 
+-- Starts a cheer jump of the plot's dancers (move() draws it).
+local function jumpNow(entry: PlotGuests, height: number, seconds: number)
+	entry.jumpAt = os.clock()
+	entry.jumpHeight = height
+	entry.jumpSeconds = seconds
+end
+
 -- The speech bubble of the plot's wish over the guest who wishes (Services/Wishes publishes "Wish", "WishGuest",
 -- the guest's place among those inside, and "WishEndsAt"), and a cheer from everyone when one is granted.
 local function wishBubble(plot: Model, entry: PlotGuests)
 	local count = plot:GetAttribute("WishCount")
 	if typeof(count) == "number" then
 		if entry.seenWishes and count > entry.seenWishes then
-			entry.jumpAt = os.clock()
+			jumpNow(entry, JUMP_HEIGHT, JUMP_SECONDS)
 			-- A soda served: the guest who wished for it gets the can.
 			local served = if entry.wish == "soda" and entry.wisher then entry.guests[entry.wisher] else nil
 			if served then
@@ -628,11 +652,18 @@ local function moodBubbles(entry: PlotGuests, camera: Camera)
 	end
 end
 
--- Every guest on a plot jumps, e.g. on a Perfect drop press.
-function Guests.cheer(plot: Model)
+-- Every dancing guest on a plot jumps: on a hit drop, or on a DJ set's multiplier `step`, higher for a higher step
+-- (Balance.Set.cheer).
+function Guests.cheer(plot: Model, step: number?)
 	local entry = plots[plot]
-	if entry then
-		entry.jumpAt = os.clock()
+	if not entry then
+		return
+	end
+	if step then
+		local cheer = Balance.Set.cheer
+		jumpNow(entry, cheer.jumpHeight + cheer.jumpPerStep * math.min(step, cheer.maxStep), cheer.jumpSeconds)
+	else
+		jumpNow(entry, JUMP_HEIGHT, JUMP_SECONDS)
 	end
 end
 
@@ -663,6 +694,8 @@ function Guests.start()
 			locationId = nil,
 			seen = false,
 			jumpAt = -math.huge,
+			jumpHeight = JUMP_HEIGHT,
+			jumpSeconds = JUMP_SECONDS,
 			bubble = nil,
 			seenWishes = nil,
 		}

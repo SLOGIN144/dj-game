@@ -1,10 +1,11 @@
 --!strict
 -- Drop payoffs every client sees. The server's DropHit (a Good or Perfect press, for any plot)
--- gives a light blast and the guests jumping, plus confetti over the dance floor and a cheer on a
+-- gives a light blast, the guests jumping and confetti over the dance floor, plus a cheer on a
 -- Perfect one. Feature items fire their own payoff on every drop of the plot's mix, pressed or
 -- not (GDD: confetti and CO2 are payoffs on drops, never constant decoration): parts with an "Fx"
 -- attribute burst confetti, blast CO2 or launch fireworks. Everything here is made on this client
--- and cleans itself up; particles use the ParticleEmitter's built-in texture.
+-- and cleans itself up, except the confetti holder, which is kept per plot and reused (a DJ set's
+-- x4 fires it too); particles use the ParticleEmitter's built-in texture.
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +42,7 @@ local function palette(plot: Model): { Color3 }
 	return if location then location.lights else Locations[1].lights
 end
 
--- An invisible anchored part to emit from, removed after `seconds`.
+-- An invisible anchored part to emit from, removed after `seconds` (kept for math.huge).
 local function holder(name: string, cframe: CFrame, size: Vector3, seconds: number): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -53,15 +54,30 @@ local function holder(name: string, cframe: CFrame, size: Vector3, seconds: numb
 	part.Size = size
 	part.CFrame = cframe
 	part.Parent = folder
-	Debris:AddItem(part, seconds)
+	if seconds < math.huge then
+		Debris:AddItem(part, seconds)
+	end
 	return part
 end
 
+-- Bursts confetti from `at`, reusing the emitters already on it (one per colour) and adding any that are missing.
 local function confettiBurst(at: Part, colours: { Color3 }, count: number, speed: NumberRange)
 	if Preferences.lowGraphics() then
 		count = math.ceil(count * LOW_SHARE)
 	end
-	for _, colour in colours do
+	local emitters = {}
+	for _, child in at:GetChildren() do
+		if child:IsA("ParticleEmitter") then
+			table.insert(emitters, child)
+		end
+	end
+	for index, colour in colours do
+		local reused = emitters[index]
+		if reused then
+			reused.Color = ColorSequence.new(colour)
+			reused:Emit(count)
+			continue
+		end
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Rate = 0
 		emitter.Color = ColorSequence.new(colour)
@@ -80,7 +96,24 @@ local function confettiBurst(at: Part, colours: { Color3 }, count: number, speed
 	end
 end
 
--- Confetti over the plot's dance floor (a Perfect press).
+-- One confetti holder per plot, made on its first burst and moved for each one after (a hit drop, a DJ set's x4).
+local confettiHolders: { [Model]: Part } = {}
+
+local function confettiHolder(plot: Model, cframe: CFrame): Part
+	local part = confettiHolders[plot]
+	if not part or not part.Parent then
+		part = holder("Confetti", cframe, Vector3.new(10, 0.2, 7), math.huge)
+		confettiHolders[plot] = part
+		plot.Destroying:Once(function()
+			confettiHolders[plot] = nil
+			part:Destroy()
+		end)
+	end
+	part.CFrame = cframe
+	return part
+end
+
+-- Confetti over the plot's dance floor (a hit drop, a DJ set's x4).
 function Effects.confetti(plot: Model)
 	local locationId = PlotSpace.locationId(plot)
 	local blockout = if locationId then Blockouts[locationId] else nil
@@ -95,12 +128,7 @@ function Effects.confetti(plot: Model)
 	local cframe = PlotSpace.origin(plot) * CFrame.new(centre + Vector3.new(0, CONFETTI_HEIGHT, 0))
 	local colours = table.clone(palette(plot))
 	table.insert(colours, WHITE)
-	confettiBurst(
-		holder("Confetti", cframe, Vector3.new(10, 0.2, 7), 5),
-		colours,
-		CONFETTI_PER_COLOUR,
-		NumberRange.new(4, 10)
-	)
+	confettiBurst(confettiHolder(plot, cframe), colours, CONFETTI_PER_COLOUR, NumberRange.new(4, 10))
 end
 
 -- A popper on the floor shoots confetti up.
@@ -258,8 +286,8 @@ local function onHit(plot: unknown, grade: unknown)
 	local perfect = grade == "perfect"
 	LightShow.flash(plot, if perfect then 1.2 else 0.6)
 	Guests.cheer(plot)
+	Effects.confetti(plot) -- a hit drop gets the biggest reaction of a set (the DJ set spec)
 	if perfect then
-		Effects.confetti(plot)
 		if PlotMusic.listening() == plot then
 			Sfx.play("cheer")
 		end

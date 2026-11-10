@@ -8,7 +8,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
+local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Locations = require(ReplicatedStorage.Shared.Config.Locations)
 local MixTimeline = require(ReplicatedStorage.Shared.Music.MixTimeline)
 local LedWall = require(script.Parent.LedWall)
@@ -58,9 +60,13 @@ type PlotLights = {
 	resting: boolean,
 	flashAt: number,
 	flashStrength: number,
+	burstAt: number, -- a DJ set's multiplier step: brighter and faster for a moment (LightShow.burst)
+	burstSeconds: number,
+	burstStrength: number,
 }
 
 local plots: { [Model]: PlotLights } = {}
+local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local function scan(plot: Model, entry: PlotLights)
 	entry.parts = {}
@@ -109,6 +115,9 @@ local function watch(plot: Model)
 		resting = true,
 		flashAt = -math.huge,
 		flashStrength = 0,
+		burstAt = -math.huge,
+		burstSeconds = 0,
+		burstStrength = 0,
 	}
 	plots[plot] = entry
 	for _, name in FOLDERS do
@@ -190,6 +199,15 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 	if typeof(boost) == "number" and boost > 1 then
 		intensity = math.min(1.15, intensity + 0.15)
 	end
+	-- A multiplier step's burst: the show runs hotter and on eighth notes, fading back over the burst.
+	local sinceBurst = os.clock() - entry.burstAt
+	local burst = if sinceBurst < entry.burstSeconds
+		then entry.burstStrength * (1 - sinceBurst / entry.burstSeconds)
+		else 0
+	if burst > 0 then
+		intensity = math.min(1.3, intensity + Balance.Set.cheer.lightIntensity * burst)
+		kick = math.max(kick, (1 - (beat * 2) % 1) ^ 3)
+	end
 
 	-- White blast on a drop's first beat, and a bigger one after a Perfect press.
 	local blast = 0
@@ -208,6 +226,7 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 	if sinceFlash < FLASH_SECONDS then
 		blast = math.max(blast, entry.flashStrength * (1 - sinceFlash / FLASH_SECONDS))
 	end
+	blast = math.max(blast, burst * Balance.Set.cheer.lightBlast)
 
 	local blown = plot:GetAttribute("SpeakerBlown") == true
 	local low = Preferences.lowGraphics() -- no beams on low graphics
@@ -311,6 +330,24 @@ function LightShow.flash(plot: Model, strength: number)
 		entry.flashAt = os.clock()
 		entry.flashStrength = math.clamp(strength, 0, 1.5)
 	end
+end
+
+-- A DJ set's multiplier step on a plot: brighter and faster for a moment, longer and stronger for a higher step
+-- (Balance.Set.cheer), and softer with low graphics or on a phone.
+function LightShow.burst(plot: Model, step: number)
+	local entry = plots[plot]
+	if not entry then
+		return
+	end
+	local cheer = Balance.Set.cheer
+	step = math.min(step, cheer.maxStep)
+	local strength = math.clamp(cheer.lightStrength * step, 0, 1)
+	if phone or Preferences.lowGraphics() then
+		strength *= cheer.lowShare
+	end
+	entry.burstAt = os.clock()
+	entry.burstSeconds = cheer.lightSeconds + cheer.lightPerStep * step
+	entry.burstStrength = strength
 end
 
 function LightShow.start()

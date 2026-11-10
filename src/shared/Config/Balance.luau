@@ -111,6 +111,9 @@ Balance.Set = {
 		{ multiplier = 3, seconds = 150 },
 	},
 	tipSeconds = { 10, 25, 45 }, -- the tip burst after a set, in seconds of the floor's built income, by stars
+	sweepHz = 1800, -- the build-up filter's high-pass cutoff when fully swept up (from 20 Hz, on a log scale)
+	faderLeadBeats = 4, -- the crossfader lights up and counts down this many beats before its note
+	slideAt = 0.8, -- the crossfader counts as slid once its knob passes this share of the way across
 }
 
 Balance.Tracks = {

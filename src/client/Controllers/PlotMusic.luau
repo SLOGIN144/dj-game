@@ -218,6 +218,7 @@ local function update()
 	if plot ~= listening then
 		listening = plot
 		resetDecks()
+		engine:setSweep(0) -- the set's filter belongs to its own plot's music; SetPlay sets it again every frame
 	end
 	local entry = if plot then PlotMixes.get(plot) else nil
 	if not plot or not entry then
@@ -296,6 +297,12 @@ function PlotMusic.heardOffset(n: number, beat: number): number?
 		end
 	end
 	return nil
+end
+
+-- The DJ set's build-up filter, 0 (open) to 1, on `plot`'s music: heard only while that plot's mix is the one
+-- playing here, and only on this client.
+function PlotMusic.setSweep(plot: Model, amount: number)
+	engine:setSweep(if listening == plot then amount else 0)
 end
 
 function PlotMusic.start()

@@ -26,10 +26,16 @@ export type Note = {
 export type Chart = {
 	notes: { Note },
 	startTime: number,
-	buildTime: number, -- when the build-up starts
+	buildTime: number, -- when the build-up starts: the lanes give way to the filter
+	faderFrom: number, -- the filter gives way to the crossfader, which counts down to its note
+	faderTo: number, -- one beat after the crossfader's note: the filter is back
+	lanesTime: number, -- the lanes are back for the drop
 	dropTime: number,
 	endTime: number,
 }
+
+-- What the set shows at a moment: the lanes (and pads), the filter slider, or the crossfader. One at a time.
+export type Phase = "lanes" | "filter" | "fader"
 
 local LANES = 4
 
@@ -110,14 +116,19 @@ function SetChart.build(
 		end
 	end
 
-	-- Build-up: a filter tick on every beat of the blend, its target rising to 1 at the drop, and the crossfader
-	-- on the beat the bass swaps decks.
+	-- Build-up, one control at a time: filter ticks on the beats while the filter shows, their target rising to 1
+	-- at the drop, and the crossfader on the beat the bass swaps decks (see Phase and Balance.Set).
 	local blend = b.dropBeat - b.fromBeat
 	local faderBeat = b.fromBeat + math.floor(blend * Balance.Transition.bassSwapAt)
+	local faderFromBeat = math.max(b.fromBeat, faderBeat - S.faderLeadBeats)
+	local faderToBeat = faderBeat + 1
+	local lanesBeat = math.max(faderToBeat, b.dropBeat - S.lanesBackBeats)
 	for beat = b.fromBeat + 1, b.dropBeat - 1 do
+		local firstShow = beat >= b.fromBeat + 1 + S.filterLeadBeats and beat < faderFromBeat
+		local secondShow = beat >= faderToBeat + S.filterRegrabBeats and beat < lanesBeat
 		if beat == faderBeat then
 			add(b, bTrack, beat, "fader")
-		elseif beat >= b.fromBeat + 1 + S.filterLeadBeats then
+		elseif firstShow or secondShow then
 			-- The target starts above the Good window, so a filter at rest never scores.
 			add(b, bTrack, beat, "filter", S.filterFloor + (1 - S.filterFloor) * (beat - b.fromBeat) / blend)
 		end
@@ -139,9 +150,22 @@ function SetChart.build(
 		notes = notes,
 		startTime = time,
 		buildTime = b.startTime,
+		faderFrom = MixTimeline.timeAt(b, bTrack, faderFromBeat),
+		faderTo = MixTimeline.timeAt(b, bTrack, faderToBeat),
+		lanesTime = MixTimeline.timeAt(b, bTrack, lanesBeat),
 		dropTime = dropTime,
 		endTime = notes[#notes].time + S.goodWindow,
 	}
+end
+
+-- Which control the set shows at `now`. Pure, so the screen, the input and a later UI agree on it.
+function SetChart.phase(chart: Chart, now: number): Phase
+	if now < chart.buildTime or now >= chart.lanesTime then
+		return "lanes"
+	elseif now >= chart.faderFrom and now < chart.faderTo then
+		return "fader"
+	end
+	return "filter"
 end
 
 return SetChart

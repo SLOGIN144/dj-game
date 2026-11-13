@@ -58,6 +58,7 @@ The rules and their limits are in `src/shared/Util/UiLayout.luau`, tested in `te
 | A pad's flash "touched" its key letter in the checker | An overlay added as the label's sibling counts as a box over the text | Overlays on a `Style.button` go inside its `Surface`, which also makes them sink with the press |
 | The rating card's stars "touched" its 0-star line | The stars were hidden one by one, so their row's box stayed | Hide the container, not its children |
 | On a small phone the goal tracker and the HUD's star DJ and event lines lay over the DJ set's lanes | A 375 px tall screen has no room for both; the checker counts every screen-level element as shown | While a set runs their owners hide them (`Hud.setHidden`, `GoalTracker.setHidden`, called by `Controllers/SetPlay`) and mark them with `Style.hold`, which the checker leaves out |
+| The DJ set's gold filter band stuck out over the top of its slider near the drop | The band was a fixed height centred on the target, which reaches 1 | A band or marker on a slider is cut to the track's ends (`SetUI` `drawBuildUp`) |
 | A guest's bubble drawn over the goals panel | Bubbles and the goal tracker both had DisplayOrder 3, and a tie draws in any order | Labels that follow something in the world (wish and mood bubbles) go in a ScreenGui with DisplayOrder -1, under every panel |
 
 ## When something breaks

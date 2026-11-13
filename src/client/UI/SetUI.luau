@@ -4,10 +4,10 @@
 -- multiplier beside the lanes with a bar to the next step, a grade at the pad on every judged note, and the
 -- rating card at the end. Controllers/SetPlay feeds it. The drop note is wider and gold.
 --
--- The build-up (from the chart's buildTime to its drop): a tall filter slider right of the lanes, with the
--- target band rising; holding and dragging it (mouse or touch) sets the filter, and letting go lets it fall.
--- Over the empty lanes, a crossfader lights up and counts down before its note; dragging its knob across
--- (past Balance.Set.slideAt) is the slide. The lanes stay, so the drop note can fall into them at the end.
+-- The build-up shows one control at a time (SetChart.phase): the lanes give way to a tall filter slider with the
+-- target band rising (holding and dragging it, mouse or touch, sets the filter; letting go lets it fall), then to
+-- a crossfader that counts down to its note (dragging its knob past Balance.Set.slideAt is the slide), then to
+-- the filter again, and the lanes come back so the drop note can fall into them.
 --
 -- Nothing is created per frame or per note: the notes come from a pool, and the pops and flashes are animated
 -- in `update` from the time they started, not with a tween per hit.
@@ -73,7 +73,6 @@ local FILTER_WIDTH = 72 -- the build-up's filter slider; narrow enough to stay c
 local FADER_HEIGHT = 80 -- the crossfader: its count line over its knob
 local KNOB_WIDTH = 64
 local KNOB_HEIGHT = 48
-local FADER_LINGER = 0.8 -- seconds the crossfader stays once its note is judged
 local EARLY_SECONDS = 0.8 -- "TOO EARLY" shows this long
 local FILTER_POP = LANES + 1 -- the grade pop on the filter slider, after the lanes' ones
 
@@ -290,7 +289,7 @@ end
 
 local function releaseKnob()
 	knobInput = nil
-	if not slideDone then
+	if not slideDone and knobAt ~= 0 then
 		placeKnob(0) -- it springs back until the slide counts
 	end
 end
@@ -313,8 +312,7 @@ local function buildFilter()
 
 	filterBand = Instance.new("Frame")
 	filterBand.Name = "Target"
-	filterBand.AnchorPoint = Vector2.new(0, 0.5)
-	filterBand.Size = UDim2.fromScale(1, 2 * Balance.Set.filterGood)
+	filterBand.Size = UDim2.fromScale(1, 2 * Balance.Set.filterGood) -- placed and cut to the slider in drawBuildUp
 	filterBand.BackgroundColor3 = Style.GOLD
 	filterBand.BackgroundTransparency = 0.55
 	filterBand.BorderSizePixel = 0
@@ -373,16 +371,16 @@ local function buildFilter()
 end
 
 local function buildFader(handlers: Handlers)
-	-- Over the bottom of the lanes, which are empty during the build-up.
+	-- Where the bottom of the lanes is: the lanes are hidden while it shows (SetChart.phase).
 	fader = Instance.new("Frame")
 	fader.Name = "Fader"
 	fader.AnchorPoint = Vector2.new(0.5, 1)
-	fader.Position = UDim2.new(0.5, 0, 1, -GAP)
-	fader.Size = UDim2.new(1, -2 * GAP, 0, FADER_HEIGHT)
+	fader.Position = UDim2.new(0.5, 0, 1, -(PAD_HEIGHT + PAD_SHADOW + 2 * GAP))
+	fader.Size = UDim2.fromOffset(LANES_WIDTH - 2 * GAP, FADER_HEIGHT)
 	fader.BackgroundTransparency = 1
 	fader.ZIndex = 5
 	fader.Visible = false
-	fader.Parent = lanes
+	fader.Parent = stage
 
 	faderTrack = Instance.new("Frame")
 	faderTrack.Name = "Track"
@@ -425,12 +423,14 @@ local function watchPointers(handlers: Handlers)
 		if follows(filterInput, input) then
 			onDrag(filterAmount(input.Position.Y))
 		end
-		if follows(knobInput, input) then
+		if follows(knobInput, input) and not slideDone then
 			local left, width = faderTrack.AbsolutePosition.X, faderTrack.AbsoluteSize.X
 			placeKnob(math.clamp((input.Position.X - left - KNOB_WIDTH / 2) / math.max(1, width - KNOB_WIDTH), 0, 1))
 			if knobAt >= Balance.Set.slideAt and not slidThisDrag then
 				slidThisDrag = true
 				handlers.slide()
+			elseif knobAt < Balance.Set.slideAt and not slideDone then
+				slidThisDrag = false -- dragged back after a "TOO EARLY": the next pass across counts again
 			end
 		end
 	end)
@@ -631,6 +631,7 @@ function SetUI.begin(newChart: SetChart.Chart)
 	popAt = -math.huge
 	drawScore(SetScore.new(1))
 	card.Visible = false
+	lanes.Visible = true
 	stage.Visible = true
 	gui.Enabled = true
 
@@ -659,16 +660,25 @@ function SetUI.begin(newChart: SetChart.Chart)
 	placeKnob(0)
 end
 
-local function drawBuildUp(current: SetChart.Chart, now: number, sweep: number, clock: number)
-	local building = not dropDone and now >= current.buildTime and now < current.dropTime
-	if filter.Visible ~= building then
-		filter.Visible = building
+local function show(frame: GuiObject, visible: boolean)
+	if frame.Visible ~= visible then
+		frame.Visible = visible
 	end
-	if not building then
+end
+
+-- One control at a time (SetChart.phase): the lanes, the filter or the crossfader. A control that hides lets go.
+local function drawBuildUp(current: SetChart.Chart, now: number, sweep: number, clock: number)
+	local phase: SetChart.Phase = if dropDone then "lanes" else SetChart.phase(current, now)
+	show(lanes, phase == "lanes")
+	show(filter, phase == "filter")
+	show(fader, phase == "fader")
+	if phase ~= "filter" then
 		releaseFilter()
-		if fader.Visible then
-			fader.Visible = false
-		end
+	end
+	if phase ~= "fader" and knobInput then
+		releaseKnob()
+	end
+	if phase == "lanes" then
 		return
 	end
 	-- Held state can end without an InputEnded (a cancelled touch).
@@ -681,16 +691,16 @@ local function drawBuildUp(current: SetChart.Chart, now: number, sweep: number, 
 
 	local share = math.clamp((now - current.buildTime) / math.max(0.001, current.dropTime - current.buildTime), 0, 1)
 	local target = Balance.Set.filterFloor + (1 - Balance.Set.filterFloor) * share -- as SetChart's filter targets
-	filterBand.Position = UDim2.fromScale(0, 1 - target)
+	-- The band is the Good window around the target, cut at the slider's ends (near the drop it went past the top).
+	local good = Balance.Set.filterGood
+	local top, bottom = math.min(1, target + good), math.max(0, target - good)
+	filterBand.Position = UDim2.fromScale(0, 1 - top)
+	filterBand.Size = UDim2.fromScale(1, top - bottom)
 	filterFill.Size = UDim2.fromScale(1, sweep)
 	filterMarker.Position = UDim2.fromScale(0.5, 1 - sweep)
 
-	local showFader = faderTime ~= nil and (faderJudgedAt == nil or clock - faderJudgedAt < FADER_LINGER)
-	if fader.Visible ~= showFader then
-		fader.Visible = showFader
-	end
 	local due = faderTime
-	if not showFader or not due or faderJudgedAt then
+	if phase ~= "fader" or not due or faderJudgedAt then
 		return
 	end
 	local beats = (due - now) / beatSeconds
@@ -800,8 +810,10 @@ function SetUI.judged(index: number, grade: SetScore.Grade, score: SetScore.Stat
 		faderJudgedAt = os.clock()
 		faderCount.Text = GRADE_TEXT[grade]
 		faderCount.TextColor3 = GRADE_COLOUR[grade]
-	else
-		local key = if note.kind == "filter" then FILTER_POP else note.lane
+	end
+	if note.kind ~= "fader" or grade == "miss" then
+		-- A missed slide is judged after the crossfader hid: its grade pops on the filter, which shows next.
+		local key = if note.kind == "filter" or note.kind == "fader" then FILTER_POP else note.lane
 		local label = grades[key]
 		label.Text = if note.kind == "drop" and grade ~= "miss" then "DROP!" else GRADE_TEXT[grade]
 		label.TextColor3 = GRADE_COLOUR[grade]
@@ -819,7 +831,9 @@ end
 -- The crossfader slide was taken (`hit`) or was too early: the knob stays across, or springs back.
 function SetUI.slid(hit: boolean)
 	if hit then
+		-- Locked across: a drag that goes on (or back) after the slide counted no longer moves it.
 		slideDone = true
+		knobInput = nil
 		placeKnob(1)
 	else
 		earlyAt = os.clock()
@@ -835,6 +849,7 @@ function SetUI.stop()
 	releaseKnob()
 	filter.Visible = false
 	fader.Visible = false
+	lanes.Visible = true
 	stage.Visible = false
 	for _, slot in slots do
 		slot.frame.Visible = false

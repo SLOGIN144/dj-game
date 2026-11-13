@@ -40,8 +40,10 @@ every phase lines up with what is heard.
 | 5 | Rating | a few seconds | reads the result | plays on |
 
 - **Pads:** D F J K on a keyboard, 4 large buttons on touch, the 4 face buttons on a gamepad.
-- **In the build-up the lanes stay:** the filter slider sits beside them and the crossfader over them (the drop
-  note needs time to fall, so the lanes can't give way).
+- **The build-up shows one control at a time** (changed 2026-11-13 with Filip, `SetChart.phase`): the lanes give
+  way to the filter, then the crossfader from `faderLeadBeats` before its note to one beat after, then the filter
+  again (`filterRegrabBeats` before its next tick), and the lanes come back `lanesBackBeats` before the drop so its
+  note can fall. One mouse can't hold the filter and slide the crossfader at once.
 - **Notes are generated,** not charted by hand: a pure function of the track's beat grid, its sections, the phase
   and a seed. Density rises with the phase (warm-up sparse, peak dense) and gently with the floor. Any track from
   the Track Tagger works with no extra tagging.

@@ -94,6 +94,22 @@ to the fountain (`festoon.poleShift`).
 press. Anything timing-critical (the set's pads) listens to `InputBegan` for `MouseButton1` and `Touch`
 instead, on an `Active` button. Every other button still uses `Activated`.
 
+## One control at a time, and a band drawn inside its slider (2026-11-13)
+
+Filip's playtest: the build-up asked for the filter and the crossfader at once, which one mouse can't do, so
+filter ticks were lost to every slide; and the target band, drawn centred on the target, stuck out over the
+top of the slider near the drop. What shows when is now a pure function of the chart (`SetChart.phase`, with
+specs), and the screen, the input and the filter's sound all read it; a hidden control lets go. Bands and
+markers are cut to their track's ends. After a counted slide the knob is locked: it kept following the drag,
+so pulling back slid it home again.
+
+## Testing drags through the Studio MCP (2026-11-13)
+
+`user_mouse_input` animates every `moveTo` (about 400 to 800 px/s) and a step starts roughly 0.35 s after the
+call; time a drag from the logged crossing, not from when the call was sent. A real cursor resting over the game
+view sends its own `MouseMovement` events in between, which shows up as a dragged control flickering between two
+places: read the logged positions before blaming the game. Give `mouseButtonDown`/`Up` explicit x and y.
+
 ## A touch release is matched to its own InputObject (2026-11-10)
 
 Matching an ended input to a held control by `UserInputType` made lifting any finger release both the

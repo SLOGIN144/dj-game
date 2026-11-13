@@ -118,6 +118,11 @@ Balance.Set = {
 	-- left at rest (0) never scores.
 	filterFloor = 0.35,
 	filterLeadBeats = 4, -- beats at the start of the build-up with no filter tick, so there is time to grab the slider
+	-- The build-up shows one control at a time (Music/SetChart's phases; Filip, 2026-11-13: with both at once one
+	-- mouse can't hold the filter and slide the crossfader): the filter until faderLeadBeats before the crossfader's
+	-- note, the crossfader until one beat after it, the filter again, and the lanes lanesBackBeats before the drop.
+	filterRegrabBeats = 2, -- beats the filter shows again after the crossfader before its next tick
+	lanesBackBeats = 3, -- the lanes come back this many beats before the drop, so the drop note can fall in
 	filterHoldRise = 1.5, -- a held pad key raises the filter this fast (per second), up to 1, with no stop at the target band: a held key must not track the target by itself, it has to be pulsed
 	filterFall = 0.9, -- a filter nobody holds (key up, pointer let go) falls this fast (per second), so it leaves the band within a second
 	-- The club's reaction to each multiplier step up (Controllers/SetCheers), the same for the owner and visitors.

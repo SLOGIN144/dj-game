@@ -144,6 +144,58 @@ return {
 		end
 	end,
 
+	["the build-up shows one control at a time: filter, crossfader, filter, then the lanes for the drop"] = function()
+		local chart = set(Tracks[1], Tracks[2], 5)
+		local order: { SetChart.Phase } = {}
+		local time = chart.startTime
+		while time <= chart.endTime do
+			local phase = SetChart.phase(chart, time)
+			if order[#order] ~= phase then
+				table.insert(order, phase)
+			end
+			time += 0.05
+		end
+		T.equal(table.concat(order, ","), "lanes,filter,fader,filter,lanes")
+	end,
+
+	["every note is due while its own control shows"] = function()
+		for _, pair in { { 1, 2 }, { 2, 3 }, { 3, 1 } } do
+			local chart = set(Tracks[pair[1]], Tracks[pair[2]], 7)
+			for _, note in chart.notes do
+				local want = if note.kind == "filter" then "filter" elseif note.kind == "fader" then "fader" else "lanes"
+				local phase = SetChart.phase(chart, note.time)
+				T.equal(phase, want, note.kind .. " at " .. (note.time - chart.buildTime) .. " s into the build-up")
+			end
+		end
+	end,
+
+	["after the crossfader the filter shows filterRegrabBeats beats before its next tick"] = function()
+		local chart, _, b = set(Tracks[1], Tracks[2], 5)
+		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
+		local seenFader = false
+		for _, note in chart.notes do
+			if note.kind == "fader" then
+				seenFader = true
+			elseif note.kind == "filter" and seenFader then
+				local since = note.time - S.filterRegrabBeats * beatSeconds + 0.01
+				T.equal(SetChart.phase(chart, since), "filter", "the filter was up in time for this tick")
+			end
+		end
+		T.truthy(seenFader, "has a crossfader note")
+	end,
+
+	["the lanes are back lanesBackBeats beats before the drop, with no filter tick then"] = function()
+		local chart, _, b = set(Tracks[1], Tracks[2], 5)
+		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
+		T.near(chart.lanesTime, chart.dropTime - S.lanesBackBeats * beatSeconds, 0.001)
+		T.equal(SetChart.phase(chart, chart.lanesTime + 0.01), "lanes")
+		for _, note in chart.notes do
+			if note.kind == "filter" then
+				T.truthy(note.time < chart.lanesTime, "a tick after the lanes came back")
+			end
+		end
+	end,
+
 	["every pair of real tracks gives a chart with enough notes for the highest step"] = function()
 		for _, first in Tracks do
 			for _, second in Tracks do

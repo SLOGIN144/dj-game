@@ -238,12 +238,17 @@ local function refresh()
 end
 
 -- The filter during the build-up: where the slider is held, rising at a fixed rate while a pad key is held
--- (it does not track the target by itself), falling when nothing holds it. Open outside the build-up.
+-- (it does not track the target by itself), falling when nothing holds it. Open outside the build-up. While the
+-- crossfader or the lanes show instead (SetChart.phase), it stays where it was left, so the sound doesn't drop.
 local function moveSweep(current: SetChart.Chart, now: number, dt: number)
 	if dropped or now < current.buildTime or now >= current.dropTime then
 		if sweep ~= 0 then
 			setSweep(0)
 		end
+		return
+	end
+	if SetChart.phase(current, now) ~= "filter" then
+		dragging = nil -- the slider is hidden: nothing holds it
 		return
 	end
 	local hold = dragging

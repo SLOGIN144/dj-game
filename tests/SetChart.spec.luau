@@ -87,12 +87,12 @@ return {
 			for _, note in chart.notes do
 				if note.kind == "hold" then
 					holds += 1
-					T.equal(note.lane, S.holdLane)
+					T.equal(note.lane, chart.holdLane)
 					T.near(note.time, chart.holdTime, 0.001)
 					T.truthy(note.time >= chart.buildTime, "inside the build-up")
 				elseif note.kind == "drop" then
 					drops += 1
-					T.equal(note.lane, S.holdLane)
+					T.equal(note.lane, chart.holdLane)
 					T.near(note.time, MixTimeline.dropTime(b, Tracks[pair[2]]), 0.001)
 					T.equal(note.weight, S.dropWeight)
 					T.near(chart.dropTime, note.time, 0.001)
@@ -100,7 +100,7 @@ return {
 			end
 			T.equal(holds, 1)
 			T.equal(drops, 1)
-			T.equal(chart.holdLane, S.holdLane)
+			T.truthy(chart.holdLane >= 1 and chart.holdLane <= 4, "the hold is on a lane")
 			T.truthy(chart.holdTime < chart.dropTime, "the hold starts before the drop")
 		end
 	end,
@@ -119,7 +119,7 @@ return {
 		for _, note in chart.notes do
 			if note.kind == "tick" then
 				ticks += 1
-				T.equal(note.lane, S.holdLane)
+				T.equal(note.lane, chart.holdLane)
 				T.truthy(note.time > chart.holdTime and note.time < chart.dropTime, "inside the hold")
 				if last then
 					T.near(note.time - last, S.holdTickBeats * beatSeconds, 0.01)
@@ -140,8 +140,8 @@ return {
 			for _, note in chart.notes do
 				if note.kind == "pad" and note.time > chart.holdTime and note.time < chart.dropTime then
 					rolls += 1
-					T.truthy(note.lane ~= S.holdLane, "a roll note on the hold lane")
-					T.truthy(table.find(S.rollLanes, note.lane) ~= nil, "a roll lane")
+					-- D F are one hand and J K the other: the roll is on the hand that isn't holding.
+					T.truthy((note.lane <= 2) ~= (chart.holdLane <= 2), "a roll note on the holding hand")
 					if last then
 						local gap = note.time - last
 						T.truthy(gap <= lastGap + 0.001, "the roll slowed down")
@@ -156,10 +156,20 @@ return {
 		end
 	end,
 
+	["the held pad changes from set to set: every lane comes up over a run of seeds"] = function()
+		local seen = {}
+		for seed = 1, 40 do
+			seen[set(Tracks[1], Tracks[2], seed).holdLane] = true
+		end
+		for lane = 1, 4 do
+			T.truthy(seen[lane], "lane " .. lane .. " never held in 40 sets")
+		end
+	end,
+
 	["only the hold lane's own notes are on the hold lane while the pad is held"] = function()
 		local chart = set(Tracks[1], Tracks[2], 5)
 		for _, note in chart.notes do
-			if note.lane == S.holdLane and note.time >= chart.holdTime and note.time <= chart.dropTime then
+			if note.lane == chart.holdLane and note.time >= chart.holdTime and note.time <= chart.dropTime then
 				T.truthy(note.kind ~= "pad", "a pad to press on the held lane")
 			end
 		end

@@ -28,8 +28,8 @@ The four lanes never leave the screen. Nothing is dragged.
 | Through the 8 bars | keeps holding, and **taps a roll** on the other lanes with the other hand: every 2 beats, then every beat, then half beats in the last bar | lights narrow and dim, guests raise their hands, the riser climbs |
 | The drop | **lets go** on the beat | flash, the crowd jumps, today's drop reaction |
 
-- **One hold, not four.** A phone has two thumbs: one holds, one taps. First number: the hold is always lane 1,
-  the roll uses lanes 3 and 4.
+- **One hold, not four.** A phone has two thumbs: one holds, one taps. The held pad is random per set, one of
+  D F J K (Filip, 2026-11-14: not always D); the roll is on the other hand's two lanes.
 - **Letting go early** costs the hold's ticks until the pad is pressed again. No fail state, as before.
 - **The crossfader is gone.** The bass swap happens by itself, as it does when no set is running.
 - **Gamepad:** hold on the left bumper (L1), roll on the face buttons (one thumb can't hold and tap). To check

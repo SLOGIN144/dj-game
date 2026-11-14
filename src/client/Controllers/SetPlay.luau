@@ -356,6 +356,12 @@ local function update(dt: number)
 	SetUI.update(now, down or (pressed and not dropped and now < current.holdTime))
 end
 
+-- The lane of the running set's held pad (nil without a set): the gamepad's bumper presses it.
+function SetPlay.holdLane(): number?
+	local current = chart
+	return if current then current.holdLane else nil
+end
+
 function SetPlay.active(): boolean
 	return chart ~= nil
 end

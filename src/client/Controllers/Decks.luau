@@ -30,6 +30,7 @@ local Decks = {}
 
 local ACTION = "DecksMain"
 local PAD_ACTION = "SetPad"
+local HOLD_ACTION = "SetHoldBumper"
 local START_KEY = Enum.KeyCode.Space
 -- Above the main action, so the gamepad's A is a pad during a set and starts one otherwise.
 local PAD_PRIORITY = Enum.ContextActionPriority.High.Value + 1
@@ -93,27 +94,37 @@ local function bindPads()
 			end
 			return Enum.ContextActionResult.Sink -- D doesn't walk the player off the decks mid-set
 		end
-		if lane == Balance.Set.holdLane then
-			ContextActionService:BindActionAtPriority(
-				PAD_ACTION .. lane,
-				onPad,
-				false,
-				PAD_PRIORITY,
-				key,
-				SetPlay.BUTTONS[lane],
-				SetPlay.HOLD_BUTTON
-			)
-		else
-			ContextActionService:BindActionAtPriority(
-				PAD_ACTION .. lane,
-				onPad,
-				false,
-				PAD_PRIORITY,
-				key,
-				SetPlay.BUTTONS[lane]
-			)
-		end
+		ContextActionService:BindActionAtPriority(
+			PAD_ACTION .. lane,
+			onPad,
+			false,
+			PAD_PRIORITY,
+			key,
+			SetPlay.BUTTONS[lane]
+		)
 	end
+	-- The gamepad's bumper is the held pad, whichever lane this set put it on.
+	local bumperLane: number? = nil
+	ContextActionService:BindActionAtPriority(
+		HOLD_ACTION,
+		function(_: string, state: Enum.UserInputState): Enum.ContextActionResult
+			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				if bumperLane then
+					SetPlay.release(bumperLane)
+				end
+				bumperLane = nil
+			elseif state == Enum.UserInputState.Begin and not menuOpen() then
+				bumperLane = SetPlay.holdLane()
+				if bumperLane then
+					SetPlay.press(bumperLane)
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		PAD_PRIORITY,
+		SetPlay.HOLD_BUTTON
+	)
 end
 
 local function unbindPads()
@@ -124,6 +135,7 @@ local function unbindPads()
 	for lane in SetPlay.KEYS do
 		ContextActionService:UnbindAction(PAD_ACTION .. lane)
 	end
+	ContextActionService:UnbindAction(HOLD_ACTION)
 	SetPlay.releaseAll()
 end
 

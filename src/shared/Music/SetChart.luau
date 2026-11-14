@@ -30,7 +30,7 @@ export type Chart = {
 	startTime: number,
 	buildTime: number, -- when the build-up starts
 	holdTime: number, -- when the held pad is due down; it is let go at dropTime
-	holdLane: number,
+	holdLane: number, -- picked per set from the seed (Filip, 2026-11-14: not always D)
 	dropTime: number,
 	endTime: number,
 }
@@ -119,30 +119,33 @@ function SetChart.build(
 	end
 
 	-- Build-up: one pad goes down and stays down to the drop, scoring a tick on every bar line it is held over.
-	-- The other hand plays a roll on the roll lanes that gets denser: every rollSlowEvery beats, then every beat,
+	-- Which pad is random per set; the roll is on the other hand's two lanes (D F and J K are the hands), so one
+	-- hand holds and the other plays. The roll gets denser: every rollSlowEvery beats, then every beat,
 	-- then every half beat through the last rollFastBeats. The drop is the held pad let go.
 	local blend = b.dropBeat - b.fromBeat
 	local holdBeat = math.min(b.fromBeat + S.holdLeadBeats, b.dropBeat - 1)
 	local everyBeatFrom = b.fromBeat + math.floor(blend * S.rollSlowShare)
 	local halfBeatFrom = b.dropBeat - S.rollFastBeats
-	put(b, bTrack, holdBeat, "hold", S.holdLane)
+	local holdLane = rng:nextInt(LANES)
+	local rollLanes = if holdLane <= LANES / 2 then { LANES - 1, LANES } else { 1, 2 }
+	put(b, bTrack, holdBeat, "hold", holdLane)
 	local rolled = 0
 	local rollBeat = holdBeat + 0.5
 	while rollBeat < b.dropBeat do
 		local whole = rollBeat % 1 == 0
 		if whole and (rollBeat - b.fromBeat) % S.holdTickBeats == 0 then
-			put(b, bTrack, rollBeat, "tick", S.holdLane)
+			put(b, bTrack, rollBeat, "tick", holdLane)
 		end
 		local rolls = rollBeat >= halfBeatFrom
 			or (whole and (rollBeat >= everyBeatFrom or (rollBeat - holdBeat) % S.rollSlowEvery == 0))
 		if rolls then
 			rolled += 1
-			put(b, bTrack, rollBeat, "pad", S.rollLanes[(rolled - 1) % #S.rollLanes + 1])
+			put(b, bTrack, rollBeat, "pad", rollLanes[(rolled - 1) % #rollLanes + 1])
 		end
 		rollBeat += 0.5
 	end
 
-	put(b, bTrack, b.dropBeat, "drop", S.holdLane)
+	put(b, bTrack, b.dropBeat, "drop", holdLane)
 
 	-- Peak: a pad on every beat after the drop, and now and then one on the half beat.
 	local lastBeat = math.min(b.dropBeat + S.peakBeats, b.outBeat)
@@ -159,7 +162,7 @@ function SetChart.build(
 		startTime = time,
 		buildTime = b.startTime,
 		holdTime = MixTimeline.timeAt(b, bTrack, holdBeat),
-		holdLane = S.holdLane,
+		holdLane = holdLane,
 		dropTime = dropTime,
 		endTime = notes[#notes].time + S.goodWindow,
 	}

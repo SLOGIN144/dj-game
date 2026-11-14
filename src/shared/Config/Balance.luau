@@ -111,10 +111,8 @@ Balance.Set = {
 	tipSeconds = { 10, 25, 45 }, -- the tip burst after a set, in seconds of the floor's built income, by stars
 	-- The build-up (docs/superpowers/specs/2026-11-13-build-up-hold-design.md): one pad held to the drop while the
 	-- other hand plays a roll that gets denser. First numbers, to tune after Filip's playtest.
-	holdLane = 1, -- the lane of the held pad (the left hand: D, the leftmost touch pad)
 	holdLeadBeats = 2, -- beats into the build-up before the pad is due down, so the long note can be seen coming
 	holdTickBeats = 4, -- a held pad scores one tick on every this-many-th beat of the build-up (each bar line)
-	rollLanes = { 3, 4 }, -- the roll alternates between these lanes (the right hand: J K), never the held one
 	rollSlowShare = 0.4, -- the first share of the build-up has a roll note only every rollSlowEvery beats
 	rollSlowEvery = 2,
 	rollFastBeats = 4, -- the last beats before the drop have a roll note on every half beat

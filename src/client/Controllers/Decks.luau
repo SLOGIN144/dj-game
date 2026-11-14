@@ -4,8 +4,8 @@
 -- moves to the decks shot and the main button appears. Space, a click or a tap on the button asks
 -- the server to start a DJ set (Services/Decks). While the set runs (Controllers/SetPlay) the pads are bound:
 -- D F J K and the gamepad's face buttons, unbound again when the set ends or the player leaves, and passed on
--- while a menu is open over the decks; held down in the build-up they raise the filter, and Space (R1 on a
--- gamepad) slides the crossfader. E (the prompt, now "Leave"), the Leave button or walking away leaves and
+-- while a menu is open over the decks; in the build-up one pad is held down to the drop (also the gamepad's left
+-- bumper). E (the prompt, now "Leave"), the Leave button or walking away leaves and
 -- ends the set. Away from the decks, drops still fire the lights but give no hype.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -30,6 +30,7 @@ local Decks = {}
 
 local ACTION = "DecksMain"
 local PAD_ACTION = "SetPad"
+local START_KEY = Enum.KeyCode.Space
 -- Above the main action, so the gamepad's A is a pad during a set and starts one otherwise.
 local PAD_PRIORITY = Enum.ContextActionPriority.High.Value + 1
 local PROMPT_DISTANCE = 9
@@ -67,12 +68,8 @@ local function onAction(_: string, state: Enum.UserInputState, _: InputObject): 
 	if menuOpen() then
 		return Enum.ContextActionResult.Pass
 	end
-	if state == Enum.UserInputState.Begin then
-		if SetPlay.active() then
-			SetPlay.slide() -- in a set, the same key slides the crossfader
-		else
-			startSet()
-		end
+	if state == Enum.UserInputState.Begin and not SetPlay.active() then
+		startSet()
 	end
 	return Enum.ContextActionResult.Sink -- Space doesn't jump at the decks
 end
@@ -83,20 +80,39 @@ local function bindPads()
 	end
 	padsBound = true
 	for lane, key in SetPlay.KEYS do
-		ContextActionService:BindActionAtPriority(PAD_ACTION .. lane, function(_, state)
-			-- A release always counts, so a held filter can't stick (also when a menu opened meanwhile).
+		local function onPad(_: string, state: Enum.UserInputState): Enum.ContextActionResult
+			-- A release always counts, so the held pad can't stick (also when a menu opened meanwhile).
 			if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				SetPlay.hold(lane, false)
+				SetPlay.release(lane)
 			end
 			if menuOpen() then
 				return Enum.ContextActionResult.Sink -- a menu is open: no judging, and D doesn't walk the player off
 			end
 			if state == Enum.UserInputState.Begin then
 				SetPlay.press(lane)
-				SetPlay.hold(lane, true)
 			end
 			return Enum.ContextActionResult.Sink -- D doesn't walk the player off the decks mid-set
-		end, false, PAD_PRIORITY, key, SetPlay.BUTTONS[lane])
+		end
+		if lane == Balance.Set.holdLane then
+			ContextActionService:BindActionAtPriority(
+				PAD_ACTION .. lane,
+				onPad,
+				false,
+				PAD_PRIORITY,
+				key,
+				SetPlay.BUTTONS[lane],
+				SetPlay.HOLD_BUTTON
+			)
+		else
+			ContextActionService:BindActionAtPriority(
+				PAD_ACTION .. lane,
+				onPad,
+				false,
+				PAD_PRIORITY,
+				key,
+				SetPlay.BUTTONS[lane]
+			)
+		end
 	end
 end
 
@@ -163,9 +179,8 @@ local function enter()
 		onAction,
 		false,
 		Enum.ContextActionPriority.High.Value,
-		SetPlay.SLIDE_KEY,
-		Enum.KeyCode.ButtonA,
-		SetPlay.SLIDE_BUTTON
+		START_KEY,
+		Enum.KeyCode.ButtonA
 	)
 	playing = true
 	setJumping(false)
@@ -228,7 +243,7 @@ local function update()
 	if inSet then
 		bindPads()
 		if menuOpen() then
-			SetPlay.releaseAll() -- a menu over the decks lets go of the filter
+			SetPlay.releaseAll() -- a menu over the decks lets go of the held pad
 		end
 	else
 		unbindPads()

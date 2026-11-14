@@ -24,15 +24,13 @@ local S = Balance.Set
 -- The error reported for a note that was missed: far outside every window.
 SetScore.MISS = 9
 
--- Grades a note. `err` is press time minus note time in seconds for a pad, the crossfader and the drop, and
--- filter position minus target (0..1) for a filter tick.
-function SetScore.grade(kind: string, err: number): Grade
+-- Grades a note. `err` is seconds off the note's time: the press for a pad and for the hold's start, the release
+-- for the drop. A tick of the held pad reports 0 when the pad was down and MISS when it wasn't.
+function SetScore.grade(err: number): Grade
 	local off = math.abs(err)
-	local perfect = if kind == "filter" then S.filterPerfect else S.perfectWindow
-	local good = if kind == "filter" then S.filterGood else S.goodWindow
-	if off <= perfect then
+	if off <= S.perfectWindow then
 		return "perfect"
-	elseif off <= good then
+	elseif off <= S.goodWindow then
 		return "good"
 	end
 	return "miss"

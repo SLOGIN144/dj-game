@@ -172,7 +172,7 @@ local function onHits(player: Player, seed: number, from: number, errors: { numb
 	for index = start, #errors do
 		local err = errors[index]
 		local note = notes[run.pointer]
-		local grade = SetScore.grade(note.kind, err)
+		local grade = SetScore.grade(err)
 		if grade ~= "miss" and not SetScore.onTime(note.time, now) then
 			grade = "miss" -- reported before it could be played, or far too late
 		end

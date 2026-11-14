@@ -15,16 +15,15 @@ local function hit(state: SetScore.State, count: number)
 end
 
 return {
-	["a pad is graded by how far the press was from the note"] = function()
-		T.equal(SetScore.grade("pad", 0.05), "perfect")
-		T.equal(SetScore.grade("pad", -S.perfectWindow - 0.01), "good")
-		T.equal(SetScore.grade("drop", S.goodWindow + 0.01), "miss")
+	["a note is graded by how far the press was from it"] = function()
+		T.equal(SetScore.grade(0.05), "perfect")
+		T.equal(SetScore.grade(-S.perfectWindow - 0.01), "good")
+		T.equal(SetScore.grade(S.goodWindow + 0.01), "miss")
 	end,
 
-	["a filter tick is graded by how far the filter was from its target"] = function()
-		T.equal(SetScore.grade("filter", 0.1), "perfect")
-		T.equal(SetScore.grade("filter", -0.2), "good")
-		T.equal(SetScore.grade("filter", 0.3), "miss")
+	["a tick of the held pad is a hit when the pad was down and a miss when it wasn't"] = function()
+		T.equal(SetScore.grade(0), "perfect")
+		T.equal(SetScore.grade(SetScore.MISS), "miss")
 	end,
 
 	["the combo steps the multiplier up at each threshold"] = function()

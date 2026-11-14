@@ -88,8 +88,6 @@ Balance.Boost = {
 Balance.Set = {
 	perfectWindow = 0.09, -- seconds either side of a note; wider than Balance.Timing, there's no latency calibration yet
 	goodWindow = 0.2,
-	filterPerfect = 0.12, -- how far the filter may be from its target (0..1) on a tick
-	filterGood = 0.25,
 	-- The combo that steps the multiplier up to x2, x3, ... x10. The equipped deck sets the highest step.
 	steps = { 8, 16, 26, 38, 52, 68, 86, 106, 124 },
 	baseMaxMultiplier = 4, -- the highest multiplier without a better deck
@@ -111,20 +109,19 @@ Balance.Set = {
 		{ multiplier = 3, seconds = 150 },
 	},
 	tipSeconds = { 10, 25, 45 }, -- the tip burst after a set, in seconds of the floor's built income, by stars
-	sweepHz = 1800, -- the build-up filter's high-pass cutoff when fully swept up (from 20 Hz, on a log scale)
-	faderLeadBeats = 4, -- the crossfader lights up and counts down this many beats before its note
-	slideAt = 0.8, -- the crossfader counts as slid once its knob passes this share of the way across
-	-- The filter ticks' target rises from filterFloor to 1 at the drop. The floor sits above filterGood, so a filter
-	-- left at rest (0) never scores.
-	filterFloor = 0.35,
-	filterLeadBeats = 4, -- beats at the start of the build-up with no filter tick, so there is time to grab the slider
-	-- The build-up shows one control at a time (Music/SetChart's phases; Filip, 2026-11-13: with both at once one
-	-- mouse can't hold the filter and slide the crossfader): the filter until faderLeadBeats before the crossfader's
-	-- note, the crossfader until one beat after it, the filter again, and the lanes lanesBackBeats before the drop.
-	filterRegrabBeats = 2, -- beats the filter shows again after the crossfader before its next tick
-	lanesBackBeats = 3, -- the lanes come back this many beats before the drop, so the drop note can fall in
-	filterHoldRise = 1.5, -- a held pad key raises the filter this fast (per second), up to 1, with no stop at the target band: a held key must not track the target by itself, it has to be pulsed
-	filterFall = 0.9, -- a filter nobody holds (key up, pointer let go) falls this fast (per second), so it leaves the band within a second
+	-- The build-up (docs/superpowers/specs/2026-11-13-build-up-hold-design.md): one pad held to the drop while the
+	-- other hand plays a roll that gets denser. First numbers, to tune after Filip's playtest.
+	holdLane = 1, -- the lane of the held pad (the left hand: D, the leftmost touch pad)
+	holdLeadBeats = 2, -- beats into the build-up before the pad is due down, so the long note can be seen coming
+	holdTickBeats = 4, -- a held pad scores one tick on every this-many-th beat of the build-up (each bar line)
+	rollLanes = { 3, 4 }, -- the roll alternates between these lanes (the right hand: J K), never the held one
+	rollSlowShare = 0.4, -- the first share of the build-up has a roll note only every rollSlowEvery beats
+	rollSlowEvery = 2,
+	rollFastBeats = 4, -- the last beats before the drop have a roll note on every half beat
+	-- While the pad is held a gentle high-pass rises with the build-up and opens on the drop (the owner hears it;
+	-- Filip disliked the slider's 1800 Hz sweep, 2026-11-13). To judge by ear: 20 turns it off.
+	sweepHz = 500, -- the cutoff just before the drop (from 20 Hz, on a log scale)
+	sweepEase = 2, -- how fast the filter follows the hold (per second, of its 0..1 range)
 	-- The club's reaction to each multiplier step up (Controllers/SetCheers), the same for the owner and visitors.
 	-- `step` is the new multiplier (2, 3, 4); each step adds a layer and grows the ones before it (a tier ladder:
 	-- vault note "Reward Moments and Celebrations").

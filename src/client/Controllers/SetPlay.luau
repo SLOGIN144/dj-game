@@ -1,7 +1,7 @@
 --!strict
 -- The owner's running DJ set (docs/superpowers/specs/2026-11-10-dj-set-design.md). Builds the set's notes from the
 -- plot's "Set" attribute and its mix plan (the same chart the server built), judges presses against what the
--- player hears, keeps the score for the screen (Music/SetScore) and reports the judged notes to the server in
+-- player hears, tracks the build-up's held pad (down to the drop, let go on it), keeps the score for the screen (Music/SetScore) and reports the judged notes to the server in
 -- order. UI/SetUI draws it; Controllers/Decks decides when the player is at the decks and binds the pads.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,9 +25,8 @@ local SetPlay = {}
 -- The pads' keys and gamepad buttons, lane by lane.
 SetPlay.KEYS = { Enum.KeyCode.D, Enum.KeyCode.F, Enum.KeyCode.J, Enum.KeyCode.K }
 SetPlay.BUTTONS = { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonA }
--- The crossfader's slide without dragging (Controllers/Decks binds them on its main action).
-SetPlay.SLIDE_KEY = Enum.KeyCode.Space
-SetPlay.SLIDE_BUTTON = Enum.KeyCode.ButtonR1
+-- On a gamepad the held pad is also the left bumper: one thumb can't hold a face button and play the roll.
+SetPlay.HOLD_BUTTON = Enum.KeyCode.ButtonL1
 
 local S = Balance.Set
 local MAX_REPORT = 16 -- notes in one SetHits message, as Services/Decks takes them
@@ -45,10 +44,9 @@ local outboxFrom = 1
 local lastSent = 0
 local seed = 0 -- the running set's seed, from its fingerprint; names the set in every report
 
--- The build-up's filter: its position 0..1, what holds it up, and whether the drop has ended the build-up.
+-- The build-up: whether the held pad is down, the filter that follows it (0..1), and whether the drop has ended it.
+local down = false
 local sweep = 0
-local dragging: number? = nil -- where the mouse or finger holds the slider
-local held: { [number]: boolean } = {} -- pad keys or buttons held down (the keyboard and gamepad way)
 local menuOpen: () -> boolean = function()
 	return false
 end
@@ -78,20 +76,9 @@ local function setSweep(amount: number)
 	end
 end
 
--- Lets go of the filter: nothing holds it up any more.
+-- Lets go of the held pad without judging anything: a menu opened, the window lost focus, the set ended.
 function SetPlay.releaseAll()
-	dragging = nil
-	table.clear(held)
-end
-
--- The slider held at `amount` (0..1), or let go (nil). UI/SetUI calls this while the player drags.
-function SetPlay.drag(amount: number?)
-	dragging = if amount then math.clamp(amount, 0, 1) else nil
-end
-
--- A pad key or button held down or let go: during the build-up, holding any of them raises the filter.
-function SetPlay.hold(lane: number, down: boolean)
-	held[lane] = if down then true else nil
+	down = false
 end
 
 local function send()
@@ -113,11 +100,12 @@ local function flush()
 	while results[applied + 1] ~= nil do
 		applied += 1
 		local note = current.notes[applied]
-		local grade = SetScore.grade(note.kind, results[applied])
+		local grade = SetScore.grade(results[applied])
 		local stepped = SetScore.apply(state, grade, note.weight)
 		SetUI.judged(applied, grade, state, stepped)
 		if note.kind == "drop" then
 			dropped = true -- the bass coming back is the drop: the filter opens
+			down = false
 			setSweep(0)
 		end
 		table.insert(outbox, results[applied])
@@ -127,22 +115,32 @@ local function flush()
 	end
 end
 
--- A press on a pad: the earliest unjudged note on that lane inside the window.
+-- A press on a pad: the earliest unjudged note on that lane inside the window. On the hold lane during the
+-- build-up the press also puts the held pad down: at its note, or again after letting go early.
 function SetPlay.press(lane: number)
 	local current = chart
 	if not current then
 		return
 	end
 	local now = PlotMixes.now()
+	local grabbed = false
+	if lane == current.holdLane and not dropped and now >= current.holdTime - S.goodWindow then
+		down = true
+		grabbed = true
+	end
 	for index = applied + 1, #current.notes do
 		local note = current.notes[index]
 		if note.time - now > S.goodWindow then
 			break
 		end
-		-- Filter ticks and the crossfader are played on their sliders, not on the pads.
-		if results[index] == nil and note.lane == lane and (note.kind == "pad" or note.kind == "drop") then
+		-- Ticks are judged by the pad being down when they fall due, not by a press.
+		if results[index] == nil and note.lane == lane and note.kind ~= "tick" then
 			local err = offset(note, now)
 			if math.abs(err) <= S.goodWindow then
+				-- The drop is played by letting go; pressed instead (the pad wasn't held) it is Good at best.
+				if note.kind == "drop" and math.abs(err) <= S.perfectWindow then
+					err = S.perfectWindow + 0.001
+				end
 				results[index] = err
 				SetUI.hit(lane, index)
 				flush()
@@ -150,30 +148,30 @@ function SetPlay.press(lane: number)
 			end
 		end
 	end
-	SetUI.stray(lane) -- a press on nothing: no penalty
+	if not grabbed then
+		SetUI.stray(lane) -- a press on nothing: no penalty
+	end
 end
 
--- The crossfader slide (the knob dragged across, or the slide key): the press for the set's fader note. Judged
--- by time, as the server judges it; an early slide is refused and can be tried again.
-function SetPlay.slide()
+-- A pad let go. On the held pad this is the drop's note, judged by time as the server judges it; let go too
+-- early, the pad is just up (its ticks miss) and can be pressed again.
+function SetPlay.release(lane: number)
 	local current = chart
-	if not current then
+	if not current or lane ~= current.holdLane or not down then
 		return
 	end
+	down = false
 	local now = PlotMixes.now()
 	for index = applied + 1, #current.notes do
 		local note = current.notes[index]
-		if note.kind == "fader" then
-			if results[index] ~= nil then
-				return
-			end
-			local err = offset(note, now)
-			if math.abs(err) <= S.goodWindow then
-				results[index] = err
-				SetUI.slid(true)
-				flush()
-			elseif err < 0 then
-				SetUI.slid(false) -- too early; too late is the miss check's
+		if note.kind == "drop" then
+			if results[index] == nil then
+				local err = offset(note, now)
+				if math.abs(err) <= S.goodWindow then
+					results[index] = err
+					SetUI.hit(lane, index)
+					flush()
+				end
 			end
 			return
 		end
@@ -237,34 +235,27 @@ local function refresh()
 	end
 end
 
--- The filter during the build-up: where the slider is held, rising at a fixed rate while a pad key is held
--- (it does not track the target by itself), falling when nothing holds it. Open outside the build-up. While the
--- crossfader or the lanes show instead (SetChart.phase), it stays where it was left, so the sound doesn't drop.
+-- The filter during the build-up: while the pad is held it rises with the build-up, let go it falls back, and
+-- it opens at once on the drop.
 local function moveSweep(current: SetChart.Chart, now: number, dt: number)
-	if dropped or now < current.buildTime or now >= current.dropTime then
+	if dropped or now >= current.dropTime then
 		if sweep ~= 0 then
 			setSweep(0)
 		end
 		return
 	end
-	if SetChart.phase(current, now) ~= "filter" then
-		dragging = nil -- the slider is hidden: nothing holds it
-		return
+	local target = 0
+	if down and now >= current.buildTime then
+		target = (now - current.buildTime) / math.max(0.001, current.dropTime - current.buildTime)
 	end
-	local hold = dragging
-	if hold then
-		setSweep(hold) -- the pointer sets the filter itself
-	elseif next(held) ~= nil then
-		-- A held key rises at a fixed rate and does not stop at the target band: it has to be pulsed.
-		setSweep(sweep + dt * S.filterHoldRise)
-	else
-		setSweep(sweep - dt * S.filterFall)
+	if sweep ~= target then
+		local step = dt * S.sweepEase
+		setSweep(if sweep < target then math.min(target, sweep + step) else math.max(target, sweep - step))
 	end
 end
 
--- Every frame while a set runs (idle otherwise): the filter moves, filter ticks are judged when they're due
--- (by the filter's distance from its target, as the server grades them), notes past their window are misses,
--- reports go out.
+-- Every frame while a set runs (idle otherwise): the filter moves, the held pad's ticks are judged when they're
+-- due (a hit when the pad is down), notes past their window are misses, reports go out.
 local function update(dt: number)
 	local current = chart
 	if not current then
@@ -277,8 +268,8 @@ local function update(dt: number)
 		if note.time > now then
 			break
 		end
-		if note.kind == "filter" and results[index] == nil then
-			results[index] = sweep - (note.target or 0)
+		if note.kind == "tick" and results[index] == nil then
+			results[index] = if down then 0 else SetScore.MISS
 		end
 	end
 	for index = applied + 1, #current.notes do
@@ -299,7 +290,7 @@ local function update(dt: number)
 	if #outbox > 0 and os.clock() - lastSent >= S.reportSeconds then
 		send()
 	end
-	SetUI.update(now, sweep)
+	SetUI.update(now, down)
 end
 
 function SetPlay.active(): boolean
@@ -358,9 +349,7 @@ function SetPlay.start()
 			end
 		end,
 		keys = keyLabels(),
-		drag = SetPlay.drag,
-		slide = SetPlay.slide,
-		slideKey = keyLabel(SetPlay.SLIDE_KEY),
+		padUp = SetPlay.release,
 	})
 	UserInputService.WindowFocusReleased:Connect(SetPlay.releaseAll) -- no key-up arrives once the window is away
 	Remotes.event("SetResult").OnClientEvent

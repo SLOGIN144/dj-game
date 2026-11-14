@@ -7,7 +7,6 @@ local MixPlanner = require(Shared.Music.MixPlanner)
 local MixTimeline = require(Shared.Music.MixTimeline)
 local Rng = require(Shared.Util.Rng)
 local SetChart = require(Shared.Music.SetChart)
-local SetScore = require(Shared.Music.SetScore)
 local TrackInfo = require(Shared.Music.TrackInfo)
 local Tracks = require(Shared.Config.Tracks)
 local Types = require(Shared.Types)
@@ -81,117 +80,87 @@ return {
 		T.truthy(chart.notes[1].time >= chart.startTime + (S.leadInBeats - 1) * beatSeconds, "after the lead-in")
 	end,
 
-	["the build-up is filter ticks with a rising target and one crossfader note, then the drop"] = function()
-		local chart, _, b = set(Tracks[1], Tracks[2], 5)
-		local lastTarget = 0
-		local faders, drops = 0, 0
-		for _, note in chart.notes do
-			if note.kind == "filter" then
-				T.truthy((note.target :: number) > lastTarget, "rising")
-				lastTarget = note.target :: number
-			elseif note.kind == "fader" then
-				faders += 1
-			elseif note.kind == "drop" then
-				drops += 1
-				T.near(note.time, MixTimeline.dropTime(b, Tracks[2]), 0.001)
-				T.equal(note.weight, S.dropWeight)
-				T.near(chart.dropTime, note.time, 0.001)
-			end
-		end
-		T.equal(faders, 1)
-		T.equal(drops, 1)
-		T.truthy(lastTarget <= 1)
-	end,
-
-	["every filter target is above the Good window, at most 1, and still rises"] = function()
-		local chart = set(Tracks[1], Tracks[2], 5)
-		local last = 0
-		local ticks = 0
-		for _, note in chart.notes do
-			if note.kind == "filter" then
-				ticks += 1
-				local target = note.target :: number
-				T.truthy(target > S.filterGood, "above the Good window: " .. target)
-				T.truthy(target <= 1, "at most 1")
-				T.truthy(target > last, "rising")
-				last = target
-			end
-		end
-		T.truthy(ticks > 0, "has filter ticks")
-	end,
-
-	["a filter left at rest misses every filter tick"] = function()
+	["the build-up is one hold on the hold lane, then one drop there at the drop's time"] = function()
 		for _, pair in { { 1, 2 }, { 2, 3 }, { 3, 1 } } do
-			local chart = set(Tracks[pair[1]], Tracks[pair[2]], 7)
+			local chart, _, b = set(Tracks[pair[1]], Tracks[pair[2]], 5)
+			local holds, drops = 0, 0
 			for _, note in chart.notes do
-				if note.kind == "filter" then
-					T.equal(SetScore.grade("filter", 0 - (note.target :: number)), "miss")
+				if note.kind == "hold" then
+					holds += 1
+					T.equal(note.lane, S.holdLane)
+					T.near(note.time, chart.holdTime, 0.001)
+					T.truthy(note.time >= chart.buildTime, "inside the build-up")
+				elseif note.kind == "drop" then
+					drops += 1
+					T.equal(note.lane, S.holdLane)
+					T.near(note.time, MixTimeline.dropTime(b, Tracks[pair[2]]), 0.001)
+					T.equal(note.weight, S.dropWeight)
+					T.near(chart.dropTime, note.time, 0.001)
 				end
 			end
+			T.equal(holds, 1)
+			T.equal(drops, 1)
+			T.equal(chart.holdLane, S.holdLane)
+			T.truthy(chart.holdTime < chart.dropTime, "the hold starts before the drop")
 		end
 	end,
 
-	["no filter tick is due in the first filterLeadBeats beats of the build-up"] = function()
+	["the hold is due holdLeadBeats beats into the build-up"] = function()
 		local chart, _, b = set(Tracks[1], Tracks[2], 5)
 		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
+		T.near(chart.holdTime, chart.buildTime + S.holdLeadBeats * beatSeconds, 0.01)
+	end,
+
+	["the held pad's ticks fall only between the hold and the drop, holdTickBeats apart, on the hold lane"] = function()
+		local chart, _, b = set(Tracks[1], Tracks[2], 5)
+		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
+		local last: number? = nil
+		local ticks = 0
 		for _, note in chart.notes do
-			if note.kind == "filter" then
-				T.truthy(
-					note.time >= chart.buildTime + S.filterLeadBeats * beatSeconds - 0.01,
-					"a tick at " .. (note.time - chart.buildTime) .. " s"
-				)
+			if note.kind == "tick" then
+				ticks += 1
+				T.equal(note.lane, S.holdLane)
+				T.truthy(note.time > chart.holdTime and note.time < chart.dropTime, "inside the hold")
+				if last then
+					T.near(note.time - last, S.holdTickBeats * beatSeconds, 0.01)
+				end
+				last = note.time
 			end
 		end
+		T.truthy(ticks >= 4, "has ticks: " .. ticks)
 	end,
 
-	["the build-up shows one control at a time: filter, crossfader, filter, then the lanes for the drop"] = function()
-		local chart = set(Tracks[1], Tracks[2], 5)
-		local order: { SetChart.Phase } = {}
-		local time = chart.startTime
-		while time <= chart.endTime do
-			local phase = SetChart.phase(chart, time)
-			if order[#order] ~= phase then
-				table.insert(order, phase)
-			end
-			time += 0.05
-		end
-		T.equal(table.concat(order, ","), "lanes,filter,fader,filter,lanes")
-	end,
-
-	["every note is due while its own control shows"] = function()
+	["the roll never lands on the hold lane and gets denser towards the drop"] = function()
 		for _, pair in { { 1, 2 }, { 2, 3 }, { 3, 1 } } do
 			local chart = set(Tracks[pair[1]], Tracks[pair[2]], 7)
+			local last: number? = nil
+			local lastGap = math.huge
+			local firstGap: number? = nil
+			local rolls = 0
 			for _, note in chart.notes do
-				local want = if note.kind == "filter" then "filter" elseif note.kind == "fader" then "fader" else "lanes"
-				local phase = SetChart.phase(chart, note.time)
-				T.equal(phase, want, note.kind .. " at " .. (note.time - chart.buildTime) .. " s into the build-up")
+				if note.kind == "pad" and note.time > chart.holdTime and note.time < chart.dropTime then
+					rolls += 1
+					T.truthy(note.lane ~= S.holdLane, "a roll note on the hold lane")
+					T.truthy(table.find(S.rollLanes, note.lane) ~= nil, "a roll lane")
+					if last then
+						local gap = note.time - last
+						T.truthy(gap <= lastGap + 0.001, "the roll slowed down")
+						firstGap = firstGap or gap
+						lastGap = gap
+					end
+					last = note.time
+				end
 			end
+			T.truthy(rolls >= 8, "has a roll: " .. rolls)
+			T.truthy(lastGap < (firstGap :: number) / 2, "ends at least twice as dense as it starts")
 		end
 	end,
 
-	["after the crossfader the filter shows filterRegrabBeats beats before its next tick"] = function()
-		local chart, _, b = set(Tracks[1], Tracks[2], 5)
-		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
-		local seenFader = false
+	["only the hold lane's own notes are on the hold lane while the pad is held"] = function()
+		local chart = set(Tracks[1], Tracks[2], 5)
 		for _, note in chart.notes do
-			if note.kind == "fader" then
-				seenFader = true
-			elseif note.kind == "filter" and seenFader then
-				local since = note.time - S.filterRegrabBeats * beatSeconds + 0.01
-				T.equal(SetChart.phase(chart, since), "filter", "the filter was up in time for this tick")
-			end
-		end
-		T.truthy(seenFader, "has a crossfader note")
-	end,
-
-	["the lanes are back lanesBackBeats beats before the drop, with no filter tick then"] = function()
-		local chart, _, b = set(Tracks[1], Tracks[2], 5)
-		local beatSeconds = 60 / (Tracks[2].bpm * b.speed)
-		T.near(chart.lanesTime, chart.dropTime - S.lanesBackBeats * beatSeconds, 0.001)
-		T.equal(SetChart.phase(chart, chart.lanesTime + 0.01), "lanes")
-		for _, note in chart.notes do
-			if note.kind == "filter" then
-				T.truthy(note.time < chart.lanesTime, "a tick after the lanes came back")
+			if note.lane == S.holdLane and note.time >= chart.holdTime and note.time <= chart.dropTime then
+				T.truthy(note.kind ~= "pad", "a pad to press on the held lane")
 			end
 		end
 	end,

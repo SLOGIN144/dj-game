@@ -4,10 +4,9 @@
 -- multiplier beside the lanes with a bar to the next step, a grade at the pad on every judged note, and the
 -- rating card at the end. Controllers/SetPlay feeds it. The drop note is wider and gold.
 --
--- The build-up shows one control at a time (SetChart.phase): the lanes give way to a tall filter slider with the
--- target band rising (holding and dragging it, mouse or touch, sets the filter; letting go lets it fall), then to
--- a crossfader that counts down to its note (dragging its knob past Balance.Set.slideAt is the slide), then to
--- the filter again, and the lanes come back so the drop note can fall into them.
+-- The build-up (docs/superpowers/specs/2026-11-13-build-up-hold-design.md) stays on the lanes: a long bar falls
+-- in the hold lane from the pad's press to the drop, lit while the pad is down, with the gold drop note on its
+-- top end; the roll falls in the other lanes. Nothing is dragged and no control replaces the lanes.
 --
 -- Nothing is created per frame or per note: the notes come from a pool, and the pops and flashes are animated
 -- in `update` from the time they started, not with a tween per hit.
@@ -28,9 +27,7 @@ local SetUI = {}
 export type Handlers = {
 	pad: (lane: number) -> (),
 	keys: { string }, -- the label on each pad ("" for none), e.g. from UserInputService:GetStringForKeyCode
-	drag: (amount: number?) -> (), -- the filter held at `amount` 0..1, or let go (nil)
-	slide: () -> (), -- the crossfader's knob went across
-	slideKey: string, -- the key that also slides it ("" for none)
+	padUp: (lane: number) -> (), -- the mouse button or finger that pressed the pad was let go
 }
 export type Result = {
 	stars: number,
@@ -69,12 +66,10 @@ local POP_SCALE = 0.45 -- how much bigger the multiplier gets when it steps up
 local RESULT_SECONDS = 6
 local NOTICE_SECONDS = 2
 local STAR_SIZE = 46
-local FILTER_WIDTH = 72 -- the build-up's filter slider; narrow enough to stay clear of the shop button on a phone
-local FADER_HEIGHT = 80 -- the crossfader: its count line over its knob
-local KNOB_WIDTH = 64
-local KNOB_HEIGHT = 48
-local EARLY_SECONDS = 0.8 -- "TOO EARLY" shows this long
-local FILTER_POP = LANES + 1 -- the grade pop on the filter slider, after the lanes' ones
+local HOLD_INSET = 16 -- px the held pad's long bar is narrower than its lane on each side
+local HOLD_HELD = 0.1 -- the bar's transparency while the pad is down
+local HOLD_IDLE = 0.65 -- and while it is up
+local HELD_PAD = 0.5 -- the held pad's own glow
 
 local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
@@ -89,7 +84,7 @@ local shown = 0 -- slots in use last frame
 local pads: { TextButton } = {}
 local flashes: { Frame } = {}
 local flashAt: { number } = {}
-local grades: { TextLabel } = {} -- one per lane, then the filter's (FILTER_POP)
+local grades: { TextLabel } = {} -- one per lane
 local gradeAt: { number } = {}
 local gradeBase: { UDim2 } = {}
 local multiplierLabel: TextLabel
@@ -112,27 +107,12 @@ local first = 1 -- the first note that may still be on screen
 local gone: { [number]: boolean } = {} -- notes hit: they leave the lane at once
 
 -- The build-up.
-local filter: Frame
-local filterFill: Frame
-local filterBand: Frame
-local filterMarker: Frame
-local fader: Frame
-local faderTrack: Frame
-local faderStroke: UIStroke
-local knob: TextButton
-local faderCount: TextLabel
-local filterInput: InputObject? = nil -- the mouse button or finger holding the filter
-local knobInput: InputObject? = nil -- the one dragging the crossfader's knob
-local knobAt = 0 -- 0..1 across
-local slidThisDrag = false
-local slideDone = false
-local earlyAt = -math.huge
-local faderTime: number? = nil
-local faderJudgedAt: number? = nil
-local faderLit = false
-local beatSeconds = 0.5
+local holdBar: Frame
+local holdHint: TextLabel
+local hintShown = false
+local padInputs: { [number]: InputObject } = {} -- the mouse button or finger holding each on-screen pad
+local onPadUp: (lane: number) -> () = function(_: number) end
 local dropDone = false
-local onDrag: (amount: number?) -> () = function(_: number?) end
 
 local function laneX(lane: number): number
 	return (lane - 1) * (PAD_WIDTH + GAP) + PAD_WIDTH / 2
@@ -221,6 +201,23 @@ local function buildLanes()
 		slots[index] = { frame = frame, look = "pad" }
 	end
 
+	holdBar = Instance.new("Frame")
+	holdBar.Name = "Hold"
+	holdBar.AnchorPoint = Vector2.new(0.5, 0)
+	holdBar.BackgroundTransparency = HOLD_IDLE
+	holdBar.BorderSizePixel = 0
+	holdBar.Visible = false
+	holdBar.ZIndex = 2
+	holdBar.Parent = lanes
+	Style.follow(holdBar, "BackgroundColor3")
+	Style.corner(holdBar, UDim.new(0, 6))
+
+	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(PAD_WIDTH + GAP, 24), UDim2.new(), Style.WARN)
+	holdHint.AnchorPoint = Vector2.new(0.5, 1)
+	holdHint.ZIndex = 4
+	holdHint.Visible = false
+	Style.overGame(holdHint)
+
 	for lane = 1, LANES do
 		local grade = Style.label(
 			lanes,
@@ -240,29 +237,9 @@ local function buildLanes()
 	end
 end
 
-local function pointer(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-end
-
--- Whether `input` is a move of the held pointer `held` (a finger keeps its InputObject; a mouse button moves
--- the mouse).
-local function follows(held: InputObject?, input: InputObject): boolean
-	return held ~= nil
-		and (
-			input == held
-			or (
-				held.UserInputType == Enum.UserInputType.MouseButton1
-				and input.UserInputType == Enum.UserInputType.MouseMovement
-			)
-		)
-end
-
--- Whether `input` ending releases the control held by `held`. A finger is only released by its own InputObject
+-- Whether `input` ending releases the pad held by `held`. A finger is only released by its own InputObject
 -- (lifting another finger must not let go); the mouse button matches by type.
-local function ends(held: InputObject?, input: InputObject): boolean
-	if held == nil then
-		return false
-	end
+local function ends(held: InputObject, input: InputObject): boolean
 	if input == held then
 		return true
 	end
@@ -270,181 +247,27 @@ local function ends(held: InputObject?, input: InputObject): boolean
 		and input.UserInputType == Enum.UserInputType.MouseButton1
 end
 
-local function filterAmount(y: number): number
-	local top, height = filter.AbsolutePosition.Y, filter.AbsoluteSize.Y
-	return math.clamp(1 - (y - top) / math.max(1, height), 0, 1)
-end
-
-local function placeKnob(share: number)
-	knobAt = share
-	knob.Position = UDim2.new(share, -KNOB_WIDTH * share, 1, -KNOB_HEIGHT - PAD_SHADOW)
-end
-
-local function releaseFilter()
-	if filterInput then
-		filterInput = nil
-		onDrag(nil)
+local function letGo(lane: number)
+	if padInputs[lane] then
+		padInputs[lane] = nil
+		onPadUp(lane)
 	end
 end
 
-local function releaseKnob()
-	knobInput = nil
-	if not slideDone and knobAt ~= 0 then
-		placeKnob(0) -- it springs back until the slide counts
-	end
-end
-
-local function buildFilter()
-	filter = Instance.new("Frame")
-	filter.Name = "Filter"
-	filter.AnchorPoint = Vector2.new(0, 0)
-	filter.Position = UDim2.new(0.5, LANES_WIDTH / 2 + GAP, 0, 0)
-	filter.Size = UDim2.new(0, FILTER_WIDTH, 1, -(PAD_HEIGHT + PAD_SHADOW + GAP))
-	filter.BackgroundColor3 = Style.WELL
-	filter.BackgroundTransparency = 0.2
-	filter.BorderSizePixel = 0
-	filter.Active = true -- a drag on it doesn't turn the camera
-	filter.Visible = false
-	filter.Parent = stage
-	Style.graphic(filter)
-	Style.corner(filter)
-	Style.stroke(filter, Style.OUTLINE_COLOUR)
-
-	filterBand = Instance.new("Frame")
-	filterBand.Name = "Target"
-	filterBand.Size = UDim2.fromScale(1, 2 * Balance.Set.filterGood) -- placed and cut to the slider in drawBuildUp
-	filterBand.BackgroundColor3 = Style.GOLD
-	filterBand.BackgroundTransparency = 0.55
-	filterBand.BorderSizePixel = 0
-	filterBand.Parent = filter
-	Style.corner(filterBand, UDim.new(0, 6))
-
-	filterFill = Instance.new("Frame")
-	filterFill.Name = "Fill"
-	filterFill.AnchorPoint = Vector2.new(0, 1)
-	filterFill.Position = UDim2.fromScale(0, 1)
-	filterFill.Size = UDim2.fromScale(1, 0)
-	filterFill.BackgroundTransparency = 0.35
-	filterFill.BorderSizePixel = 0
-	filterFill.Parent = filter
-	Style.follow(filterFill, "BackgroundColor3")
-	Style.corner(filterFill)
-
-	filterMarker = Instance.new("Frame")
-	filterMarker.Name = "Marker"
-	filterMarker.AnchorPoint = Vector2.new(0.5, 0.5)
-	filterMarker.Size = UDim2.new(1, 8, 0, 8)
-	filterMarker.BackgroundColor3 = Style.TEXT
-	filterMarker.BorderSizePixel = 0
-	filterMarker.ZIndex = 2
-	filterMarker.Parent = filter
-	Style.corner(filterMarker, UDim.new(1, 0))
-	Style.stroke(filterMarker, Style.OUTLINE_COLOUR)
-
-	local caption = Style.label(
-		filter,
-		"Caption",
-		"FILTER",
-		UDim2.new(1, -8, 0, 18),
-		UDim2.fromOffset(4, 6),
-		Style.TEXT,
-		Style.BODY
-	)
-	caption.ZIndex = 3
-	Style.overGame(caption)
-
-	local grade = Style.label(filter, "Grade", "", UDim2.new(1, 2 * GAP, 0, 24), UDim2.new(0.5, 0, 0, 56), Style.GOLD)
-	grade.AnchorPoint = Vector2.new(0.5, 1)
-	grade.ZIndex = 4
-	grade.TextTransparency = 1
-	Style.overGame(grade)
-	grades[FILTER_POP] = grade
-	gradeAt[FILTER_POP] = -math.huge
-	gradeBase[FILTER_POP] = grade.Position
-
-	filter.InputBegan:Connect(function(input)
-		if pointer(input) and chart then
-			filterInput = input
-			onDrag(filterAmount(input.Position.Y))
-		end
-	end)
-end
-
-local function buildFader(handlers: Handlers)
-	-- Where the bottom of the lanes is: the lanes are hidden while it shows (SetChart.phase).
-	fader = Instance.new("Frame")
-	fader.Name = "Fader"
-	fader.AnchorPoint = Vector2.new(0.5, 1)
-	fader.Position = UDim2.new(0.5, 0, 1, -(PAD_HEIGHT + PAD_SHADOW + 2 * GAP))
-	fader.Size = UDim2.fromOffset(LANES_WIDTH - 2 * GAP, FADER_HEIGHT)
-	fader.BackgroundTransparency = 1
-	fader.ZIndex = 5
-	fader.Visible = false
-	fader.Parent = stage
-
-	faderTrack = Instance.new("Frame")
-	faderTrack.Name = "Track"
-	faderTrack.AnchorPoint = Vector2.new(0, 0.5)
-	faderTrack.Position = UDim2.new(0, 0, 1, -(KNOB_HEIGHT + PAD_SHADOW) / 2)
-	faderTrack.Size = UDim2.new(1, 0, 0, 14)
-	faderTrack.BackgroundColor3 = Style.WELL
-	faderTrack.BorderSizePixel = 0
-	faderTrack.ZIndex = 5
-	faderTrack.Parent = fader
-	Style.corner(faderTrack, UDim.new(1, 0))
-	faderStroke = Style.stroke(faderTrack, Style.OUTLINE_COLOUR)
-
-	knob = Style.button(
-		fader,
-		"Knob",
-		handlers.slideKey,
-		UDim2.fromOffset(KNOB_WIDTH, KNOB_HEIGHT),
-		UDim2.new(0, 0, 1, -KNOB_HEIGHT - PAD_SHADOW),
-		"accent"
-	)
-	knob.ZIndex = 6
-	placeKnob(0)
-
-	faderCount = Style.label(fader, "Count", "", UDim2.new(1, 0, 0, 24), UDim2.new(), Style.TEXT)
-	faderCount.ZIndex = 6
-	Style.overGame(faderCount)
-
-	knob.InputBegan:Connect(function(input)
-		if pointer(input) and chart and not slideDone then
-			knobInput = input
-			slidThisDrag = false
-		end
-	end)
-end
-
--- Follows the held filter and knob, and lets go of them on release, a lost window or a cancelled touch.
-local function watchPointers(handlers: Handlers)
-	UserInputService.InputChanged:Connect(function(input)
-		if follows(filterInput, input) then
-			onDrag(filterAmount(input.Position.Y))
-		end
-		if follows(knobInput, input) and not slideDone then
-			local left, width = faderTrack.AbsolutePosition.X, faderTrack.AbsoluteSize.X
-			placeKnob(math.clamp((input.Position.X - left - KNOB_WIDTH / 2) / math.max(1, width - KNOB_WIDTH), 0, 1))
-			if knobAt >= Balance.Set.slideAt and not slidThisDrag then
-				slidThisDrag = true
-				handlers.slide()
-			elseif knobAt < Balance.Set.slideAt and not slideDone then
-				slidThisDrag = false -- dragged back after a "TOO EARLY": the next pass across counts again
+-- Lets go of an on-screen pad when its mouse button or finger ends, or the window is lost.
+local function watchPads()
+	UserInputService.InputEnded:Connect(function(input)
+		for lane = 1, LANES do
+			local held = padInputs[lane]
+			if held and ends(held, input) then
+				letGo(lane)
 			end
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if ends(filterInput, input) then
-			releaseFilter()
-		end
-		if ends(knobInput, input) then
-			releaseKnob()
-		end
-	end)
 	UserInputService.WindowFocusReleased:Connect(function()
-		releaseFilter()
-		releaseKnob()
+		for lane = 1, LANES do
+			letGo(lane)
+		end
 	end)
 end
 
@@ -472,6 +295,7 @@ local function buildPads(handlers: Handlers)
 				input.UserInputType == Enum.UserInputType.MouseButton1
 				or input.UserInputType == Enum.UserInputType.Touch
 			then
+				padInputs[lane] = input
 				handlers.pad(lane)
 			end
 		end)
@@ -597,11 +421,9 @@ function SetUI.build(handlers: Handlers)
 	buildLanes()
 	buildPads(handlers)
 	buildSide()
-	buildFilter()
-	buildFader(handlers)
 	buildCard()
-	onDrag = handlers.drag
-	watchPointers(handlers)
+	onPadUp = handlers.padUp
+	watchPads()
 
 	-- One line above the decks button (the decks screen's main button is 96 px with its shadow).
 	notice = Style.label(gui, "Notice", "", UDim2.fromOffset(360, 26), UDim2.new(0.5, 0, 1, -118), Style.WARN)
@@ -635,29 +457,8 @@ function SetUI.begin(newChart: SetChart.Chart)
 	stage.Visible = true
 	gui.Enabled = true
 
-	-- The build-up: when the crossfader's note is, and how long a beat is (filter ticks fall on every beat).
-	faderTime, faderJudgedAt, slideDone, dropDone, earlyAt = nil, nil, false, false, -math.huge
-	-- Always derived from this chart: from the filter ticks, else the first two peak notes, else half a second.
-	local lastTick: number? = nil
-	local tickGap: number? = nil
-	local peakTimes: { number } = {}
-	for _, note in newChart.notes do
-		if note.kind == "fader" then
-			faderTime = note.time
-		elseif note.kind == "filter" then
-			if lastTick and note.time > lastTick then
-				tickGap = note.time - lastTick
-			end
-			lastTick = note.time
-		elseif note.time >= newChart.dropTime and #peakTimes < 2 then
-			table.insert(peakTimes, note.time)
-		end
-	end
-	local peakGap = if #peakTimes == 2 and peakTimes[2] > peakTimes[1] then peakTimes[2] - peakTimes[1] else nil
-	beatSeconds = tickGap or peakGap or 0.5
-	releaseFilter()
-	releaseKnob()
-	placeKnob(0)
+	dropDone = false
+	table.clear(padInputs)
 end
 
 local function show(frame: GuiObject, visible: boolean)
@@ -666,77 +467,56 @@ local function show(frame: GuiObject, visible: boolean)
 	end
 end
 
--- One control at a time (SetChart.phase): the lanes, the filter or the crossfader. A control that hides lets go.
-local function drawBuildUp(current: SetChart.Chart, now: number, sweep: number, clock: number)
-	local phase: SetChart.Phase = if dropDone then "lanes" else SetChart.phase(current, now)
-	show(lanes, phase == "lanes")
-	show(filter, phase == "filter")
-	show(fader, phase == "fader")
-	if phase ~= "filter" then
-		releaseFilter()
+-- The held pad's long bar: from where its press falls (the hit line, once it is due) up to the drop's note.
+local function drawHold(current: SetChart.Chart, now: number, holding: boolean, travel: number, speed: number)
+	local S = Balance.Set
+	local visible = not dropDone
+		and (current.holdTime - now) * speed <= travel
+		and now <= current.dropTime + S.goodWindow
+	show(holdBar, visible)
+	local hint = visible and not holding and now >= current.holdTime - S.goodWindow and now < current.dropTime
+	if hint ~= hintShown then
+		hintShown = hint
+		holdHint.Visible = hint
 	end
-	if phase ~= "fader" and knobInput then
-		releaseKnob()
-	end
-	if phase == "lanes" then
+	if not visible then
 		return
 	end
-	-- Held state can end without an InputEnded (a cancelled touch).
-	local held = filterInput
-	if
-		held and (held.UserInputState == Enum.UserInputState.End or held.UserInputState == Enum.UserInputState.Cancel)
-	then
-		releaseFilter()
-	end
-
-	local share = math.clamp((now - current.buildTime) / math.max(0.001, current.dropTime - current.buildTime), 0, 1)
-	local target = Balance.Set.filterFloor + (1 - Balance.Set.filterFloor) * share -- as SetChart's filter targets
-	-- The band is the Good window around the target, cut at the slider's ends (near the drop it went past the top).
-	local good = Balance.Set.filterGood
-	local top, bottom = math.min(1, target + good), math.max(0, target - good)
-	filterBand.Position = UDim2.fromScale(0, 1 - top)
-	filterBand.Size = UDim2.fromScale(1, top - bottom)
-	filterFill.Size = UDim2.fromScale(1, sweep)
-	filterMarker.Position = UDim2.fromScale(0.5, 1 - sweep)
-
-	local due = faderTime
-	if phase ~= "fader" or not due or faderJudgedAt then
-		return
-	end
-	local beats = (due - now) / beatSeconds
-	local lit = beats <= Balance.Set.faderLeadBeats
-	if lit ~= faderLit then
-		faderLit = lit
-		faderStroke.Color = if lit then Style.accent() else Style.OUTLINE_COLOUR
-	end
-	if clock - earlyAt < EARLY_SECONDS then
-		faderCount.Text = "TOO EARLY"
-		faderCount.TextColor3 = Style.WARN
-	elseif lit then
-		faderCount.Text = if beats > 0.5 then "SLIDE IN " .. math.ceil(beats - 0.5) else "SLIDE!"
-		faderCount.TextColor3 = Style.GOLD
-	else
-		faderCount.Text = "CROSSFADER"
-		faderCount.TextColor3 = Style.MUTED
-	end
+	local bottom = math.min(travel, travel - (current.holdTime - now) * speed)
+	local top = math.clamp(travel - (current.dropTime - now) * speed, 0, bottom)
+	holdBar.Position = UDim2.fromOffset(laneX(current.holdLane), top)
+	holdBar.Size = UDim2.fromOffset(PAD_WIDTH - 2 * HOLD_INSET, bottom - top)
+	holdBar.BackgroundTransparency = if holding then HOLD_HELD else HOLD_IDLE
+	holdHint.Position = UDim2.new(0, laneX(current.holdLane), 0.5, 0)
 end
 
 local function fade(started: number, now: number, seconds: number): number
 	return math.clamp((now - started) / seconds, 0, 1)
 end
 
-function SetUI.update(now: number, sweep: number)
+-- `holding`: whether the build-up's held pad is down.
+function SetUI.update(now: number, holding: boolean)
 	local current = chart
 	if not current then
 		return
 	end
 	local clock = os.clock()
-	drawBuildUp(current, now, sweep, clock)
+	-- A held finger can end without an InputEnded (a cancelled touch).
+	for lane = 1, LANES do
+		local held = padInputs[lane]
+		if
+			held
+			and (held.UserInputState == Enum.UserInputState.End or held.UserInputState == Enum.UserInputState.Cancel)
+		then
+			letGo(lane)
+		end
+	end
 
 	-- The notes: each reaches the hit line at its time.
 	local travel = lanes.AbsoluteSize.Y
 	local lookahead = math.clamp(travel / FALL_PIXELS_PER_SECOND, MIN_LOOKAHEAD, MAX_LOOKAHEAD)
 	local speed = travel / lookahead
+	drawHold(current, now, holding, travel, speed)
 	local notes = current.notes
 	while first <= #notes and (now - notes[first].time) * speed > DROP_HEIGHT do
 		first += 1
@@ -748,8 +528,8 @@ function SetUI.update(now: number, sweep: number)
 		if ahead > lookahead or used >= POOL then
 			break
 		end
-		-- Filter ticks and the crossfader are played on the build-up's sliders, not as falling notes.
-		if not gone[index] and (note.kind == "pad" or note.kind == "drop") then
+		-- The held pad's ticks aren't notes to press: the long bar shows them.
+		if not gone[index] and note.kind ~= "tick" then
 			used += 1
 			local slot = slots[used]
 			local look = if note.kind == "drop" then "drop" else "pad"
@@ -778,7 +558,8 @@ function SetUI.update(now: number, sweep: number)
 	end
 	for lane = 1, LANES do
 		local flash = fade(flashAt[lane], clock, FLASH_SECONDS)
-		flashes[lane].BackgroundTransparency = 0.35 + 0.65 * flash
+		local idle = if holding and not dropDone and lane == current.holdLane then HELD_PAD else 1
+		flashes[lane].BackgroundTransparency = 0.35 + (idle - 0.35) * flash
 	end
 	local pop = fade(popAt, clock, POP_SECONDS)
 	multiplierScale.Scale = 1 + POP_SCALE * (1 - pop) * (1 - pop)
@@ -806,18 +587,12 @@ function SetUI.judged(index: number, grade: SetScore.Grade, score: SetScore.Stat
 	if not note then
 		return
 	end
-	if note.kind == "fader" then
-		faderJudgedAt = os.clock()
-		faderCount.Text = GRADE_TEXT[grade]
-		faderCount.TextColor3 = GRADE_COLOUR[grade]
-	end
-	if note.kind ~= "fader" or grade == "miss" then
-		-- A missed slide is judged after the crossfader hid: its grade pops on the filter, which shows next.
-		local key = if note.kind == "filter" or note.kind == "fader" then FILTER_POP else note.lane
-		local label = grades[key]
+	-- A tick of the held pad pops only when it was missed: the lit bar already says it is held.
+	if note.kind ~= "tick" or grade == "miss" then
+		local label = grades[note.lane]
 		label.Text = if note.kind == "drop" and grade ~= "miss" then "DROP!" else GRADE_TEXT[grade]
 		label.TextColor3 = GRADE_COLOUR[grade]
-		gradeAt[key] = os.clock()
+		gradeAt[note.lane] = os.clock()
 	end
 	if note.kind == "drop" then
 		dropDone = true
@@ -828,28 +603,12 @@ function SetUI.judged(index: number, grade: SetScore.Grade, score: SetScore.Stat
 	drawScore(score)
 end
 
--- The crossfader slide was taken (`hit`) or was too early: the knob stays across, or springs back.
-function SetUI.slid(hit: boolean)
-	if hit then
-		-- Locked across: a drag that goes on (or back) after the slide counted no longer moves it.
-		slideDone = true
-		knobInput = nil
-		placeKnob(1)
-	else
-		earlyAt = os.clock()
-		if not knobInput then
-			placeKnob(0)
-		end
-	end
-end
-
 function SetUI.stop()
 	chart = nil
-	releaseFilter()
-	releaseKnob()
-	filter.Visible = false
-	fader.Visible = false
-	lanes.Visible = true
+	table.clear(padInputs)
+	holdBar.Visible = false
+	holdHint.Visible = false
+	hintShown = false
 	stage.Visible = false
 	for _, slot in slots do
 		slot.frame.Visible = false

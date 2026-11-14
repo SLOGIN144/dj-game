@@ -3,9 +3,11 @@
 -- gives a light blast, the guests jumping and confetti over the dance floor, plus a cheer on a
 -- Perfect one. Feature items fire their own payoff on every drop of the plot's mix, pressed or
 -- not (GDD: confetti and CO2 are payoffs on drops, never constant decoration): parts with an "Fx"
--- attribute burst confetti, blast CO2 or launch fireworks. Everything here is made on this client
--- and cleans itself up, except the confetti holder, which is kept per plot and reused (a DJ set's
--- x4 fires it too); particles use the ParticleEmitter's built-in texture.
+-- attribute burst confetti, blast CO2, launch fireworks or throw cold sparks. Each floor can add its own drop look
+-- (Config/LightCues.floors; spec 2026-11-14-dj-set-immersion-design part B): the Frat Club's booth shoots confetti at
+-- the crowd, the Warehouse's CO2 blows longer. Everything here is made on this client and cleans itself up, except
+-- the confetti holder, which is kept per plot and reused (a DJ set's x4 fires it too); particles use the
+-- ParticleEmitter's built-in texture.
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Guests = require(script.Parent.Guests)
+local LightCues = require(ReplicatedStorage.Shared.Config.LightCues)
 local LightShow = require(script.Parent.LightShow)
 local Locations = require(ReplicatedStorage.Shared.Config.Locations)
 local PlotMixes = require(script.Parent.PlotMixes)
@@ -61,7 +64,7 @@ local function holder(name: string, cframe: CFrame, size: Vector3, seconds: numb
 end
 
 -- Bursts confetti from `at`, reusing the emitters already on it (one per colour) and adding any that are missing.
-local function confettiBurst(at: Part, colours: { Color3 }, count: number, speed: NumberRange)
+local function confettiBurst(at: Part, colours: { Color3 }, count: number, speed: NumberRange, spread: number?)
 	if Preferences.lowGraphics() then
 		count = math.ceil(count * LOW_SHARE)
 	end
@@ -85,7 +88,7 @@ local function confettiBurst(at: Part, colours: { Color3 }, count: number, speed
 		emitter.Size = NumberSequence.new(0.28)
 		emitter.Lifetime = NumberRange.new(2.2, 3.4)
 		emitter.Speed = speed
-		emitter.SpreadAngle = Vector2.new(70, 70)
+		emitter.SpreadAngle = Vector2.new(spread or 70, spread or 70)
 		emitter.EmissionDirection = Enum.NormalId.Top
 		emitter.Acceleration = Vector3.new(0, -9, 0)
 		emitter.Drag = 1.4
@@ -137,9 +140,67 @@ local function popper(part: BasePart, colours: { Color3 })
 	confettiBurst(at, colours, 18, NumberRange.new(18, 26))
 end
 
--- A CO2 jet: a white column straight up for a moment.
-local function co2(part: BasePart)
-	local at = holder("CO2", part.CFrame * CFrame.new(0, part.Size.Y / 2, 0), Vector3.new(0.6, 0.2, 0.6), 3)
+-- Confetti cannons on the booth's top, angled at the crowd (the Frat Club's drop). The booth is FloorKit's: its top is
+-- 3.7 studs over the floor and its front 4.2 studs in front of where the DJ stands.
+local BOOTH_TOP = 3.7
+local BOOTH_FRONT = 4.2
+
+local function boothConfetti(plot: Model, colours: { Color3 })
+	local locationId = PlotSpace.locationId(plot)
+	local blockout = if locationId then Blockouts[locationId] else nil
+	if not blockout then
+		return
+	end
+	local cannon = LightCues.boothConfetti
+	local stand = blockout.decks.stand
+	for _, side in { -1, 1 } do
+		local at = stand + Vector3.new(side * cannon.side, BOOTH_TOP, -BOOTH_FRONT)
+		-- Tipped towards the crowd (-Z in the room) and a little outwards.
+		local aim = CFrame.Angles(math.rad(-cannon.tilt), 0, math.rad(-side * cannon.spread / 2))
+		local cframe = PlotSpace.origin(plot) * CFrame.new(at) * aim
+		local part = holder("BoothConfetti", cframe, Vector3.new(1, 0.2, 1), 5)
+		confettiBurst(part, colours, cannon.count, cannon.speed, cannon.spread)
+	end
+end
+
+-- Cold sparks: a fountain of tiny glowing sparks out of a spark machine for a few seconds, with a flicker of light.
+-- Cold sparks, never sparklers (GDD content rules).
+local function coldSparks(part: BasePart)
+	local config = LightCues.sparks
+	local life = config.lifetime.Max
+	local at = holder(
+		"Sparks",
+		part.CFrame * CFrame.new(0, part.Size.Y / 2, 0),
+		Vector3.new(0.4, 0.2, 0.4),
+		config.seconds + life + 0.5
+	)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Rate = if Preferences.lowGraphics() then config.rate * config.lowShare else config.rate
+	emitter.Color = ColorSequence.new(config.colour, config.tail)
+	emitter.LightEmission = 1
+	emitter.Brightness = config.brightness
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, config.size), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Lifetime = config.lifetime
+	emitter.Speed = config.speed
+	emitter.SpreadAngle = Vector2.new(config.spread, config.spread)
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Acceleration = Vector3.new(0, -config.gravity, 0)
+	emitter.Drag = 0.5
+	emitter.Parent = at
+	local glow = Instance.new("PointLight")
+	glow.Color = config.tail
+	glow.Range = config.light.range
+	glow.Brightness = config.light.brightness
+	glow.Parent = at
+	TweenService:Create(glow, TweenInfo.new(config.seconds + life), { Brightness = 0 }):Play()
+	task.delay(config.seconds, function()
+		emitter.Enabled = false
+	end)
+end
+
+-- A CO2 jet: a white column straight up for `seconds`.
+local function co2(part: BasePart, seconds: number)
+	local at = holder("CO2", part.CFrame * CFrame.new(0, part.Size.Y / 2, 0), Vector3.new(0.6, 0.2, 0.6), seconds + 2)
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Rate = if Preferences.lowGraphics() then 140 * LOW_SHARE else 140
 	emitter.Color = ColorSequence.new(Color3.fromRGB(235, 240, 255))
@@ -156,7 +217,7 @@ local function co2(part: BasePart)
 	emitter.Drag = 3
 	emitter.LightEmission = 0.3
 	emitter.Parent = at
-	task.delay(1.1, function()
+	task.delay(seconds, function()
 		emitter.Enabled = false
 	end)
 end
@@ -223,6 +284,10 @@ local function dropPayoffs(plot: Model)
 	end
 	local colours = table.clone(palette(plot))
 	table.insert(colours, WHITE)
+	local style: LightCues.FloorStyle = LightCues.floors[PlotSpace.locationId(plot) or ""] or {}
+	if style.boothConfetti then
+		boothConfetti(plot, colours)
+	end
 	local rockets = 0
 	for _, name in FX_FOLDERS do
 		local items = plot:FindFirstChild(name)
@@ -237,8 +302,10 @@ local function dropPayoffs(plot: Model)
 			if fx == "confetti" then
 				popper(part, colours)
 			elseif fx == "co2" then
-				co2(part)
+				co2(part, style.co2Seconds or LightCues.co2Seconds)
 				sound("co2")
+			elseif fx == "sparks" then
+				coldSparks(part)
 			elseif fx == "fireworks" then
 				rockets += 1
 				local colour = colours[rockets % #colours + 1]

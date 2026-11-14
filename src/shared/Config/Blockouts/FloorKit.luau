@@ -27,6 +27,7 @@ export type Theme = {
 	slogan: string, -- the neon sign's text
 	propA: string, -- the themed prop in the back-left corner (see PROPS below)
 	propB: string?, -- the themed prop in the back-right corner
+	stringLights: boolean?, -- the lights item also hangs warm string lights across the room
 }
 
 local v = Vector3.new
@@ -123,6 +124,7 @@ local function shell(ctx: Ctx, name: string): { Types.PartSpec }
 					transparency = 1,
 					collide = false,
 					light = { colour = ctx.accent:Lerp(WHITE, 0.6), brightness = 0.9, range = 30 },
+					lightRole = "fill", -- dims and goes dark in a DJ set's build-up (Shared/Lights/LightCue)
 				})
 			)
 		end
@@ -335,6 +337,39 @@ local function counterLength(ctx: Ctx): number
 	return math.min(ctx.hz * 2 - 20, 18)
 end
 
+-- Warm string lights hung across the room under the ceiling: three thin glowing strands, each with two soft
+-- PointLights, all with the "string" light role. Neon blooms white, so the strand is a darker warm colour than it
+-- reads (docs/art-pipeline.md). Imported art brings its own bulbs (Config/LightCues.artRoles).
+local STRING_GLOW = rgb(190, 120, 55)
+local STRING_LIGHT = rgb(255, 180, 100)
+
+local function stringLights(ctx: Ctx): { Types.PartSpec }
+	local specs = {}
+	local y = ctx.wallTop - 1.6
+	for _, z in { -ctx.hz / 2, 0, ctx.hz / 2 } do
+		table.insert(
+			specs,
+			part(v(ctx.hx * 2 - 2, 0.18, 0.18), v(0, y, z), STRING_GLOW, {
+				material = NEON,
+				collide = false,
+				lightRole = "string",
+			})
+		)
+		for _, x in { -ctx.hx / 2, ctx.hx / 2 } do
+			table.insert(
+				specs,
+				part(v(1, 1, 1), v(x, y - 0.5, z), STRING_GLOW, {
+					transparency = 1,
+					collide = false,
+					light = { colour = STRING_LIGHT, brightness = 0.8, range = 20 },
+					lightRole = "string",
+				})
+			)
+		end
+	end
+	return specs
+end
+
 local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 	-- The DJ booth at the back, facing the room; the decks are the player's (ProximityPrompt "Play").
 	booth = function(ctx)
@@ -429,6 +464,9 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 					beam = { length = 30, width = 3 },
 				})
 			)
+		end
+		if ctx.theme.stringLights then
+			append(specs, stringLights(ctx))
 		end
 		return specs
 	end,
@@ -540,6 +578,14 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 		return {
 			part(v(1.4, 1.4, 1.4), v(-7, TOP + 0.7, z), METAL, { fx = "co2" }),
 			part(v(1.4, 1.4, 1.4), v(7, TOP + 0.7, z), METAL, { fx = "co2" }),
+		}
+	end,
+	-- Cold-spark machines on the booth's top corners (cold sparks, never sparklers on bottles: content rules).
+	sparks = function(ctx)
+		local y, z = TOP + 3.7 + 0.45, ctx.back - 7 - 0.9
+		return {
+			part(v(1.1, 0.9, 1.1), v(-5.3, y, z), DARK, { fx = "sparks", collide = false }),
+			part(v(1.1, 0.9, 1.1), v(5.3, y, z), DARK, { fx = "sparks", collide = false }),
 		}
 	end,
 	-- Indoor pyro under the ceiling at the back corners.

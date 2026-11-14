@@ -47,6 +47,7 @@ local Floors: { [string]: Floor } = {
 			slogan = "PARTY TIME", -- not the floor's name: that's on the back wall already
 			propA = "banner",
 			propB = "balloons",
+			stringLights = true, -- warm string lights (Filip's reference, 2026-11-07; spec 2026-11-14 part B)
 		},
 		outside = {
 			body = rgb(150, 80, 64),

@@ -6,8 +6,8 @@
 -- part's `MaterialVariant` name, which a game script may do; with no variant in the place the part
 -- keeps its plain material, so this ships safely before the textures are uploaded.
 --
--- `studsPerTile` is a GUESS (how big one texture repeat looks): brick 8 studs is about 20 bricks across
--- at the room's scale (a stud is about 0.28 m); tune by eye.
+-- `studsPerTile` is a GUESS (how big one texture repeat looks): the brick tile is 4 bricks across and 8 rows
+-- high, so 8 studs makes a brick 2 studs long and 1 high; tune by eye.
 
 export type Variant = {
 	name: string,

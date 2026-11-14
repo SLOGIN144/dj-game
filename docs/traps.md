@@ -129,3 +129,19 @@ still down is a Good).
 A `user_keyboard_input` call landed 0.2 s after it was sent in one session and about 6.7 s after in the next,
 steadily. Don't time a key from when the call is sent: log `UserInputService.InputBegan` in a recorder, measure
 the delay with a throwaway key first, and plan the real press from that.
+
+## "Future" lighting is now two properties, and MaterialVariant textures are plugin-only (2026-11-14)
+
+`Lighting.Technology` is deprecated and non-scriptable; its replacements are `LightingStyle` (`Realistic` is
+the old Future, `Soft` the flat retro look) and `PrioritizeLightingQuality`, both already in
+`default.project.json`. A place whose Rojo plugin is disconnected can keep the old values: check them first
+(`docs/studio-look.md`). A `MaterialVariant`'s `ColorMap`/`NormalMap`/`RoughnessMap` can only be written with
+plugin security, so a game script can't create variants: `art/install_materials.luau` makes them once in Studio,
+and `World/Art` only sets each part's `MaterialVariant` name (a plain string; a name with no variant is ignored,
+so this is safe before the textures are uploaded). The texture ids must be **Image** assets, not Decals.
+
+## Post effects tuned by hand in Studio are overwritten at the next start (2026-11-14)
+
+`World/NightLook` (server) and `Controllers/Ambience` (client, per room) write the bloom, grade, haze and
+tonemapper from `Config/Look` and `Config/Skies` on every start and room change. Tune by eye on the effects in
+Lighting, then copy the numbers into the config, or the next Play puts the old ones back.

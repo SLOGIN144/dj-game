@@ -16,8 +16,8 @@ function Settings.start()
 	local volume = Validate.number(0, 1)
 	Guard.handle("SetSettings", {
 		rate = { burst = 5, perSecond = 5 }, -- a slider being dragged
-		args = { volume, volume, volume, Validate.boolean() },
-	}, function(player, master: number, music: number, sfx: number, low: boolean)
+		args = { volume, volume, volume, Validate.boolean(), Validate.boolean() },
+	}, function(player, master: number, music: number, sfx: number, low: boolean, cinematic: boolean)
 		local state = PlayerState.get(player)
 		if not state then
 			return
@@ -27,6 +27,7 @@ function Settings.start()
 			musicVolume = music,
 			sfxVolume = sfx,
 			lowGraphics = low,
+			cinematic = cinematic,
 		})
 		PlayerState.mirror(state)
 	end)

@@ -12,9 +12,11 @@ local Sfx = require(script.Parent.Sfx)
 
 local Preferences = {}
 
-export type Levels = { master: number, music: number, sfx: number, low: boolean }
+-- `cinematic`: the camera director cuts round the club during a DJ set; off keeps the fixed shot (some
+-- players get sick from cuts).
+export type Levels = { master: number, music: number, sfx: number, low: boolean, cinematic: boolean }
 
-local levels: Levels = { master = 1, music = 1, sfx = 1, low = false }
+local levels: Levels = { master = 1, music = 1, sfx = 1, low = false, cinematic = true }
 
 local SEND_AFTER = 0.5 -- seconds of no more changes before the server hears (a slider sends many)
 local ECHO_IGNORE = 2 -- seconds after a change here in which the server's copy coming back is ignored
@@ -35,6 +37,11 @@ function Preferences.lowGraphics(): boolean
 	return levels.low
 end
 
+-- Whether the DJ's camera cuts round the club during a set (Controllers/CameraDirector).
+function Preferences.cinematic(): boolean
+	return levels.cinematic
+end
+
 function Preferences.get(): Levels
 	return table.clone(levels)
 end
@@ -46,6 +53,7 @@ function Preferences.set(changed: Levels)
 		music = math.clamp(changed.music, 0, 1),
 		sfx = math.clamp(changed.sfx, 0, 1),
 		low = changed.low == true,
+		cinematic = changed.cinematic ~= false,
 	}
 	apply()
 	changedAt = os.clock()
@@ -53,7 +61,8 @@ function Preferences.set(changed: Levels)
 	local mine = pending
 	task.delay(SEND_AFTER, function()
 		if mine == pending then
-			Remotes.event("SetSettings"):FireServer(levels.master, levels.music, levels.sfx, levels.low)
+			Remotes.event("SetSettings")
+				:FireServer(levels.master, levels.music, levels.sfx, levels.low, levels.cinematic)
 		end
 	end)
 end
@@ -71,6 +80,8 @@ function Preferences.start()
 				levels[key] = math.clamp(number, 0, 1)
 			elseif number and key == "low" then
 				levels.low = number == 1
+			elseif number and key == "cinematic" then
+				levels.cinematic = number == 1
 			end
 		end
 		apply()

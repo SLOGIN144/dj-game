@@ -1,7 +1,8 @@
 --!strict
 -- The sky and light where the player is (GDD: visual style and lighting). The server sets the
 -- plaza's look for everyone (World/NightLook, Config/Skies `plaza`). While this client's camera is inside a tower's
--- top floor, Lighting blends to that floor's look (Config/Skies), and back to the night on leaving.
+-- top floor, Lighting blends to that floor's look (Config/Skies: light, haze and grade; Config/Look: bloom), and
+-- back to the night on leaving. With light graphics (Preferences) the bloom is thinner and the sun's rays are off.
 -- Lighting changes made on a client only affect that client.
 
 local Lighting = game:GetService("Lighting")
@@ -11,8 +12,11 @@ local TweenService = game:GetService("TweenService")
 
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Bounds = require(ReplicatedStorage.Shared.Util.Bounds)
+local Look = require(ReplicatedStorage.Shared.Config.Look)
+local LowGraphics = require(ReplicatedStorage.Shared.Look.LowGraphics)
 local PlotMixes = require(script.Parent.PlotMixes)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
+local Preferences = require(script.Parent.Preferences)
 local Skies = require(ReplicatedStorage.Shared.Config.Skies)
 
 local Ambience = {}
@@ -22,12 +26,21 @@ local CHECK_EVERY = 0.25
 local ROOM_MARGIN = 1 -- studs around a room's walls that still count as inside
 local ROOM_ABOVE = 12 -- the rooms have no ceiling: a camera this far above the walls still counts as inside
 
-type Look = { lighting: { [string]: any }, haze: { [string]: any }, grade: { [string]: any } }
+type Effects = { haze: Atmosphere?, grade: ColorCorrectionEffect?, bloom: BloomEffect?, rays: SunRaysEffect? }
+
+type Blend = { lighting: { [string]: any }, haze: { [string]: any }, grade: { [string]: any } }
 
 local current: string? = nil -- the sky shown now; nil for the night
-local night: Look
+local appliedLow: boolean? = nil -- the light-graphics setting the current look was blended for
+local night: Blend
 
-local function snapshot(haze: Atmosphere?, grade: ColorCorrectionEffect?): Look
+-- A bloom's properties for a sky (nil = the plaza's night), thinned for light graphics.
+local function bloomFor(skyName: string?, low: boolean): { [string]: any }
+	local bloom = LowGraphics.bloom(Look.bloomFor(skyName), low)
+	return { Intensity = bloom.intensity, Size = bloom.size, Threshold = bloom.threshold }
+end
+
+local function snapshot(haze: Atmosphere?, grade: ColorCorrectionEffect?): Blend
 	return {
 		lighting = {
 			ClockTime = Lighting.ClockTime,
@@ -56,7 +69,7 @@ local function snapshot(haze: Atmosphere?, grade: ColorCorrectionEffect?): Look
 	}
 end
 
-local function lookFor(sky: Skies.Sky): Look
+local function lookFor(sky: Skies.Sky): Blend
 	return {
 		lighting = {
 			ClockTime = sky.clockTime,
@@ -81,18 +94,26 @@ local function lookFor(sky: Skies.Sky): Look
 	}
 end
 
-local function blend(look: Look, haze: Atmosphere?, grade: ColorCorrectionEffect?)
+local function blend(look: Blend, skyName: string?, effects: Effects)
 	-- The time of day jumps (a tween from midnight to dusk would pass through noon); the travel
 	-- fade covers it. Everything else blends.
 	local lighting = table.clone(look.lighting)
 	Lighting.ClockTime = lighting.ClockTime
 	lighting.ClockTime = nil
 	TweenService:Create(Lighting, BLEND, lighting):Play()
+	local haze, grade, bloom = effects.haze, effects.grade, effects.bloom
 	if haze and next(look.haze) then
 		TweenService:Create(haze, BLEND, look.haze):Play()
 	end
 	if grade and next(look.grade) then
 		TweenService:Create(grade, BLEND, look.grade):Play()
+	end
+	local low = Preferences.lowGraphics()
+	if bloom then
+		TweenService:Create(bloom, BLEND, bloomFor(skyName, low)):Play()
+	end
+	if effects.rays then
+		effects.rays.Enabled = LowGraphics.sunRays(low)
 	end
 end
 
@@ -141,6 +162,9 @@ function Ambience.start()
 	task.spawn(function()
 		local haze = Lighting:WaitForChild("NightHaze", 10) :: Atmosphere?
 		local grade = Lighting:WaitForChild("NightGrade", 10) :: ColorCorrectionEffect?
+		local bloom = Lighting:WaitForChild("NeonBloom", 10) :: BloomEffect?
+		local rays = Lighting:WaitForChild("DuskRays", 10) :: SunRaysEffect?
+		local effects: Effects = { haze = haze, grade = grade, bloom = bloom, rays = rays }
 		night = snapshot(haze, grade)
 		local elapsed = 0
 		RunService.Heartbeat:Connect(function(dt)
@@ -154,12 +178,14 @@ function Ambience.start()
 				return
 			end
 			local wanted = skyHere(camera.CFrame.Position)
-			if wanted == current then
+			local low = Preferences.lowGraphics()
+			if wanted == current and low == appliedLow then
 				return
 			end
 			current = wanted
+			appliedLow = low
 			local sky = if wanted then Skies[wanted] else nil
-			blend(if sky then lookFor(sky) else night, haze, grade)
+			blend(if sky then lookFor(sky) else night, wanted, effects)
 		end)
 	end)
 end

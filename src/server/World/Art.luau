@@ -6,9 +6,12 @@
 -- Imported meshes don't collide, except those named "Wall...", which also stop the camera, and
 -- "Solid..." (furniture a player bumps into, like the frat's pool table), which the camera passes
 -- through. Otherwise collision stays with the blockout's solid parts, kept invisible, so a new model
--- never changes a route.
+-- never changes a route. Brick, wood and floor parts also get their MaterialVariant name (Config/Materials).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local Materials = require(ReplicatedStorage.Shared.Config.Materials)
 
 local Art = {}
 
@@ -23,6 +26,7 @@ end
 -- A clean, anchored copy of `model` with its pivot at `cframe`, parented to `parent`.
 function Art.place(model: Model, cframe: CFrame, parent: Instance): Model
 	local copy = model:Clone()
+	local folderName = if model.Parent then model.Parent.Name else ""
 	for _, descendant in copy:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") then
 			descendant:Destroy()
@@ -32,6 +36,11 @@ function Art.place(model: Model, cframe: CFrame, parent: Instance): Model
 			descendant.CanCollide = wall or string.sub(descendant.Name, 1, 5) == "Solid"
 			descendant.CanTouch = false
 			descendant.CanQuery = wall -- the camera stops only at walls
+			-- PBR textures (Config/Materials); no effect until the variant exists in MaterialService.
+			local variant = Materials.variantFor(folderName, descendant.Name)
+			if variant then
+				descendant.MaterialVariant = variant
+			end
 		end
 	end
 	copy:PivotTo(cframe)

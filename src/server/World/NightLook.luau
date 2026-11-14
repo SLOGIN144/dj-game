@@ -1,23 +1,20 @@
 --!strict
 -- The plaza's look (GDD: visual style and lighting), from Config/Skies `plaza`: the blue hour after
--- sunset, violet haze, bloom on the neon and a little extra contrast and colour. (The module keeps
--- its old name; the plaza used to be at midnight.) Game scripts can't write the lighting mode
+-- sunset, violet haze, bloom on the neon, a tonemapper and a little extra contrast and colour (the
+-- post numbers are in Config/Look). (The module keeps its old name; the plaza used to be at midnight.) Game scripts can't write the lighting mode
 -- (LightingStyle, PrioritizeLightingQuality), so it lives in the place. A new place's template
 -- brings its own effects, and two Atmospheres or Blooms fight, so those go.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Look = require(ReplicatedStorage.Shared.Config.Look)
 local Skies = require(ReplicatedStorage.Shared.Config.Skies)
 
 local NightLook = {}
 
--- Bloom catches only Neon and the brightest lights, not white walls: the vault's threshold above 1.
-local BLOOM = { intensity = 0.6, size = 28, threshold = 1.2 }
-local SUN_RAYS = { intensity = 0.04, spread = 0.5 }
-local SHADOW_SOFTNESS = 0.25 -- soft-edged shadows read as less harsh at dusk (rule of thumb)
-
-local OURS = { NightHaze = true, NeonBloom = true, NightGrade = true, DuskRays = true }
+-- The effects this module owns; Controllers/Ambience waits for the first four by these names.
+local OURS = { NightHaze = true, NeonBloom = true, NightGrade = true, DuskRays = true, NightTonemap = true }
 
 local function removeTemplateEffects()
 	for _, child in Lighting:GetChildren() do
@@ -51,7 +48,7 @@ function NightLook.apply()
 	Lighting.EnvironmentSpecularScale = sky.specular or 0.6
 	Lighting.ExposureCompensation = sky.exposure
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = SHADOW_SOFTNESS
+	Lighting.ShadowSoftness = Look.shadowSoftness
 
 	local atmosphere = effect("Atmosphere", "NightHaze") :: Atmosphere
 	atmosphere.Density = sky.haze.density
@@ -61,15 +58,21 @@ function NightLook.apply()
 	atmosphere.Glare = sky.haze.glare
 	atmosphere.Haze = sky.haze.haze
 
+	-- Full graphics here; each client thins it with Preferences.lowGraphics (Controllers/Ambience).
 	local bloom = effect("BloomEffect", "NeonBloom") :: BloomEffect
-	bloom.Intensity = BLOOM.intensity
-	bloom.Size = BLOOM.size
-	bloom.Threshold = BLOOM.threshold
+	local bloomLook = Look.bloomFor("plaza")
+	bloom.Intensity = bloomLook.intensity
+	bloom.Size = bloomLook.size
+	bloom.Threshold = bloomLook.threshold
+
+	-- The tonemapper shapes how the renderer's light turns into screen colour: contrast for the dark rooms.
+	local tonemap = effect("ColorGradingEffect", "NightTonemap") :: ColorGradingEffect
+	tonemap.TonemapperPreset = Enum.TonemapperPreset[Look.tonemapper]
 
 	-- Faint rays round the sun on the horizon; they only show when it's on screen.
 	local rays = effect("SunRaysEffect", "DuskRays") :: SunRaysEffect
-	rays.Intensity = SUN_RAYS.intensity
-	rays.Spread = SUN_RAYS.spread
+	rays.Intensity = Look.sunRays.intensity
+	rays.Spread = Look.sunRays.spread
 
 	local grade = effect("ColorCorrectionEffect", "NightGrade") :: ColorCorrectionEffect
 	grade.Brightness = 0

@@ -115,3 +115,17 @@ places: read the logged positions before blaming the game. Give `mouseButtonDown
 Matching an ended input to a held control by `UserInputType` made lifting any finger release both the
 filter and the crossfader knob. Each control keeps the `InputObject` that grabbed it, and a `Touch` ends it
 only when `input == held`; only `MouseButton1` matches by type (there is one mouse).
+
+## A held pad is a key that is down, not a press that arrived in time (2026-11-14)
+
+The build-up's held pad first went "down" only on a press inside the hold note's window. Pressed 0.3 s early
+and kept down, it never counted: the screen kept asking to HOLD under a finger that was holding. Anything that
+is held is tracked as the physical state of its key, button or finger (`SetPlay`'s `pressed`), and the game
+reads that state when the hold falls due; only the note's grade depends on when the press came (early and
+still down is a Good).
+
+## The Studio MCP's keyboard calls can start seconds late (2026-11-14)
+
+A `user_keyboard_input` call landed 0.2 s after it was sent in one session and about 6.7 s after in the next,
+steadily. Don't time a key from when the call is sent: log `UserInputService.InputBegan` in a recorder, measure
+the delay with a throwaway key first, and plan the real press from that.

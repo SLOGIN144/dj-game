@@ -16,6 +16,7 @@ local MixTimeline = require(ReplicatedStorage.Shared.Music.MixTimeline)
 local LedWall = require(script.Parent.LedWall)
 local PlotMixes = require(script.Parent.PlotMixes)
 local Preferences = require(script.Parent.Preferences)
+local SetTension = require(script.Parent.SetTension)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -209,6 +210,10 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 		kick = math.max(kick, (1 - (beat * 2) % 1) ^ 3)
 	end
 
+	-- A DJ set's build-up: the room dims towards the drop while the spots pulse on eighth notes.
+	local tension = SetTension.of(plot, now)
+	local eighth = (1 - (beat * 2) % 1) ^ 3
+
 	-- White blast on a drop's first beat, and a bigger one after a Perfect press.
 	local blast = 0
 	local last: MixTimeline.Drop? = nil
@@ -305,6 +310,14 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 		elseif role == "neon" then
 			tint = item.colour
 			amount = if kind == "drop" then 0.6 + 0.4 * kick else 0.75
+		end
+
+		if tension > 0 then
+			if role == "spot" then
+				amount = math.max(amount, tension * (0.3 + 0.7 * eighth))
+			else
+				amount *= 1 - Balance.Set.cheer.tensionDim * tension
+			end
 		end
 
 		local final = glow(tint, amount):Lerp(WHITE, blast * 0.8)

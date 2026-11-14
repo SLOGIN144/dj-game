@@ -122,6 +122,9 @@ Balance.Set = {
 	-- Filip disliked the slider's 1800 Hz sweep, 2026-11-13). To judge by ear: 20 turns it off.
 	sweepHz = 500, -- the cutoff just before the drop (from 20 Hz, on a log scale)
 	sweepEase = 2, -- how fast the filter follows the hold (per second, of its 0..1 range)
+	riserVolume = 0.6, -- the riser while the pad is held (it starts so that it ends on the drop)
+	riserDuck = 0.2, -- the share of that volume left while the pad is up
+	impactVolume = 0.9, -- the impact on a hit drop
 	-- The club's reaction to each multiplier step up (Controllers/SetCheers), the same for the owner and visitors.
 	-- `step` is the new multiplier (2, 3, 4); each step adds a layer and grows the ones before it (a tier ladder:
 	-- vault note "Reward Moments and Celebrations").
@@ -141,6 +144,10 @@ Balance.Set = {
 		wildFrom = 3, -- from this multiplier on the floor dances harder: faster clips and a bounce on every beat
 		wildDanceSpeed = 1.3, -- the dance clips' speed then
 		wildBounce = 0.35, -- studs, the bounce on every beat then
+		-- The build-up's tension (Controllers/SetTension, 0..1 towards the drop), for the owner and visitors alike.
+		tensionDim = 0.6, -- the room's lights lose this share by the drop; the spots pulse on eighth notes instead
+		tensionDanceSpeed = 0.4, -- the dance clips run this much faster by the drop
+		tensionBounce = 0.25, -- studs, the bounce on every beat by the drop
 		confettiFrom = 4, -- confetti over the dance floor from this step on (and on every hit drop, Controllers/Effects)
 		-- The owner's camera shake at the decks (Camera.shake, 0..1; a drop is 0.35): shake + shakePerStep x step, so x4 is
 		-- 0.25, about 0.4 degrees or 0.5% of the screen's height, small enough to keep reading the notes (vault note

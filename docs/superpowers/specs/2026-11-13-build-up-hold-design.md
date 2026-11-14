@@ -1,10 +1,14 @@
 # Build-up redesign: hold, roll, release on the drop
 
 2026-11-13. Asked for by Filip: "the slider and the effect aren't really to my liking, maybe a redesign".
-Status: **approved by Filip on 2026-11-13**. Order of work 1 and 2 are built and playtested through the Studio
-MCP in a test copy (hold with D, roll on J K, release on the drop, letting go early and pressing again). Until
-the riser exists, a gentle high-pass (`Balance.Set.sweepHz`, 500 Hz) rises while the pad is held. Not checked:
-touch, gamepad, how it feels and sounds by ear. 3 and 4 are next.
+Status: **approved by Filip on 2026-11-13, built 2026-11-14** (order of work 1 to 4) and playtested through the
+Studio MCP in a test copy: hold with D, roll on J K, release on the drop, letting go early and pressing again, a
+pad pressed early and kept down, the riser ducking and ending on the drop, the impact, the room dimming.
+Sounds (`Config/Sounds`): riser 1837834536 "RISER-Peristent Riser" (APM), impact 9126009906 "Subwoofer Impact"
+(Pro Sound Effects); a gentle high-pass (`Balance.Set.sweepHz`, 500 Hz) also rises while the pad is held.
+Changed from the plan: the riser plays to its end instead of cutting half a beat early, and guests dance faster
+and bounce instead of raising their hands (that needs an animation).
+Not checked: touch, gamepad, a visitor's view, and by ear: the feel, the riser, the impact, the high-pass.
 Branch: `grow-a-club`. Replaces the build-up phase of `2026-11-10-dj-set-design.md` (phase 2 of "One set", the
 filter move and the crossfader move). Everything else in that spec stays.
 

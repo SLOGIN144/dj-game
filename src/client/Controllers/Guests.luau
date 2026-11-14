@@ -27,6 +27,7 @@ local DoorRules = require(ReplicatedStorage.Shared.Economy.Door)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local PlotMixes = require(script.Parent.PlotMixes)
+local SetTension = require(script.Parent.SetTension)
 local PlotMusic = require(script.Parent.PlotMusic)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Preferences = require(script.Parent.Preferences)
@@ -470,10 +471,14 @@ local function move(
 	local multiplier = plot:GetAttribute("SetMultiplier")
 	local wild = typeof(multiplier) == "number" and multiplier >= cheer.wildFrom
 	local danceSpeed = if wild then cheer.wildDanceSpeed else 1
-	if wild then
+	-- A set's build-up: the floor dances harder towards the drop (Controllers/SetTension).
+	local tension = SetTension.of(plot, now)
+	danceSpeed = math.max(danceSpeed, 1 + cheer.tensionDanceSpeed * tension)
+	local bounce = math.max(if wild then cheer.wildBounce else 0, cheer.tensionBounce * tension)
+	if bounce > 0 then
 		local _, main = PlotMixes.at(plot, now)
 		if main then
-			jump += math.abs(math.sin(main.beat * math.pi)) * cheer.wildBounce
+			jump += math.abs(math.sin(main.beat * math.pi)) * bounce
 		end
 	end
 

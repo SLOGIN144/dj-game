@@ -18,6 +18,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SetChart = require(ReplicatedStorage.Shared.Music.SetChart)
 local SetScore = require(ReplicatedStorage.Shared.Music.SetScore)
 local SetUI = require(script.Parent.Parent.UI.SetUI)
+local Sfx = require(script.Parent.Sfx)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local SetPlay = {}
@@ -46,7 +47,18 @@ local seed = 0 -- the running set's seed, from its fingerprint; names the set in
 
 -- The build-up: whether the held pad is down, the filter that follows it (0..1), and whether the drop has ended it.
 local down = false
+local pressed = false -- the hold lane's key, button or finger is physically down (also before the hold is due)
 local sweep = 0
+local riser: AudioPlayer? = nil -- the build-up's riser, made once (nil while its sound isn't chosen)
+local rising = false
+
+local function stopRiser()
+	local player = riser
+	if rising and player then
+		player:Stop()
+	end
+	rising = false
+end
 local menuOpen: () -> boolean = function()
 	return false
 end
@@ -79,6 +91,7 @@ end
 -- Lets go of the held pad without judging anything: a menu opened, the window lost focus, the set ended.
 function SetPlay.releaseAll()
 	down = false
+	pressed = false
 end
 
 local function send()
@@ -106,6 +119,9 @@ local function flush()
 		if note.kind == "drop" then
 			dropped = true -- the bass coming back is the drop: the filter opens
 			down = false
+			if grade ~= "miss" then
+				Sfx.replay("setImpact", S.impactVolume)
+			end
 			setSweep(0)
 		end
 		table.insert(outbox, results[applied])
@@ -124,6 +140,9 @@ function SetPlay.press(lane: number)
 	end
 	local now = PlotMixes.now()
 	local grabbed = false
+	if lane == current.holdLane then
+		pressed = true
+	end
 	if lane == current.holdLane and not dropped and now >= current.holdTime - S.goodWindow then
 		down = true
 		grabbed = true
@@ -157,7 +176,11 @@ end
 -- early, the pad is just up (its ticks miss) and can be pressed again.
 function SetPlay.release(lane: number)
 	local current = chart
-	if not current or lane ~= current.holdLane or not down then
+	if not current or lane ~= current.holdLane then
+		return
+	end
+	pressed = false
+	if not down then
 		return
 	end
 	down = false
@@ -189,6 +212,7 @@ local function stop()
 	chart, score, setText = nil, nil, nil
 	SetPlay.releaseAll()
 	setSweep(0)
+	stopRiser()
 	SetUI.stop()
 	clearScreen(false)
 end
@@ -254,6 +278,29 @@ local function moveSweep(current: SetChart.Chart, now: number, dt: number)
 	end
 end
 
+-- The riser: started so that it ends on the drop, full while the pad is held and ducked while it is up.
+local function moveRiser(current: SetChart.Chart, now: number)
+	local player = riser
+	if not player then
+		return
+	end
+	if dropped or now >= current.dropTime then
+		stopRiser()
+		return
+	end
+	local length = player.TimeLength
+	local from = math.max(current.buildTime, current.dropTime - length)
+	if length <= 0 or now < from then
+		return
+	end
+	if not rising then
+		rising = true
+		player.TimePosition = math.max(0, length - (current.dropTime - now))
+		player:Play()
+	end
+	player.Volume = S.riserVolume * (if down then 1 else S.riserDuck)
+end
+
 -- Every frame while a set runs (idle otherwise): the filter moves, the held pad's ticks are judged when they're
 -- due (a hit when the pad is down), notes past their window are misses, reports go out.
 local function update(dt: number)
@@ -262,7 +309,22 @@ local function update(dt: number)
 		return
 	end
 	local now = PlotMixes.now()
+	-- The pad went down before its note and stayed down: it holds from the note on, and the note is a Good.
+	if pressed and not down and not dropped and now >= current.holdTime and now < current.dropTime then
+		down = true
+		for index = applied + 1, #current.notes do
+			local note = current.notes[index]
+			if note.time > now then
+				break
+			end
+			if note.kind == "hold" and results[index] == nil then
+				results[index] = S.perfectWindow + 0.001
+				SetUI.hit(note.lane, index)
+			end
+		end
+	end
 	moveSweep(current, now, dt)
+	moveRiser(current, now)
 	for index = applied + 1, #current.notes do
 		local note = current.notes[index]
 		if note.time > now then
@@ -290,7 +352,8 @@ local function update(dt: number)
 	if #outbox > 0 and os.clock() - lastSent >= S.reportSeconds then
 		send()
 	end
-	SetUI.update(now, down)
+	-- A pad already down before its note shows as held, so the screen doesn't ask to HOLD under a held finger.
+	SetUI.update(now, down or (pressed and not dropped and now < current.holdTime))
 end
 
 function SetPlay.active(): boolean
@@ -301,6 +364,7 @@ end
 function SetPlay.leave()
 	SetPlay.releaseAll()
 	setSweep(0) -- the sound is back at once, before the server's end of the set arrives
+	stopRiser()
 	if chart then
 		dropped = true -- and stays open until then
 		send()
@@ -351,6 +415,8 @@ function SetPlay.start()
 		keys = keyLabels(),
 		padUp = SetPlay.release,
 	})
+	riser = Sfx.prepare("setRiser")
+	Sfx.prepare("setImpact")
 	UserInputService.WindowFocusReleased:Connect(SetPlay.releaseAll) -- no key-up arrives once the window is away
 	Remotes.event("SetResult").OnClientEvent
 		:Connect(function(stars: unknown, share: unknown, top: unknown, tip: unknown, hype: unknown)

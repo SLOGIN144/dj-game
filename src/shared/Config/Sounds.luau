@@ -26,6 +26,10 @@ local Sounds: { [string]: number } = {
 	setStep2 = 9120438387, -- x2: "Vision Transition 2 (SFX)", a reversed airy whoosh rising into the step, 2.8 s
 	setStep3 = 9114075649, -- x3: "Diesel Truck Horn Air Horn Exterior 4 (SFX)", several air horn blasts, 3.1 s
 	setStep4 = 9120974708, -- x4: "Wrestling Crowd 8 (SFX)", a crowd cheering in surges, 3.8 s
+	-- The build-up of a DJ set (Controllers/SetPlay), heard by the owner. Found 2026-11-14 in the Creator Store, from
+	-- the libraries licensed to Roblox; waiting for Filip's ear.
+	setRiser = 1837834536, -- "RISER-Peristent Riser" by APMOfficial, 12.7 s; timed to end on the drop
+	setImpact = 9126009906, -- "Subwoofer Impact Deep Rumbling Pops Booming 6" by ProSoundEffects, 2.6 s; on a hit drop
 	setStepUp = 0, -- every step above x4 (better decks, a later plan); x4's sound plays while this is 0
 }
 

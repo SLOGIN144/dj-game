@@ -1,10 +1,17 @@
 --!strict
 -- The camera: the normal Roblox camera everywhere, except a fixed shot while playing the decks,
 -- with a slow drift and a short shake on drops, and a short look at each new part of the club
--- when the player buys it standing still (GDD: Camera).
+-- when the player buys it standing still (GDD: Camera). While a DJ set runs at the decks, the camera
+-- director (Controllers/CameraDirector) cuts round the club instead, unless the player switched the
+-- cinematic camera off in the settings (docs/superpowers/specs/2026-11-14-dj-set-immersion-design.md).
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
+local CameraDirector = require(script.Parent.CameraDirector)
+local OwnPlot = require(script.Parent.OwnPlot)
+local PlotMixes = require(script.Parent.PlotMixes)
+local Preferences = require(script.Parent.Preferences)
 
 local Camera = {}
 
@@ -18,6 +25,7 @@ local PEEK_CLOSER = 0.2 -- how far the camera moves towards the part, as a share
 local STILL = 0.05 -- a MoveDirection below this counts as standing still
 
 local shot: CFrame? = nil
+local fixedFov: number? = nil -- the field of view when the decks shot began, given back on release
 local shakeAt = -math.huge
 local shakeStrength = 0
 local peeking = false
@@ -46,10 +54,23 @@ local function smooth(alpha: number): number
 	return t * t * (3 - 2 * t)
 end
 
+-- The camera director's view of the player's own set, when the cinematic camera is on.
+local function directed(): CameraDirector.View?
+	if not Preferences.cinematic() then
+		return nil
+	end
+	local plot = OwnPlot.get()
+	return if plot then CameraDirector.view(plot, PlotMixes.now()) else nil
+end
+
 local function render()
 	local camera = workspace.CurrentCamera
 	if not shot or not camera then
 		return
+	end
+	local view = directed()
+	if not view then
+		CameraDirector.idle()
 	end
 	local t = os.clock()
 	local drift = CFrame.new(math.sin(t * 0.17) * 0.35, math.sin(t * 0.11) * 0.15, 0)
@@ -65,13 +86,16 @@ local function render()
 		)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = (shot :: CFrame) * drift * shake
+	camera.FieldOfView = if view then view.fov else fixedFov or camera.FieldOfView
+	camera.CFrame = (if view then view.cframe else shot :: CFrame) * drift * shake
 end
 
 -- Holds the camera on `cframe` until `release`.
 function Camera.focus(cframe: CFrame)
 	stopPeek()
 	if not shot then
+		local camera = workspace.CurrentCamera
+		fixedFov = if camera then camera.FieldOfView else nil
 		RunService:BindToRenderStep(BIND_NAME, Enum.RenderPriority.Camera.Value + 1, render)
 	end
 	shot = cframe
@@ -83,6 +107,12 @@ function Camera.release()
 	end
 	shot = nil
 	RunService:UnbindFromRenderStep(BIND_NAME)
+	CameraDirector.idle()
+	local camera = workspace.CurrentCamera
+	if camera and fixedFov then
+		camera.FieldOfView = fixedFov
+	end
+	fixedFov = nil
 	giveBack()
 end
 

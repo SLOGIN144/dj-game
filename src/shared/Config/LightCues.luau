@@ -68,7 +68,7 @@ local LightCues = {
 		drop = 1,
 		breakdown = 0.25,
 		outro = 0.35,
-	},
+	} :: { [string]: number },
 	maxLevel = 1.3,
 
 	-- Levels outside a build-up (the spec's "normal": warm string lights on, soft spots, the neon glowing).

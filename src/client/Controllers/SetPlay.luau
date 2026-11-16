@@ -17,6 +17,7 @@ local PlotMusic = require(script.Parent.PlotMusic)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SetChart = require(ReplicatedStorage.Shared.Music.SetChart)
 local SetScore = require(ReplicatedStorage.Shared.Music.SetScore)
+local SettingsPanel = require(script.Parent.Parent.UI.SettingsPanel)
 local SetUI = require(script.Parent.Parent.UI.SetUI)
 local Sfx = require(script.Parent.Sfx)
 local Shop = require(script.Parent.Parent.UI.Shop)
@@ -207,6 +208,7 @@ local function clearScreen(clear: boolean)
 	Hud.setHidden(clear)
 	GoalTracker.setHidden(clear)
 	Shop.setHidden(clear)
+	SettingsPanel.setHidden(clear)
 end
 
 -- Every way a set ends comes here: its last note, walking away, dying (the server clears "Set").

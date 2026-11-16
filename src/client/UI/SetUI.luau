@@ -87,6 +87,8 @@ local DROP_SEGMENTS = 4
 local DIAL = 84
 local DIAL_RING = 5
 local CAPTION = UiKit.MIN_TEXT -- small captions: 16 px, or 12 on a phone width (set in build)
+local PHONE = false -- a phone width (set in build): smaller dials, a tighter right column
+local NOW_PLAYING_HEIGHT = 60
 
 -- Sampled from docs/concept/ui-v2/09-dj-set.png: the left two lanes are cyan, the right two the kit's pink.
 local CYAN = Color3.fromRGB(47, 211, 237)
@@ -661,7 +663,15 @@ local function buildHud()
 		Style.progressBar(dropPanel, "Bar", DROP_SEGMENTS, UDim2.fromOffset(208, 10), UDim2.fromOffset(16, 38))
 	dropSet = set
 
-	local playing = Style.panel(top, "NowPlaying", UDim2.fromOffset(190, 60), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0))
+	-- The right column under the money counter, which the HUD moves up here during a set.
+	local columnTop = if PHONE then 76 else 104
+	local playing = Style.panel(
+		top,
+		"NowPlaying",
+		UDim2.fromOffset(190, NOW_PLAYING_HEIGHT),
+		UDim2.new(1, -8, 0, columnTop),
+		Vector2.new(1, 0)
+	)
 	caption(playing, "Caption", "NOW PLAYING", UDim2.new(1, -24, 0, CAPTION + 2), UDim2.fromOffset(12, 4))
 	trackLabel = Style.label(
 		playing,
@@ -677,12 +687,13 @@ local function buildHud()
 	trackLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	trackLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	local dialLeft = UDim2.new(1, -8, 0, 64)
+	local dialTop = columnTop + NOW_PLAYING_HEIGHT + 8
+	local dialLeft = UDim2.new(1, -8, 0, dialTop)
 	local bpmCaption: TextLabel
 	bpmDial, bpmLabel, bpmCaption, bpmSet = dial(top, "Bpm", dialLeft, CYAN)
 	bpmDial.Visible = false
 	bpmCaption.Text = "BPM"
-	local comboDial, value, small, ring = dial(top, "ComboDial", UDim2.new(1, -8, 0, 64 + DIAL + 8), Style.WARN)
+	local comboDial, value, small, ring = dial(top, "ComboDial", UDim2.new(1, -8, 0, dialTop + DIAL + 8), Style.WARN)
 	multiplierLabel, comboCaption, comboSet = value, small, ring
 	multiplierLabel.Text = "x1"
 	comboCaption.Text = "COMBO 0"
@@ -763,6 +774,7 @@ function SetUI.build(handlers: Handlers)
 	local camera = workspace.CurrentCamera
 	if camera and camera.ViewportSize.X < 800 then
 		CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
+		PHONE, DIAL, DIAL_RING, NOW_PLAYING_HEIGHT = true, 52, 4, 52
 	end
 	gui = Style.screen("Set")
 	-- Above the decks screen (5) and under the panels the player opens (the shop is 7).
@@ -817,7 +829,7 @@ end
 
 local function drawScore(score: SetScore.State)
 	multiplierLabel.Text = "x" .. score.multiplier
-	comboCaption.Text = "COMBO " .. score.combo
+	comboCaption.Text = if PHONE then tostring(score.combo) else "COMBO " .. score.combo
 	local from = SetScore.threshold(score.multiplier)
 	local share = if score.multiplier >= score.maxMultiplier
 		then 1

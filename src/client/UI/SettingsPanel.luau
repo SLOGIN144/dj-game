@@ -28,6 +28,7 @@ local FIRST_ROW = 34 -- px from the panel's top to the first row (the title plaq
 local CONTROL_X = 0.32 -- where the sliders and switches start, as a fraction of the panel's width
 
 local shownPanel: Frame? = nil
+local gearButton: TextButton? = nil
 
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	local name =
@@ -132,12 +133,26 @@ function SettingsPanel.isOpen(): boolean
 	return panel ~= nil and panel.Visible
 end
 
+-- Hides the gear button (and closes the panel) while the owner plays a DJ set, which has its own strip in that
+-- corner (Controllers/SetPlay); `hide` false brings the button back.
+function SettingsPanel.setHidden(hide: boolean)
+	local button = gearButton
+	if button then
+		Style.hold(button, hide)
+		button.Visible = not hide
+	end
+	if hide and shownPanel then
+		shownPanel.Visible = false
+	end
+end
+
 function SettingsPanel.start()
 	local gui = Style.screen("Settings")
 	gui.DisplayOrder = 12
 
 	-- Top left, above the goal tracker: the top right is where Roblox shows its player list.
 	local open = Style.roundButton(gui, "Open", "gear", 56, UDim2.fromOffset(12, 8))
+	gearButton = open
 	if UiKit.ICONS.gear == "" then
 		open.Text = "S" -- until the gear icon is uploaded
 	end

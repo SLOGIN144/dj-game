@@ -51,6 +51,9 @@ local held = false
 local starSetPanel: Frame? = nil
 local noticePanel: Frame? = nil
 local noticeActive = false
+local moneyFrame: Frame? = nil
+local guestsLabel: TextLabel? = nil
+local badgeFrame: Frame? = nil
 
 local function number(value: unknown): number
 	return if typeof(value) == "number" then value else 0
@@ -89,6 +92,31 @@ function Hud.setHidden(hide: boolean)
 		Style.hold(notice, hide)
 		notice.Visible = noticeActive and not hide
 	end
+	-- The money counter moves to the top right (the DJ set's strip uses the middle and the left), without the
+	-- guests line and the floor badge; on a phone width it shrinks to leave room for the countdown.
+	local money = moneyFrame
+	if money then
+		local camera = workspace.CurrentCamera
+		local phone = camera ~= nil and camera.ViewportSize.X < 800
+		money.AnchorPoint = if hide then Vector2.new(1, 0) else Vector2.new(0.5, 0)
+		money.Position = if hide then UDim2.new(1, -16, 0, 8) else UDim2.new(0.5, 0, 0, 8)
+		money.Size = UDim2.fromOffset(
+			if hide then COUNTER_WIDTH else COUNTER_WIDTH + BADGE + 12,
+			if hide then UiKit.COIN_SIZE else UiKit.COIN_SIZE + 24
+		)
+		local scale = money:FindFirstChildOfClass("UIScale")
+		if not scale then
+			scale = Instance.new("UIScale")
+			scale.Parent = money
+		end
+		(scale :: UIScale).Scale = if hide and phone then 0.7 else 1
+	end
+	if guestsLabel then
+		guestsLabel.Visible = not hide
+	end
+	if badgeFrame and hide then
+		badgeFrame.Visible = false -- the refresh shows it again when it's released
+	end
 end
 
 -- The HUD's ScreenGui, for other panels that sit in it.
@@ -110,12 +138,14 @@ function Hud.start()
 	money.Size = UDim2.fromOffset(COUNTER_WIDTH + BADGE + 12, UiKit.COIN_SIZE + 24)
 	money.BackgroundTransparency = 1
 	money.Parent = gui
+	moneyFrame = money
 	local counter, cash, income = Style.moneyCounter(money, "Counter")
 	counter.Size = UDim2.fromOffset(COUNTER_WIDTH, UiKit.COIN_SIZE)
 	-- The floor the player's tower is on (the plot's "Floor" attribute, World/PlotView); hidden until known.
 	local badge, badgeNumber = Style.floorBadge(money, "Floor", "1", BADGE)
 	badge.Position = UDim2.fromOffset(COUNTER_WIDTH + 12, 16)
 	badge.Visible = false
+	badgeFrame = badge
 	-- Under the pill: the guests in the room and how many it holds (Services/Door), so buying equipment
 	-- shows it makes room.
 	local guests = Style.label(
@@ -127,6 +157,8 @@ function Hud.start()
 		Style.TEXT,
 		Style.BODY
 	)
+	guestsLabel = guests
+	guests.Visible = not held
 	guests.TextScaled = false
 	guests.TextSize = UiKit.MIN_TEXT
 	guests.TextXAlignment = Enum.TextXAlignment.Left
@@ -171,7 +203,7 @@ function Hud.start()
 			then string.format("Guests %d/%d", number(plot and plot:GetAttribute("Guests")), room)
 			else ""
 		local floorNumber = if plot then plot:GetAttribute("Floor") else nil
-		badge.Visible = typeof(floorNumber) == "number"
+		badge.Visible = typeof(floorNumber) == "number" and not held
 		if typeof(floorNumber) == "number" then
 			badgeNumber.Text = tostring(floorNumber)
 		end

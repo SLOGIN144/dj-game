@@ -89,21 +89,21 @@ UiKit.MONEY_SIZE = 36
 -- Generated icons (PNG, white on transparent, the coin in gold). Empty until uploaded: Style then draws a
 -- text fallback where there is one. Set by tools/icons (asset ids come from the upload, never guessed).
 UiKit.ICONS = {
-	cart = "",
-	music = "",
-	headphones = "",
-	gear = "",
-	person = "",
-	star = "",
-	lock = "",
-	bolt = "",
-	arrow = "",
-	power = "",
-	ticket = "",
-	check = "",
-	x = "",
-	sparkle = "",
-	coin = "",
+	cart = "rbxassetid://78859468323183",
+	music = "rbxassetid://116229558050811",
+	headphones = "rbxassetid://78169562730712",
+	gear = "rbxassetid://109605879389251",
+	person = "rbxassetid://104105017353333",
+	star = "rbxassetid://139604056111272",
+	lock = "rbxassetid://130095552292122",
+	bolt = "rbxassetid://84383489433921",
+	arrow = "rbxassetid://134264026893825",
+	power = "rbxassetid://109369505746355",
+	ticket = "rbxassetid://84935321705664",
+	check = "rbxassetid://97257627682730",
+	x = "rbxassetid://75006151629715",
+	sparkle = "rbxassetid://83958817227366",
+	coin = "rbxassetid://98741924464318",
 }
 
 return UiKit

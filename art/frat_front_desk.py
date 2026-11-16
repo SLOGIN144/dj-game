@@ -191,9 +191,10 @@ def lamp(s):
 
 
 def rope(s):
-    """A red rope on two short gold posts beyond the desk's right end, where the queue runs to."""
+    """A red rope on two short gold posts beyond the desk's +x end, where the queue runs to."""
     z = -0.6
-    xs = (-W / 2 - 0.75, -W / 2 - 2.95)
+    # The desk stands in the room turned 180 degrees, so the queue end (towards the room's middle) is model +x.
+    xs = (W / 2 + 0.75, W / 2 + 2.95)
     profile = [(0, 0), (0.4, 0), (0.42, 0.05), (0.36, 0.12), (0.12, 0.2), (0.09, 0.3), (0.08, 2.15), (0.12, 2.22), (0.15, 2.32), (0.16, 2.42), (0.12, 2.54), (0, 2.58)]
     for i, x in enumerate(xs):
         s.lathe(f"RopePost{i + 1}", profile, (x, 0, z), GOLD, steps=16, **METAL)
@@ -434,7 +435,7 @@ def review_views():
         ("jar", s.at((JAR_X, TOP_Y + 1.2, JAR_Z)), 1.5),
         ("lamp", s.at((2.1, TOP_Y + 0.8, 0.6)), 1.1),
         ("clipboard", s.at((1.25, TOP_Y, -0.35)), 0.9),
-        ("rope", s.at((-W / 2 - 1.85, 1.5, -0.6)), 1.7),
+        ("rope", s.at((W / 2 + 1.85, 1.5, -0.6)), 1.7),
     ]
     out = lf.render_review(whole, os.path.join(kit.REVIEW, MODEL_ID), size=640, features=features)
     bpy.data.objects.remove(whole, do_unlink=True)

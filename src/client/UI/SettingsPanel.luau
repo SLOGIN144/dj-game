@@ -130,7 +130,7 @@ function SettingsPanel.start()
 	for index, entry in SLIDERS do
 		sliders[entry.key] = slider(panel, entry.key, entry.label, 66 + (index - 1) * 40)
 	end
-	-- The graphics switch: high, or low (fewer guests, no beams, fewer particles).
+	-- The graphics switch: Full, or Light (fewer guests, thinner bloom, no beams, fewer particles).
 	local graphicsY = 62 + #SLIDERS * 40
 	local graphicsLabel = Style.label(
 		panel,
@@ -141,12 +141,12 @@ function SettingsPanel.start()
 	)
 	graphicsLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local graphics =
-		Style.button(panel, "Graphics", "High", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, graphicsY))
+		Style.button(panel, "Graphics", "Full", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, graphicsY))
 	graphics.Activated:Connect(function()
 		local levels = Preferences.get()
 		levels.low = not levels.low
 		Preferences.set(levels)
-		graphics.Text = if levels.low then "Low" else "High"
+		graphics.Text = if levels.low then "Light" else "Full"
 	end)
 
 	-- The camera switch: cinematic (the camera cuts round the club during a DJ set) or fixed (one shot behind
@@ -169,7 +169,7 @@ function SettingsPanel.start()
 		for key, entry in sliders do
 			entry.draw(levels[key])
 		end
-		graphics.Text = if levels.low then "Low" else "High"
+		graphics.Text = if levels.low then "Light" else "Full"
 		cameraSwitch.Text = if levels.cinematic then "Cinematic" else "Fixed"
 	end
 

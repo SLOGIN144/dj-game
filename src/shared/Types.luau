@@ -43,9 +43,9 @@ export type MixSegment = {
 export type ItemKind = "income" | "gear" | "feature"
 
 -- What a feature item switches on.
---   booking: the star DJ board; confetti, co2, fireworks: a payoff on every drop;
+--   booking: the star DJ board; confetti, co2, fireworks, sparks: a payoff on every drop;
 --   register: the register holds more.
-export type Feature = "booking" | "confetti" | "co2" | "fireworks" | "register"
+export type Feature = "booking" | "confetti" | "co2" | "fireworks" | "sparks" | "register"
 
 export type Item = {
 	id: string, -- unique across all locations, prefixed with its location ("dorm_lamp")
@@ -93,8 +93,9 @@ export type StarDjHat = "bucket" | "sun" | "visor"
 -- What the client's light show does with a part on the beat (see Controllers/LightShow).
 --   led: the main colour wash; speaker: pumps on every kick; spot: alternating fixtures that
 --   strobe on drops; disco: spins and sparkles; screen: flickers; neon: a sign that flashes on drops;
---   wall: a big LED wall that shows level bars on the beat (Controllers/LedWall).
-export type LightRole = "led" | "speaker" | "spot" | "disco" | "screen" | "neon" | "wall"
+--   wall: a big LED wall that shows level bars on the beat (Controllers/LedWall); string: warm string lights that
+--   flash on the kick in a drop; fill: the room's own soft light. Shared/Lights/LightCue says what each does when.
+export type LightRole = "led" | "speaker" | "spot" | "disco" | "screen" | "neon" | "wall" | "string" | "fill"
 
 -- One blockout part, placed relative to a plot's origin (centre of the plot base's top face,
 -- local -Z towards the plaza).
@@ -121,7 +122,7 @@ export type PartSpec = {
 }
 
 -- Payoffs a part fires on every drop, once its feature item is bought.
-export type DropFx = "confetti" | "co2" | "fireworks"
+export type DropFx = "confetti" | "co2" | "fireworks" | "sparks"
 
 -- A location's look: the room that's always there, what each bought item adds, and where the
 -- guests, the decks and the event props are. Positions are relative to the floor's origin (PlotSpace).

@@ -144,10 +144,17 @@ The client drives parts by their **attributes**, so imported models need them to
 
 | Attribute | Value | What happens |
 | --- | --- | --- |
-| `LightRole` | `led`, `speaker`, `spot`, `disco`, `screen` or `neon` | The light show (`Controllers/LightShow`) colours and pulses the part on the beat. A `spot` with a `Beam` inside sweeps it. |
-| `Fx` | `confetti`, `co2` or `fireworks` | On every drop (`Controllers/Effects`), confetti, a CO2 jet or a firework comes out of the top of the part. |
+| `LightRole` | `led`, `speaker`, `spot`, `disco`, `screen`, `neon`, `wall`, `string` (string lights) or `fill` (the room's own light) | The light show (`Controllers/LightShow`, cues in `Shared/Lights/LightCue`) colours and pulses the part on the beat, and darkens it in a DJ set's build-up, group by group from the far wall towards the booth. A `spot` with a `Beam` inside sweeps it. |
+| `Fx` | `confetti`, `co2`, `fireworks` or `sparks` | On every drop (`Controllers/Effects`), confetti, a CO2 jet, a firework or cold sparks come out of the top of the part. |
 
-Lights (a `PointLight` or `SpotLight`) and `Beam`s inside a part are driven too.
+Lights (a `PointLight` or `SpotLight`) and `Beam`s inside a part are driven too. The light show looks in a plot's
+`Items` and `Shell`. A part without the attribute still takes part when its name is `Glow_<role>...`, or when
+`Config/LightCues.artRoles` names it (the Frat Club's `GlowBulbs` are its string lights, `GlowSconces` and
+`GlowPoolLamp` its room light). Name new glowing parts `Glow_<role>...` so they need no entry there. A mesh counts as
+one light, placed by its centre: a long string of bulbs in one mesh goes dark all at once.
+
+Beams wear a soft texture once it is uploaded: `py tools/textures/beam_soft.py` writes `art/textures/beam_soft.png`
+(generated, no stock asset); upload it as a Decal/Image and put `rbxassetid://<id>` in `Config/LightCues.beamTexture`.
 
 ## Rules for the art
 

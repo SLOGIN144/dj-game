@@ -59,4 +59,18 @@ function SetTension.of(plot: Model, now: number): number
 	return (now - found.buildTime) / math.max(0.001, found.dropTime - found.buildTime)
 end
 
+-- Seconds left to the drop while the plot's DJ set is in its build-up; nil outside one (the light show's blackout on
+-- the last half beat, Shared/Lights/LightCue).
+function SetTension.toDrop(plot: Model, now: number): number?
+	local text = plot:GetAttribute("Set")
+	if typeof(text) ~= "string" then
+		return nil
+	end
+	local found = window(plot, text)
+	if not found or now < found.buildTime or now >= found.dropTime then
+		return nil
+	end
+	return found.dropTime - now
+end
+
 return SetTension

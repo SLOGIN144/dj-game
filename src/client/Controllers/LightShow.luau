@@ -1,54 +1,73 @@
 --!strict
--- Drives every plot's bought lights on its mix's beat and section (GDD: light show): calm in the
--- intro and breakdown, rising through the build, full blast with a colour flip each bar on the
--- drop, and a white blast on the drop's first beat. It runs for every plot in view from the
--- replicated plan, so visitors see the same show. Parts are found by their "LightRole" attribute
--- (set from PartSpec.lightRole); lights a player hasn't bought don't exist, so they stay dark.
--- Spots with a beam (moving heads, lasers) sweep it across the room on the beat.
+-- Drives every plot's lights on its mix's beat and section (GDD: light show; light show 2.0 in
+-- docs/superpowers/specs/2026-11-14-dj-set-immersion-design.md, part B). Shared/Lights/LightCue decides what each
+-- light does at each moment (a DJ set's build-up darkens the room group by group into one cold colour, the last
+-- half beat is black, the drop turns everything on); this finds the lights, measures the moment and applies the
+-- cues to parts, lights and beams. It runs for every plot in view from the replicated plan and the "Set"
+-- attribute, so visitors see the same show.
+--
+-- Lights are found in a plot's Items and Shell by their "LightRole" attribute (set from PartSpec.lightRole, and on
+-- imported art by art/install.luau from "Glow_<role>" names), else by a "Glow_<role>" name, else by
+-- Config/LightCues.artRoles. Imported art keeps the blockout's lights and beams as invisible ghosts
+-- (PartFactory.ghost), which are found the same way. Lights a player hasn't bought don't exist, so they stay dark.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local HazeBoost = require(script.Parent.HazeBoost)
+local LedWall = require(script.Parent.LedWall)
+local LightCue = require(ReplicatedStorage.Shared.Lights.LightCue)
+local LightCues = require(ReplicatedStorage.Shared.Config.LightCues)
 local Locations = require(ReplicatedStorage.Shared.Config.Locations)
 local MixTimeline = require(ReplicatedStorage.Shared.Music.MixTimeline)
-local LedWall = require(script.Parent.LedWall)
 local PlotMixes = require(script.Parent.PlotMixes)
+local PlotMusic = require(script.Parent.PlotMusic)
+local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Preferences = require(script.Parent.Preferences)
 local SetTension = require(script.Parent.SetTension)
-local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local LightShow = {}
 
 local VIEW_DISTANCE = 180 -- studs from the camera within which a plot's lights move
-local DROP_BLAST_BEATS = 1.5 -- how long the white blast on a drop's first beat lasts
 local FLASH_SECONDS = 0.8 -- the extra blast from a Perfect press
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
-local SWEEP_PAN = math.rad(24) -- how far a moving head swings either side on a drop
+local SWEEP_PAN = math.rad(24) -- how far a moving head swings either side at full sweep
 local SWEEP_TILT = math.rad(9)
-local FOLDERS = { "Items" }
-
-local SECTION_INTENSITY: { [Types.SectionKind]: number } = {
-	intro = 0.35,
-	build = 0.5,
-	drop = 1,
-	breakdown = 0.25,
-	outro = 0.35,
+local FOLDERS = { "Items", "Shell" }
+-- Parts of one role within this many studs across the room count as one fixture: imported art keeps the blockout's
+-- light as an invisible ghost beside its visible mesh, and the two must chase together.
+local INDEX_STEP = 2
+local ROLES: { [string]: boolean } = {
+	led = true,
+	speaker = true,
+	spot = true,
+	disco = true,
+	screen = true,
+	neon = true,
+	wall = true,
+	string = true,
+	fill = true,
 }
 
 type LightPart = {
 	part: BasePart,
 	role: Types.LightRole,
-	index: number, -- its place among the plot's parts with the same role
+	index: number, -- its place among the plot's parts with the same role, left to right across the room
+	across: number, -- where it hangs across the room, in INDEX_STEP slots (parts in one slot share an index)
+	depth: number, -- 0 at the booth's wall .. 1 at the far wall
 	colour: Color3, -- the part's own colour, as built
 	light: Light?, -- the PointLight or SpotLight inside it
 	brightness: number, -- the light's own brightness, as built
+	shadowRank: number, -- 1 for the first spot with a light, 2 for the next... (0 for the rest)
 	beam: Beam?, -- a light beam out of it (moving heads, lasers)
 	beamBrightness: number,
+	beamWidths: Vector2, -- Width0 and Width1 as built
+	cage: { Beam }, -- the Neon Club's thin cage beams out of a spot
 	wall: LedWall.Wall?, -- the picture on an LED wall
 	foundAt: number,
 	pivot: CFrame?, -- the disco ball's or moving head's resting CFrame
@@ -68,44 +87,148 @@ type PlotLights = {
 
 local plots: { [Model]: PlotLights } = {}
 local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local NO_STYLE: LightCues.FloorStyle = {}
+
+-- The light role of a part: its attribute, or what its imported art name says.
+local function roleOf(descendant: Instance): Types.LightRole?
+	local role = descendant:GetAttribute("LightRole")
+	if typeof(role) == "string" and ROLES[role] then
+		return role :: Types.LightRole
+	end
+	local named = string.match(descendant.Name, "^Glow_(%a+)")
+	if named and ROLES[named] then
+		return named :: Types.LightRole
+	end
+	local mapped = LightCues.artRoles[descendant.Name]
+	if mapped and ROLES[mapped] then
+		return mapped :: Types.LightRole
+	end
+	return nil
+end
+
+-- Where a part is in the plot's room: how far from the booth's wall, 0..1, and its slot across the room.
+local function placeOf(plot: Model, part: BasePart): (number, number)
+	local half = PlotSpace.size(PlotSpace.locationId(plot)).Z / 2
+	local at = PlotSpace.origin(plot):PointToObjectSpace(part.Position)
+	return math.clamp((half - at.Z) / math.max(1, 2 * half), 0, 1), math.floor(at.X / INDEX_STEP + 0.5)
+end
+
+-- Numbers each role's fixtures from left to right across the room; parts in one slot share a number.
+local function numberAcross(parts: { LightPart })
+	local slots: { [string]: { number } } = {}
+	for _, item in parts do
+		local list = slots[item.role] or {}
+		slots[item.role] = list
+		if not table.find(list, item.across) then
+			table.insert(list, item.across)
+		end
+	end
+	for _, list in slots do
+		table.sort(list)
+	end
+	for _, item in parts do
+		item.index = table.find(slots[item.role], item.across) or 1
+	end
+end
+
+local function texture(beam: Beam)
+	if LightCues.beamTexture == "" then
+		return
+	end
+	beam.Texture = LightCues.beamTexture
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.TextureLength = 1
+	beam.Transparency = NumberSequence.new(LightCues.beamTransparency, 1)
+end
+
+-- The Neon Club's cage: thin beams fanned out of a spot's beam start, below its own beam, hidden until a drop.
+local function makeCage(part: BasePart, beam: Beam): { Beam }
+	local start = beam.Attachment0
+	if not start then
+		return {}
+	end
+	local cage = LightCues.cage
+	local beams: { Beam } = {}
+	for k = 1, cage.beams do
+		local share = if cage.beams > 1 then (k - 1) / (cage.beams - 1) - 0.5 else 0
+		local finish = Instance.new("Attachment")
+		finish.Name = "CageEnd" .. k
+		finish.Position = start.Position
+			+ (CFrame.Angles(math.rad(-cage.tilt), math.rad(share * cage.spread), 0) * Vector3.new(0, 0, -cage.length))
+		finish.Parent = part
+		local ray = Instance.new("Beam")
+		ray.Name = "Cage" .. k
+		ray.Attachment0 = start
+		ray.Attachment1 = finish
+		ray.Width0 = cage.beamWidth
+		ray.Width1 = cage.beamWidth
+		ray.Transparency = NumberSequence.new(0.35, 1)
+		ray.FaceCamera = true
+		ray.LightEmission = 1
+		ray.LightInfluence = 0
+		ray.Segments = 1
+		ray.Enabled = false
+		texture(ray)
+		ray.Parent = part
+		table.insert(beams, ray)
+	end
+	return beams
+end
 
 local function scan(plot: Model, entry: PlotLights)
 	entry.parts = {}
 	entry.dirty = false
-	local counts: { [string]: number } = {}
+	local spotLights = 0
+	local style = LightCues.floors[PlotSpace.locationId(plot) or ""] or NO_STYLE
 	for _, name in FOLDERS do
 		local folder = plot:FindFirstChild(name)
 		if not folder then
 			continue
 		end
 		for _, descendant in folder:GetDescendants() do
-			local role = descendant:GetAttribute("LightRole")
-			if descendant:IsA("BasePart") and typeof(role) == "string" then
-				counts[role] = (counts[role] or 0) + 1
-				local item = entry.known[descendant]
-				if not item then
-					local light = descendant:FindFirstChildWhichIsA("Light")
-					local beam = descendant:FindFirstChildWhichIsA("Beam")
-					item = {
-						part = descendant,
-						role = role :: Types.LightRole,
-						index = 0,
-						colour = descendant.Color,
-						light = light,
-						brightness = if light then light.Brightness else 0,
-						beam = beam,
-						beamBrightness = if beam then beam.Brightness else 1,
-						wall = if role == "wall" then LedWall.build(descendant) else nil,
-						foundAt = os.clock(),
-					}
-					entry.known[descendant] = item
-				end
-				local found = item :: LightPart
-				found.index = counts[role]
-				table.insert(entry.parts, found)
+			if not descendant:IsA("BasePart") then
+				continue
 			end
+			local role = roleOf(descendant)
+			if not role then
+				continue
+			end
+			local item = entry.known[descendant]
+			if not item then
+				local light = descendant:FindFirstChildWhichIsA("Light")
+				local beam = descendant:FindFirstChildWhichIsA("Beam")
+				if beam then
+					texture(beam)
+				end
+				local depth, across = placeOf(plot, descendant)
+				item = {
+					part = descendant,
+					role = role,
+					index = 0,
+					across = across,
+					depth = depth,
+					colour = descendant.Color,
+					light = light,
+					brightness = if light then light.Brightness else 0,
+					shadowRank = 0,
+					beam = beam,
+					beamBrightness = if beam then beam.Brightness else 1,
+					beamWidths = if beam then Vector2.new(beam.Width0, beam.Width1) else Vector2.one,
+					cage = if beam and role == "spot" and style.cage then makeCage(descendant, beam) else {},
+					wall = if role == "wall" then LedWall.build(descendant) else nil,
+					foundAt = os.clock(),
+				}
+				entry.known[descendant] = item
+			end
+			local found = item :: LightPart
+			if role == "spot" and found.light then
+				spotLights += 1
+				found.shadowRank = spotLights
+			end
+			table.insert(entry.parts, found)
 		end
 	end
+	numberAcross(entry.parts)
 end
 
 local function watch(plot: Model)
@@ -125,20 +248,33 @@ local function watch(plot: Model)
 		task.spawn(function()
 			local folder = plot:WaitForChild(name, 10)
 			if folder then
-				folder.DescendantAdded:Connect(function()
-					entry.dirty = true
+				-- Only parts and lights change what the show drives (the cage's own beams don't).
+				folder.DescendantAdded:Connect(function(added)
+					if added:IsA("BasePart") or added:IsA("Light") then
+						entry.dirty = true
+					end
 				end)
-				folder.DescendantRemoving:Connect(function()
-					entry.dirty = true
+				folder.DescendantRemoving:Connect(function(removed)
+					if removed:IsA("BasePart") then
+						entry.dirty = true
+					end
 				end)
 			end
 		end)
 	end
+	plot:GetAttributeChangedSignal("LocationId"):Connect(function()
+		entry.dirty = true
+	end)
 end
 
 local function palette(locationId: string?): { Color3 }
 	local location = PlotSpace.location(locationId)
 	return if location then location.lights else Locations[1].lights
+end
+
+local function setWidth(beam: Beam, widths: Vector2, share: number)
+	beam.Width0 = widths.X * share
+	beam.Width1 = widths.Y * share
 end
 
 -- Puts every light back to how it was built (no music on the plot).
@@ -152,9 +288,18 @@ local function rest(entry: PlotLights)
 		if item.light then
 			item.light.Brightness = item.brightness
 		end
-		if item.beam then
-			item.beam.Color = ColorSequence.new(item.colour)
-			item.beam.Brightness = item.beamBrightness
+		local beam = item.beam
+		if beam then
+			beam.Color = ColorSequence.new(item.colour)
+			beam.Brightness = item.beamBrightness
+			setWidth(beam, item.beamWidths, 1)
+		end
+		for _, ray in item.cage do
+			ray.Enabled = false
+		end
+		local wall = item.wall
+		if wall then
+			wall.gui.Enabled = true
 		end
 		if item.pivot then
 			item.part.CFrame = item.pivot
@@ -166,56 +311,37 @@ local function glow(colour: Color3, amount: number): Color3
 	return BLACK:Lerp(colour, math.clamp(amount, 0, 1))
 end
 
-local function drive(plot: Model, entry: PlotLights, now: number)
+-- A light's brightness for a cue's amount: as built at 1, dark at 0.
+local function lightLevel(amount: number): number
+	return if amount <= 0 then 0 else 0.25 + 0.75 * amount
+end
+
+-- The moment of the plot's mix for the cues, or nil without music.
+local function momentOf(plot: Model, entry: PlotLights, now: number): (LightCue.Moment?, number)
 	local _, main = PlotMixes.at(plot, now)
 	local mix = PlotMixes.get(plot)
 	if not main or not mix then
-		rest(entry)
-		return
+		return nil, 0
 	end
-	entry.resting = false
-
 	local beat = main.beat
-	local sections = main.track.sections
 	local section = TrackInfo.sectionAt(main.track, beat)
-	local kind: Types.SectionKind = section.kind
-	local phase = beat % 1
-	local kick = (1 - phase) ^ 3
-	local bar = math.floor(beat / 4)
-	local beatSeconds = 60 / (main.track.bpm * main.speed)
-
-	-- How far through its section the mix is, for the build's rise.
-	local sectionIndex = table.find(sections, section) or 1
+	local sectionIndex = table.find(main.track.sections, section) or 1
 	local sectionEnd = TrackInfo.sectionEnd(main.track, sectionIndex, section.startBeat + 64)
 	local through = math.clamp((beat - section.startBeat) / math.max(1, sectionEnd - section.startBeat), 0, 1)
+	local beatSeconds = 60 / (main.track.bpm * main.speed)
 
-	local intensity = SECTION_INTENSITY[kind]
-	if kind == "build" then
-		intensity = 0.4 + 0.5 * through
-		if through > 0.75 then
-			kick = (1 - (beat * 2) % 1) ^ 3 -- eighth notes in the last stretch before the drop
-		end
-	end
+	local lift = 0
 	local boost = plot:GetAttribute("Boost")
 	if typeof(boost) == "number" and boost > 1 then
-		intensity = math.min(1.15, intensity + 0.15)
+		lift = 0.15
 	end
 	-- A multiplier step's burst: the show runs hotter and on eighth notes, fading back over the burst.
 	local sinceBurst = os.clock() - entry.burstAt
 	local burst = if sinceBurst < entry.burstSeconds
 		then entry.burstStrength * (1 - sinceBurst / entry.burstSeconds)
 		else 0
-	if burst > 0 then
-		intensity = math.min(1.3, intensity + Balance.Set.cheer.lightIntensity * burst)
-		kick = math.max(kick, (1 - (beat * 2) % 1) ^ 3)
-	end
+	lift += Balance.Set.cheer.lightIntensity * burst
 
-	-- A DJ set's build-up: the room dims towards the drop while the spots pulse on eighth notes.
-	local tension = SetTension.of(plot, now)
-	local eighth = (1 - (beat * 2) % 1) ^ 3
-
-	-- White blast on a drop's first beat, and a bigger one after a Perfect press.
-	local blast = 0
 	local last: MixTimeline.Drop? = nil
 	for _, drop in mix.drops do
 		if drop.time <= now then
@@ -224,116 +350,110 @@ local function drive(plot: Model, entry: PlotLights, now: number)
 			break
 		end
 	end
-	if last and now - last.time < DROP_BLAST_BEATS * beatSeconds then
-		blast = 1 - (now - last.time) / (DROP_BLAST_BEATS * beatSeconds)
+	local toDrop = SetTension.toDrop(plot, now)
+	local locationId = PlotSpace.locationId(plot)
+	local moment: LightCue.Moment = {
+		section = section.kind,
+		through = through,
+		beat = beat,
+		lift = lift,
+		fast = burst > 0,
+		tension = SetTension.of(plot, now),
+		beatsToDrop = if toDrop then toDrop / beatSeconds else nil,
+		sinceDrop = if last then (now - last.time) / beatSeconds else nil,
+		palette = palette(locationId),
+		style = LightCues.floors[locationId or ""] or NO_STYLE,
+	}
+	return moment, burst
+end
+
+local function drive(plot: Model, entry: PlotLights, now: number): LightCue.Moment?
+	local moment, burst = momentOf(plot, entry, now)
+	if not moment then
+		rest(entry)
+		return nil
 	end
+	entry.resting = false
+
+	-- The white blast after a Perfect press, or a multiplier step's burst (the drop's own flash is in the cues).
+	local blast = 0
 	local sinceFlash = os.clock() - entry.flashAt
 	if sinceFlash < FLASH_SECONDS then
-		blast = math.max(blast, entry.flashStrength * (1 - sinceFlash / FLASH_SECONDS))
+		blast = entry.flashStrength * (1 - sinceFlash / FLASH_SECONDS)
 	end
 	blast = math.max(blast, burst * Balance.Set.cheer.lightBlast)
 
+	local beat = moment.beat
+	local kick = (1 - beat % 1) ^ 3
 	local blown = plot:GetAttribute("SpeakerBlown") == true
-	local low = Preferences.lowGraphics() -- no beams on low graphics
-	local locationId = PlotSpace.locationId(plot)
-	local function wash(colours: { Color3 }): Color3
-		if kind == "drop" then
-			return colours[bar % #colours + 1]
-		elseif kind == "breakdown" then
-			return colours[1]:Lerp(colours[#colours], 0.5 + 0.5 * math.sin(beat * math.pi / 16))
-		end
-		return colours[1]
-	end
-	local colours = palette(locationId)
-	local colour = wash(colours)
+	local low = Preferences.lowGraphics() -- no beams, no shadows on low graphics
 
 	for _, item in entry.parts do
 		if item.part.Parent == nil then
 			entry.dirty = true -- gone (moved on, or streamed out): rescan next frame
 			continue
 		end
-		local amount, tint = 1, colour
+		local cue = LightCue.cue(moment, {
+			role = item.role,
+			depth = item.depth,
+			index = item.index,
+			colour = item.colour,
+		})
+		local amount, tint = cue.amount, cue.colour
 		local role = item.role
-		if role == "led" then
-			amount = 0.35 + 0.65 * intensity * (0.6 + 0.4 * kick)
-		elseif role == "speaker" then
-			amount = 0.2 + 0.8 * kick * math.sqrt(intensity)
-			if blown then
-				amount = if math.random() < 0.12 then 0.7 else 0.04 -- a blown speaker only sputters
-			end
-		elseif role == "spot" then
-			tint = item.colour
-			if kind == "drop" then
-				local mine = (math.floor(beat) + item.index) % 2 == 0
-				amount = if mine then 0.3 + 0.7 * kick else 0.12
-				tint = item.colour:Lerp(WHITE, 0.4 * kick)
-			elseif kind == "build" then
-				amount = 0.25 + 0.6 * kick * intensity
-			else
-				amount = 0.15
-			end
-			-- A beam sweeps: wide on the drop, a slow sway otherwise. Neighbours mirror each other.
-			if item.beam and not low and os.clock() - item.foundAt > 1 then
-				item.pivot = item.pivot or item.part.CFrame
-				local side = if item.index % 2 == 0 then 1 else -1
-				local reach = if kind == "drop" then 1 elseif kind == "build" then 0.5 + 0.4 * through else 0.25
-				local pan = math.sin(beat * math.pi / 4) * SWEEP_PAN * reach * side
-				local tilt = math.sin(beat * math.pi / 8 + item.index) * SWEEP_TILT * reach
-				item.part.CFrame = (item.pivot :: CFrame) * CFrame.Angles(tilt, pan, 0)
-			end
-		elseif role == "disco" then
-			tint = item.colour
-			amount = if kind == "drop" then 0.6 + 0.4 * kick else 0.35
+		if role == "speaker" and blown and amount > 0 then
+			amount = if math.random() < 0.12 then 0.7 else 0.04 -- a blown speaker only sputters
+		elseif role == "spot" and item.beam and not low and os.clock() - item.foundAt > 1 then
+			-- A beam sweeps, as far as the cue says. Neighbours mirror each other.
+			item.pivot = item.pivot or item.part.CFrame
+			local side = if item.index % 2 == 0 then 1 else -1
+			local pan = math.sin(beat * math.pi / 4) * SWEEP_PAN * cue.sweep * side
+			local tilt = math.sin(beat * math.pi / 8 + item.index) * SWEEP_TILT * cue.sweep
+			item.part.CFrame = (item.pivot :: CFrame) * CFrame.Angles(tilt, pan, 0)
+		elseif role == "disco" and os.clock() - item.foundAt > 1 then
 			-- Spin it once it has finished popping in.
-			if os.clock() - item.foundAt > 1 then
-				item.pivot = item.pivot or item.part.CFrame
-				local pivot = item.pivot :: CFrame
-				item.part.CFrame = pivot * CFrame.Angles(0, os.clock() * (0.5 + 1.5 * intensity), 0)
-			end
-		elseif role == "screen" then
-			tint = item.colour
-			amount = 0.6 + 0.4 * kick * intensity
-		elseif role == "wall" then
-			tint = item.colour
-			amount = 0.5 + 0.3 * intensity
-			local wall = item.wall
-			if wall then
-				LedWall.draw(wall, {
-					beat = beat,
-					kick = kick,
-					intensity = intensity,
-					drop = kind == "drop",
-					colours = colours,
-					blast = blast,
-				})
-			end
-		elseif role == "neon" then
-			tint = item.colour
-			amount = if kind == "drop" then 0.6 + 0.4 * kick else 0.75
+			item.pivot = item.pivot or item.part.CFrame
+			local pivot = item.pivot :: CFrame
+			item.part.CFrame = pivot * CFrame.Angles(0, os.clock() * (0.5 + 1.5 * math.min(amount, 1)), 0)
+		elseif role == "wall" and item.wall ~= nil then
+			local wall = item.wall :: LedWall.Wall
+			wall.gui.Enabled = amount > 0
+			LedWall.draw(wall, {
+				beat = beat,
+				kick = kick,
+				intensity = math.clamp((amount - 0.5) / 0.3, 0, 1),
+				drop = moment.section == "drop",
+				colours = moment.palette,
+				blast = blast,
+			})
 		end
 
-		if tension > 0 then
-			if role == "spot" then
-				amount = math.max(amount, tension * (0.3 + 0.7 * eighth))
-			else
-				amount *= 1 - Balance.Set.cheer.tensionDim * tension
-			end
-		end
-
-		local final = glow(tint, amount):Lerp(WHITE, blast * 0.8)
-		item.part.Color = final
+		item.part.Color = glow(tint, amount):Lerp(WHITE, blast * 0.8)
 		local light = item.light
 		if light then
 			light.Color = tint:Lerp(WHITE, blast * 0.8)
-			light.Brightness = item.brightness * (0.25 + amount) * (1 + 2 * blast)
+			light.Brightness = item.brightness * lightLevel(amount) * (1 + 2 * blast)
+			local shadows = not low and item.shadowRank > 0 and item.shadowRank <= LightCues.shadowSpots
+			if light.Shadows ~= shadows then
+				light.Shadows = shadows
+			end
 		end
 		local beam = item.beam
 		if beam then
-			beam.Enabled = not low
+			beam.Enabled = not low and amount > 0
 			beam.Color = ColorSequence.new(tint:Lerp(WHITE, blast * 0.6))
 			beam.Brightness = item.beamBrightness * (0.2 + amount) * (1 + blast)
+			setWidth(beam, item.beamWidths, cue.width)
+		end
+		for _, ray in item.cage do
+			ray.Enabled = cue.cage and not low
+			if ray.Enabled then
+				ray.Color = ColorSequence.new(tint)
+				ray.Brightness = item.beamBrightness * (0.4 + amount)
+			end
 		end
 	end
+	return moment
 end
 
 -- An extra white blast on a plot, e.g. for a Perfect drop press.
@@ -366,13 +486,15 @@ end
 function LightShow.start()
 	-- Plots stream in after this starts; each is watched when it arrives.
 	PlotMixes.onPlot(watch)
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
 		end
 		local now = PlotMixes.now()
 		local eye = camera.CFrame.Position
+		local heard = PlotMusic.listening()
+		local haze = 0
 		for plot, entry in plots do
 			if PlotSpace.hearingDistance(plot, eye) > VIEW_DISTANCE then
 				continue
@@ -380,8 +502,12 @@ function LightShow.start()
 			if entry.dirty then
 				scan(plot, entry)
 			end
-			drive(plot, entry, now)
+			local moment = drive(plot, entry, now)
+			if moment and plot == heard then
+				haze = LightCue.haze(moment)
+			end
 		end
+		HazeBoost.step(haze, dt)
 	end)
 end
 

@@ -124,6 +124,14 @@ is held is tracked as the physical state of its key, button or finger (`SetPlay`
 reads that state when the hold falls due; only the note's grade depends on when the press came (early and
 still down is a Good).
 
+## Imported art drops the light roles its names don't spell (2026-11-14)
+
+Reading the Frat Club's models for light show 2.0: the installer gives a mesh a `LightRole` only for a
+`Glow_<role>` name, so the string-light bulbs (`GlowBulbs`) and the room's wall lights (`GlowSconces`) came in
+without one, and the light show only looked in `Items`, never in the room's `Shell`. The build-up could not
+darken them. `Controllers/LightShow` now scans `Shell` too and maps such names in `Config/LightCues.artRoles`;
+new art names its glowing parts `Glow_<role>` (now including `string` and `fill`).
+
 ## The Studio MCP's keyboard calls can start seconds late (2026-11-14)
 
 A `user_keyboard_input` call landed 0.2 s after it was sent in one session and about 6.7 s after in the next,

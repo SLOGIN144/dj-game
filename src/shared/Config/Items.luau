@@ -14,6 +14,7 @@ local FEATURES: { [string]: Types.Feature } = {
 	popper = "confetti",
 	co2 = "co2",
 	fireworks = "fireworks",
+	sparks = "sparks",
 }
 
 -- One floor's items from { slot, name } pairs, in unlock order.
@@ -93,6 +94,7 @@ local Items: { [string]: { Types.Item } } = {
 		{ "dancefloor", "Gym Floor" },
 		{ "counter", "Juice Stand" },
 		{ "propB", "School Dance Banner" },
+		{ "sparks", "Cold Spark Machine" }, -- cold sparks on the booth on every drop (spec 2026-11-14, part B)
 		{ "gear", "Pro Mixer" },
 		{ "disco", "Big Disco Ball" },
 	}),

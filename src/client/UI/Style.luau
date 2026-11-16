@@ -290,6 +290,7 @@ local function addDepth(
 		-- The glossy line along the top edge (created after the shade, so it draws above it).
 		local lift = Instance.new("Frame")
 		lift.Name = "Lift"
+		lift.Visible = SHADOWS -- Filip (2026-11-16): the white gloss line on top of buttons reads as a stray underline
 		lift.Position = UDim2.fromOffset(radius, 2)
 		lift.Size = UDim2.new(1, -radius * 2, 0, 3)
 		lift.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -504,7 +505,14 @@ function Style.roundButton(
 	if hasIcon(icon) then
 		-- The generated music note's artwork sits right of its image centre, so it is pulled back to look centred.
 		local nudge = if icon == "music" then -3 else 0
-		Style.icon(button, "Icon", icon, UDim2.fromScale(0.5, 0.5), UDim2.new(0.5, nudge, 0.5, 0)).ZIndex = 2
+		Style.icon(
+			button:FindFirstChild("Surface") :: Frame,
+			"Icon",
+			icon,
+			UDim2.fromScale(0.5, 0.5),
+			UDim2.new(0.5, nudge, 0.5, 0)
+		).ZIndex =
+			2
 	end
 	return button
 end
@@ -572,7 +580,14 @@ function Style.closeButton(panel: Instance): TextButton
 	button.ZIndex = 5
 	button:SetAttribute("UiOverhang", true)
 	if hasIcon("x") then
-		Style.icon(button, "Icon", "x", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5)).ZIndex = 6
+		Style.icon(
+			button:FindFirstChild("Surface") :: Frame,
+			"Icon",
+			"x",
+			UDim2.fromScale(0.5, 0.5),
+			UDim2.fromScale(0.5, 0.5)
+		).ZIndex =
+			6
 	end
 	return button
 end

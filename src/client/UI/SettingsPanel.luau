@@ -46,7 +46,7 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	value.TextXAlignment = Enum.TextXAlignment.Right
 
 	local bar, _, set =
-		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -136, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 5))
+		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -160, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 5))
 	bar.Active = true
 	-- The kit's sliders are pink to orange (Style's default fill is green).
 	local fill = bar:FindFirstChild("Fill") :: Frame
@@ -162,7 +162,13 @@ function SettingsPanel.start()
 		gui,
 		"Panel",
 		UDim2.new(0.92, 0, 0, panelHeight),
-		UDim2.new(0.5, 0, 0, 76),
+		-- Below the money counter and the title plaque's overhang; a short phone screen has no room for that.
+		UDim2.new(
+			0.5,
+			0,
+			0,
+			if (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.Y or 0) >= 500 then 120 else 76
+		),
 		Vector2.new(0.5, 0),
 		true
 	)

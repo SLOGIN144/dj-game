@@ -1,9 +1,9 @@
 --!strict
 -- Moving on, on screen. Once the owner's floor is finished the server sets the player attributes "MoveOn" (the next
 -- floor's name), "MoveOnFrom" (this floor's name), "MoveOnFloor" (the next floor's number) and "MoveOnEarns" (what
--- this floor earns per second; Services/Shop). The panel of docs/concept/ui-v2/06-move-on.png opens by itself:
--- "The Garage is finished!", what the floor earns, the next floor, and a big MOVE ON button. Closing it leaves a
--- smaller MOVE ON button at the bottom of the screen that opens it again.
+-- this floor earns per second; Services/Shop). A shiny MOVE ON button shows at the bottom of the screen; pressing it
+-- opens the panel of docs/concept/ui-v2/06-move-on.png: "The Garage is finished!", what the floor earns, the next
+-- floor, and a big MOVE ON button. Closing the panel goes back to the small button.
 -- Both buttons have to feel like a reward: they pop in, breathe, glow, sweep a shine across themselves and twinkle,
 -- and pressing MOVE ON bursts into stars and flashes the screen. The server decides everything; pressing only
 -- sends "MoveOn".
@@ -61,7 +61,7 @@ local nextBadge: TextLabel
 local flash: Frame
 local panelShownAt = 0
 local smallShownAt = 0
-local panelOpen = true -- opens by itself when a floor is finished
+local panelOpen = false -- the panel opens when the small button is pressed
 local held = false -- a DJ set is running
 local pressed = false
 local bursting = false
@@ -436,7 +436,7 @@ function MoveOn.start()
 
 	player:GetAttributeChangedSignal("MoveOn"):Connect(function()
 		pressed = false
-		panelOpen = true -- a freshly finished floor opens the panel
+		panelOpen = false -- a freshly finished floor shows the button; the panel opens when it is pressed
 		refresh()
 	end)
 	for _, name in { "MoveOnFrom", "MoveOnFloor", "MoveOnEarns" } do

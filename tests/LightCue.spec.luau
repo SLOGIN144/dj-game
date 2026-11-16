@@ -65,16 +65,52 @@ local function darkAt(depth: number): number
 end
 
 return {
-	["normal: warm string lights on, soft spots, the neon glowing"] = function()
-		local now = moment()
+	["normal: a dim warm glow, a dark room, the show pulsing on the kick"] = function()
+		local now = moment({ beat = 64.5 })
 		local strings = LightCue.cue(now, light("string"))
-		T.truthy(strings.amount >= 0.8, "strings on")
+		T.truthy(strings.amount > 0 and strings.amount < 0.5, "strings a dim glow")
 		T.truthy(same(strings.colour, WARM), "strings keep their warm colour")
+		T.truthy(LightCue.cue(now, light("fill")).amount <= 0.25, "the room's own light is low")
 		local spot = LightCue.cue(now, light("spot"))
-		T.truthy(spot.amount > 0 and spot.amount < 0.3, "soft spots")
-		T.truthy(LightCue.cue(now, light("neon")).amount >= 0.7, "neon glowing")
 		T.equal(spot.width, 1, "beams as built")
 		T.equal(spot.cage, false)
+		T.truthy(LightCue.cue(now, light("neon")).amount > 0, "neon glowing")
+	end,
+
+	["something happens on every beat in every section"] = function()
+		for _, section in { "intro", "breakdown", "outro" } do
+			local on = moment({ section = section, beat = 64 })
+			local off = moment({ section = section, beat = 64.7 })
+			for _, role in { "string", "neon" } do
+				local a = LightCue.cue(on, light(role :: Types.LightRole)).amount
+				local b = LightCue.cue(off, light(role :: Types.LightRole)).amount
+				T.truthy(a > b + 0.2, ("%s pulses on the kick in %s"):format(role, section))
+			end
+			-- Some spot of the chase is lit and pulsing on the kick.
+			local pulsing = false
+			for index = 1, LightCues.chaseSteps do
+				local a = LightCue.cue(on, light("spot", 0.5, index)).amount
+				local b = LightCue.cue(off, light("spot", 0.5, index)).amount
+				pulsing = pulsing or a > b + 0.3
+			end
+			T.truthy(pulsing, "a spot pulses in " .. section)
+			T.truthy(LightCue.cue(on, light("spot")).sweep >= 0.5, "heads sweep in " .. section)
+		end
+	end,
+
+	["the colour changes every bar"] = function()
+		local a = LightCue.cue(moment({ beat = 64.5 }), light("spot", 0.5, 1)).colour
+		local sameBar = LightCue.cue(moment({ beat = 66.5 }), light("spot", 0.5, 1)).colour
+		local nextBar = LightCue.cue(moment({ beat = 68.5 }), light("spot", 0.5, 1)).colour
+		T.truthy(same(a, sameBar), "one colour within a bar")
+		T.truthy(not same(a, nextBar), "a new one in the next")
+		T.truthy(
+			not same(
+				LightCue.cue(moment({ beat = 64.5 }), light("led")).colour,
+				LightCue.cue(moment({ beat = 68.5 }), light("led")).colour
+			),
+			"the LED wash too"
+		)
 	end,
 
 	["the build-up switches the room off from the far end towards the booth"] = function()
@@ -171,6 +207,94 @@ return {
 		T.truthy(not same(one, two), "neighbouring spots in different colours")
 	end,
 
+	["the drop chases on the half beats with a new colour every beat and fans of beams"] = function()
+		local function lit(beat: number): number
+			for index = 1, LightCues.chaseSteps do
+				local now = moment({ section = "drop", sinceDrop = 8, beat = beat })
+				if LightCue.cue(now, light("spot", 0, index)).amount > 0.3 then
+					return index
+				end
+			end
+			return 0
+		end
+		T.truthy(lit(140) ~= lit(140.5), "the chase moves on the half beat")
+		local a = LightCue.cue(moment({ section = "drop", sinceDrop = 8, beat = 140.2 }), light("spot", 0, 1)).colour
+		local b = LightCue.cue(moment({ section = "drop", sinceDrop = 8, beat = 141.2 }), light("spot", 0, 1)).colour
+		T.truthy(not same(a, b), "a new colour on the next beat")
+		T.equal(
+			LightCue.cue(moment({ section = "drop", sinceDrop = 8, beat = 140.2 }), light("spot")).cage,
+			true,
+			"fans"
+		)
+		T.equal(LightCue.cue(moment({ section = "intro" }), light("spot")).cage, false, "no fans outside a drop")
+	end,
+
+	["white strobe hits right after the drop's flash and at the end of each phrase"] = function()
+		local function hits(from: number, to: number, overrides: { [string]: any }?): (number, number)
+			local lit, dark = 0, 0
+			for step = 0, math.floor((to - from) * 100) do
+				local beat = from + step / 100
+				local values: { [string]: any } = { section = "drop", beat = beat, sinceDrop = beat - 132 }
+				for key, value in overrides or {} do
+					values[key] = value
+				end
+				local cue = LightCue.cue(moment(values), light("spot", 0, 1))
+				local hit = LightCue.strobeHit(moment(values))
+				if hit == 1 then
+					lit += 1
+					T.truthy(cue.amount >= LightCues.strobeHit.level, "lit")
+					T.truthy(cue.colour.R > 0.99 and cue.colour.G > 0.99 and cue.colour.B > 0.99, "white")
+				elseif hit == 0 then
+					dark += 1
+					T.truthy(cue.amount < 0.1, "dark between")
+				end
+			end
+			return lit, dark
+		end
+		local lit, dark = hits(133, 135)
+		T.truthy(lit > 0 and dark > 0, "strobing after the flash")
+		T.equal(
+			LightCue.strobeHit(moment({ section = "drop", beat = 136.3, sinceDrop = 4.3 })),
+			nil,
+			"quiet in between"
+		)
+		local endLit = hits(159, 160)
+		T.truthy(endLit > 0, "a hit at the phrase end")
+		T.equal(LightCue.strobeHit(moment({ section = "intro", beat = 159.5 })), nil, "only in a drop")
+		-- The build-up still strobes only its own way, and the strings go dark in it.
+		T.equal(LightCue.cue(buildUp(0.9), light("string", 0)).amount, 0)
+	end,
+
+	["Light graphics strobe less and never at a phrase end"] = function()
+		local function litSteps(from: number, to: number, low: boolean): number
+			local count = 0
+			for step = 0, math.floor((to - from) * 100) do
+				local beat = from + step / 100
+				if
+					LightCue.strobeHit(moment({ section = "drop", beat = beat, sinceDrop = beat - 132, low = low }))
+					== 1
+				then
+					count += 1
+				end
+			end
+			return count
+		end
+		T.truthy(litSteps(133, 136, true) < litSteps(133, 136, false), "fewer hits after the flash")
+		T.equal(litSteps(159, 160, true), 0, "none at the phrase end")
+		local second = LightCue.strobeHit(moment({ section = "drop", beat = 135.2, sinceDrop = 3.2, low = true }))
+		T.equal(second, nil, "and for a shorter time")
+	end,
+
+	["the bloom pulses on the kick in a drop, not on Light graphics or outside a drop"] = function()
+		local onKick = LightCue.bloomPulse(moment({ section = "drop", beat = 140, sinceDrop = 8 }))
+		local between = LightCue.bloomPulse(moment({ section = "drop", beat = 140.8, sinceDrop = 8.8 }))
+		T.truthy(onKick > between + 0.3, "pulses")
+		T.equal(LightCue.bloomPulse(moment({ section = "drop", sinceDrop = 0.2 })), 1, "full on the flash")
+		T.equal(LightCue.bloomPulse(moment({ section = "drop", beat = 140, sinceDrop = 8, low = true })), 0)
+		T.equal(LightCue.bloomPulse(moment({ section = "intro", beat = 140 })), 0)
+		T.equal(LightCue.bloomPulse(buildUp(0.5)), 0)
+	end,
+
 	["after the flash the spots chase on the beats"] = function()
 		local function litOn(beat: number): { number }
 			local lit = {}
@@ -182,7 +306,7 @@ return {
 			end
 			return lit
 		end
-		local first, second = litOn(0), litOn(1)
+		local first, second = litOn(0), litOn(1) -- (a half beat apart is in the next spec)
 		T.equal(#first, 1, "one spot of each chase group")
 		T.equal(#second, 1)
 		T.truthy(first[1] ~= second[1], "the chase moves on the next beat")
@@ -202,7 +326,7 @@ return {
 		T.equal(a.cage, true)
 		T.truthy(same(a.colour, b.colour) and same(a.colour, PALETTE[1]), "one colour")
 		T.equal(a.width, LightCues.cage.width)
-		T.equal(LightCue.cue(moment({ section = "drop", sinceDrop = 8 }), light("spot")).cage, false, "only there")
+		T.equal(a.cage and b.cage, true, "the fans are on")
 		local flash = moment({ section = "drop", sinceDrop = 0.1, style = { cage = true } })
 		T.equal(LightCue.cue(flash, light("spot")).cage, false, "not in the white flash")
 	end,

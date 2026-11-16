@@ -32,6 +32,7 @@ type Blend = { lighting: { [string]: any }, haze: { [string]: any }, grade: { [s
 
 local current: string? = nil -- the sky shown now; nil for the night
 local appliedLow: boolean? = nil -- the light-graphics setting the current look was blended for
+local appliedPlaying = false -- whether music was playing in the room the current look was blended for
 local night: Blend
 
 -- A bloom's properties for a sky (nil = the plaza's night), thinned for light graphics.
@@ -69,23 +70,24 @@ local function snapshot(haze: Atmosphere?, grade: ColorCorrectionEffect?): Blend
 	}
 end
 
-local function lookFor(sky: Skies.Sky): Blend
+local function lookFor(sky: Skies.Sky, show: boolean): Blend
+	local dark = if show then sky.show else nil
 	return {
 		lighting = {
 			ClockTime = sky.clockTime,
 			Brightness = sky.brightness,
-			Ambient = sky.ambient,
-			OutdoorAmbient = sky.outdoorAmbient,
-			ExposureCompensation = sky.exposure,
+			Ambient = if dark then dark.ambient else sky.ambient,
+			OutdoorAmbient = if dark then dark.outdoorAmbient else sky.outdoorAmbient,
+			ExposureCompensation = if dark then dark.exposure else sky.exposure,
 			ColorShift_Top = sky.shiftTop or Color3.new(),
 			ColorShift_Bottom = sky.shiftBottom or Color3.new(),
-			EnvironmentDiffuseScale = sky.diffuse or 0.35,
-			EnvironmentSpecularScale = sky.specular or 0.6,
+			EnvironmentDiffuseScale = if dark then dark.diffuse else sky.diffuse or 0.35,
+			EnvironmentSpecularScale = if dark then dark.specular else sky.specular or 0.6,
 		},
 		haze = {
 			Color = sky.haze.colour,
 			Decay = sky.haze.decay,
-			Density = sky.haze.density,
+			Density = if dark and dark.hazeDensity then dark.hazeDensity else sky.haze.density,
 			Haze = sky.haze.haze,
 			Glare = sky.haze.glare,
 			Offset = sky.haze.offset,
@@ -145,17 +147,19 @@ local function skyOf(locationId: string?): string?
 end
 
 -- The look for where the camera is: a floor's, or nil for the plaza's night.
-local function skyHere(position: Vector3): string?
+-- Also whether music plays in that room: then it goes dark and the light show lights it (Config/Skies `show`).
+local function skyHere(position: Vector3): (string?, boolean)
 	for _, plot in PlotMixes.plots() do
 		local locationId = PlotSpace.locationId(plot)
 		if not locationId then
 			continue
 		end
 		if insideRoom(locationId, PlotSpace.origin(plot), position) then
-			return skyOf(locationId)
+			local _, main = PlotMixes.at(plot, PlotMixes.now())
+			return skyOf(locationId), main ~= nil
 		end
 	end
-	return nil
+	return nil, false
 end
 
 function Ambience.start()
@@ -177,15 +181,16 @@ function Ambience.start()
 			if not camera then
 				return
 			end
-			local wanted = skyHere(camera.CFrame.Position)
+			local wanted, playing = skyHere(camera.CFrame.Position)
 			local low = Preferences.lowGraphics()
-			if wanted == current and low == appliedLow then
+			if wanted == current and low == appliedLow and playing == appliedPlaying then
 				return
 			end
 			current = wanted
 			appliedLow = low
+			appliedPlaying = playing
 			local sky = if wanted then Skies[wanted] else nil
-			blend(if sky then lookFor(sky) else night, wanted, effects)
+			blend(if sky then lookFor(sky, playing) else night, wanted, effects)
 		end)
 	end)
 end

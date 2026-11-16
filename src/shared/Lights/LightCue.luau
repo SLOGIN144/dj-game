@@ -17,6 +17,9 @@ local LightCue = {}
 
 local WHITE = Color3.new(1, 1, 1)
 
+-- The roles a drop's white strobe hits flash.
+local STROBED: { [string]: boolean } = { spot = true, neon = true, led = true, string = true, disco = true }
+
 export type Style = Config.FloorStyle
 
 export type Moment = {
@@ -30,6 +33,7 @@ export type Moment = {
 	sinceDrop: number?, -- beats since the mix's last drop
 	palette: { Color3 }, -- the floor's light colours (Config/Locations), at least one
 	style: Style, -- the floor's drop look (Config/LightCues.floors)
+	low: boolean?, -- "Graphics: light": fewer strobes, no bloom pulse (photosensitive players, weak phones)
 }
 
 export type Light = {
@@ -57,6 +61,11 @@ local function kickOf(moment: Moment): number
 	return kick
 end
 
+-- 1 on a half beat, falling to 0 before the next (the drop's chase runs on this).
+local function halfKickOf(moment: Moment): number
+	return (1 - (moment.beat * 2) % 1) ^ 3
+end
+
 -- The room's level from the section (an ordinary build rises through it).
 local function levelOf(moment: Moment): number
 	local level = Config.sectionLevel[moment.section]
@@ -78,7 +87,7 @@ local function washOf(moment: Moment): Color3
 	elseif moment.section == "breakdown" then
 		return palette[1]:Lerp(palette[#palette], 0.5 + 0.5 * math.sin(moment.beat * math.pi / 16))
 	end
-	return palette[1]
+	return pick(palette, math.floor(moment.beat / 4)) -- a new colour every bar
 end
 
 -- The group a light belongs to in the build-up, by how far it is from the booth: 0 goes dark first.
@@ -116,6 +125,38 @@ function LightCue.haze(moment: Moment): number
 	return math.clamp(haze, 0, 1)
 end
 
+-- The drop's white strobe hits: 1 while a hit is lit, 0 in the dark between, nil when there is no hit now. Hits come
+-- right after the drop's flash and at the end of each phrase (the last beat of every `phraseBeats`). Light graphics
+-- strobe slower, for a shorter time and not at phrase ends.
+function LightCue.strobeHit(moment: Moment): number?
+	if moment.section ~= "drop" then
+		return nil
+	end
+	local config = Config.strobeHit
+	local low = moment.low == true
+	local every = if low then config.lowEvery else config.every
+	local since = moment.sinceDrop
+	local after = if since then since - Config.flashBeats else -1
+	local first = after >= 0 and after < (if low then config.lowBeats else config.dropBeats)
+	local phrase = not low and moment.beat % config.phraseBeats >= config.phraseBeats - config.phraseLength
+	if not (first or phrase) then
+		return nil
+	end
+	return if (moment.beat % every) / every < config.duty then 1 else 0
+end
+
+-- The extra bloom that pulses with the kick in a drop (0..1 of Config.bloomPulse.intensity); none on light graphics.
+function LightCue.bloomPulse(moment: Moment): number
+	if moment.low == true or moment.section ~= "drop" then
+		return 0
+	end
+	local since = moment.sinceDrop
+	if since and since >= 0 and since < Config.flashBeats then
+		return 1
+	end
+	return kickOf(moment) * Config.bloomPulse.kickShare
+end
+
 -- The section's look, outside a set's build-up.
 local function look(moment: Moment, light: Light): Cue
 	local kick = kickOf(moment)
@@ -137,17 +178,22 @@ local function look(moment: Moment, light: Light): Cue
 			cue.sweep = Config.sweep.cage
 			cue.cage = true
 		elseif drop then
-			-- A chase: one spot in every chaseSteps lit, moving on each beat, in every colour.
-			local mine = (math.floor(moment.beat) + light.index) % Config.chaseSteps == 0
-			cue.amount = if mine then 0.3 + 0.7 * kick else Config.chaseLow
-			cue.colour = pick(moment.palette, math.floor(moment.beat / 4) + light.index)
+			-- A chase on the half beats: one spot in every chaseSteps lit, a new colour on every beat, and a fan of
+			-- thin beams out of each.
+			local mine = (math.floor(moment.beat * 2) + light.index) % Config.chaseSteps == 0
+			cue.amount = if mine then 0.45 + 0.55 * halfKickOf(moment) else Config.chaseLow
+			cue.colour = pick(moment.palette, math.floor(moment.beat) + light.index)
 			cue.width = Config.dropWidth
 			cue.sweep = Config.sweep.drop
+			cue.cage = true
 		elseif moment.section == "build" then
 			cue.amount = 0.25 + 0.6 * kick * level
 			cue.sweep = Config.sweep.buildFrom + (Config.sweep.buildTo - Config.sweep.buildFrom) * moment.through
 		else
-			cue.amount = Config.spotSoft
+			-- Every other section: a chase that pulses on each kick, a new colour every bar.
+			local mine = (math.floor(moment.beat) + light.index) % Config.chaseSteps == 0
+			cue.amount = if mine then Config.spotSoft + Config.spotKick * kick else Config.spotSoft
+			cue.colour = pick(moment.palette, math.floor(moment.beat / 4) + light.index)
 		end
 	elseif role == "disco" then
 		cue.amount = if drop then 0.6 + 0.4 * kick else 0.35
@@ -156,9 +202,9 @@ local function look(moment: Moment, light: Light): Cue
 	elseif role == "wall" then
 		cue.amount = 0.5 + 0.3 * level
 	elseif role == "neon" then
-		cue.amount = if drop then 0.6 + 0.4 * kick else Config.neonLevel
+		cue.amount = if drop then 0.6 + 0.4 * kick else Config.neonBase + Config.neonKick * kick
 	elseif role == "string" then
-		cue.amount = if drop then 0.35 + 0.65 * kick else Config.stringLevel
+		cue.amount = if drop then 0.35 + 0.65 * kick else Config.stringBase + Config.stringKick * kick
 	elseif role == "fill" then
 		cue.amount = if drop then Config.fillDropLevel else Config.fillLevel
 	end
@@ -198,6 +244,16 @@ function LightCue.cue(moment: Moment, light: Light): Cue
 		return {
 			amount = 1,
 			colour = colour:Lerp(WHITE, white),
+			width = Config.fanWidth,
+			sweep = Config.sweep.drop,
+			cage = false,
+		}
+	end
+	local hit = LightCue.strobeHit(moment)
+	if hit and STROBED[light.role] then
+		return {
+			amount = if hit == 1 then Config.strobeHit.level else Config.strobeHit.gap,
+			colour = WHITE,
 			width = Config.fanWidth,
 			sweep = Config.sweep.drop,
 			cage = false,

@@ -23,6 +23,17 @@ export type Sky = {
 	specular: number?, -- EnvironmentSpecularScale: the sky's reflections in shiny materials
 	haze: { colour: Color3, decay: Color3, density: number, haze: number, glare: number, offset: number },
 	grade: { tint: Color3, saturation: number, contrast: number },
+	-- While music plays in the room (2026-11-16, Filip: "too light, not like a real club"): the room goes near black
+	-- and the light show does the lighting. Controllers/Ambience blends to this instead of the plain look; without
+	-- music the plain look stays. Sky names without one keep their plain look.
+	show: {
+		ambient: Color3,
+		outdoorAmbient: Color3,
+		exposure: number,
+		diffuse: number,
+		specular: number,
+		hazeDensity: number?,
+	}?,
 }
 
 local Skies: { [string]: Sky } = {
@@ -74,6 +85,14 @@ local Skies: { [string]: Sky } = {
 			offset = 0,
 		},
 		grade = { tint = rgb(255, 248, 242), saturation = 0.05, contrast = 0.1 },
+		show = {
+			ambient = rgb(14, 12, 18),
+			outdoorAmbient = rgb(18, 16, 24),
+			exposure = -0.1,
+			diffuse = 0.08,
+			specular = 0.3,
+			hazeDensity = 0.26,
+		},
 	},
 	-- The dorm: a dark student room, purple LED glow (docs/concept/dorm.webp).
 	dormRoom = {
@@ -108,6 +127,13 @@ local Skies: { [string]: Sky } = {
 			offset = 0.1,
 		},
 		grade = { tint = rgb(255, 240, 230), saturation = 0.22, contrast = 0.12 },
+		show = {
+			ambient = rgb(14, 10, 16),
+			outdoorAmbient = rgb(20, 14, 22),
+			exposure = -0.05,
+			diffuse = 0.08,
+			specular = 0.3,
+		},
 	},
 	-- The club: a dark basement in deep blue, haze thick enough for the beams (docs/concept/club.webp).
 	clubBasement = {

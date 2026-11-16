@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local BloomPulse = require(script.Parent.BloomPulse)
 local HazeBoost = require(script.Parent.HazeBoost)
 local LedWall = require(script.Parent.LedWall)
 local LightCue = require(ReplicatedStorage.Shared.Lights.LightCue)
@@ -38,6 +39,7 @@ local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local SWEEP_PAN = math.rad(24) -- how far a moving head swings either side at full sweep
 local SWEEP_TILT = math.rad(9)
+local SWEEP_NOD = math.rad(5) -- how far a moving head nods down on a kick
 local FOLDERS = { "Items", "Shell" }
 -- Parts of one role within this many studs across the room count as one fixture: imported art keeps the blockout's
 -- light as an invisible ghost beside its visible mesh, and the two must chase together.
@@ -179,7 +181,6 @@ local function scan(plot: Model, entry: PlotLights)
 	entry.parts = {}
 	entry.dirty = false
 	local spotLights = 0
-	local style = LightCues.floors[PlotSpace.locationId(plot) or ""] or NO_STYLE
 	for _, name in FOLDERS do
 		local folder = plot:FindFirstChild(name)
 		if not folder then
@@ -214,7 +215,7 @@ local function scan(plot: Model, entry: PlotLights)
 					beam = beam,
 					beamBrightness = if beam then beam.Brightness else 1,
 					beamWidths = if beam then Vector2.new(beam.Width0, beam.Width1) else Vector2.one,
-					cage = if beam and role == "spot" and style.cage then makeCage(descendant, beam) else {},
+					cage = if beam and role == "spot" then makeCage(descendant, beam) else {},
 					wall = if role == "wall" then LedWall.build(descendant) else nil,
 					foundAt = os.clock(),
 				}
@@ -363,6 +364,7 @@ local function momentOf(plot: Model, entry: PlotLights, now: number): (LightCue.
 		sinceDrop = if last then (now - last.time) / beatSeconds else nil,
 		palette = palette(locationId),
 		style = LightCues.floors[locationId or ""] or NO_STYLE,
+		low = Preferences.lowGraphics(),
 	}
 	return moment, burst
 end
@@ -408,7 +410,8 @@ local function drive(plot: Model, entry: PlotLights, now: number): LightCue.Mome
 			item.pivot = item.pivot or item.part.CFrame
 			local side = if item.index % 2 == 0 then 1 else -1
 			local pan = math.sin(beat * math.pi / 4) * SWEEP_PAN * cue.sweep * side
-			local tilt = math.sin(beat * math.pi / 8 + item.index) * SWEEP_TILT * cue.sweep
+			-- A nod on every kick, so the heads move on the beat as well as sweeping.
+			local tilt = (math.sin(beat * math.pi / 8 + item.index) * SWEEP_TILT + kick * SWEEP_NOD) * cue.sweep
 			item.part.CFrame = (item.pivot :: CFrame) * CFrame.Angles(tilt, pan, 0)
 		elseif role == "disco" and os.clock() - item.foundAt > 1 then
 			-- Spin it once it has finished popping in.
@@ -495,6 +498,7 @@ function LightShow.start()
 		local eye = camera.CFrame.Position
 		local heard = PlotMusic.listening()
 		local haze = 0
+		local pulse = 0
 		for plot, entry in plots do
 			if PlotSpace.hearingDistance(plot, eye) > VIEW_DISTANCE then
 				continue
@@ -505,9 +509,11 @@ function LightShow.start()
 			local moment = drive(plot, entry, now)
 			if moment and plot == heard then
 				haze = LightCue.haze(moment)
+				pulse = LightCue.bloomPulse(moment)
 			end
 		end
 		HazeBoost.step(haze, dt)
+		BloomPulse.set(pulse)
 	end)
 end
 

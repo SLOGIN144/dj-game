@@ -59,7 +59,30 @@ local LightCues = {
 
 	-- After the drop's flash the spots chase: one in every `chaseSteps` is lit, moving on each beat.
 	chaseSteps = 3,
-	chaseLow = 0.1, -- the level of a spot not in the chase
+	chaseLow = 0.18, -- the level of a spot not in the chase (the drop's chase moves on every half beat)
+
+	-- The drop's white strobe hits (2026-11-16, Filip: "much more dramatic"): after the flash for `dropBeats`, and on
+	-- the last `phraseLength` beat of every `phraseBeats`. Lit for `duty` of each `every` beats; `level` is the amount
+	-- when lit and `gap` between hits. At 120 bpm every = 0.5 is 4 flashes a second: Light graphics use the slow set
+	-- instead (2 a second, one beat after the flash, no phrase-end hits).
+	strobeHit = {
+		every = 0.5,
+		duty = 0.5,
+		level = 1.5,
+		gap = 0.04,
+		dropBeats = 2,
+		phraseBeats = 16,
+		phraseLength = 1,
+		lowEvery = 1,
+		lowBeats = 1,
+	},
+
+	-- The kick's bloom pulse in a drop, on top of the room's own bloom (Controllers/BloomPulse); none on Light graphics.
+	bloomPulse = { intensity = 1.1, size = 34, threshold = 0.75, kickShare = 0.7 },
+
+	-- A smaller confetti and spark burst every `everyBeats` inside a drop (Controllers/Effects), with `share` of the
+	-- drop's own confetti.
+	dropBurst = { everyBeats = 16, share = 0.45 },
 
 	-- How each section sets the room's level (from the light show before 2.0).
 	sectionLevel = {
@@ -72,14 +95,19 @@ local LightCues = {
 	maxLevel = 1.3,
 
 	-- Levels outside a build-up (the spec's "normal": warm string lights on, soft spots, the neon glowing).
-	stringLevel = 0.9,
-	fillLevel = 1,
-	fillDropLevel = 0.7, -- the room's own light dips in a drop so the show stands out
-	neonLevel = 0.75,
-	spotSoft = 0.15,
+	-- While music plays the room is dark (Config/Skies `show`) and the show does the lighting: fill lights sit low,
+	-- string lights glow warm and dim and pulse on the kick, the spots chase and pulse, the neon flashes.
+	stringBase = 0.25,
+	stringKick = 0.35,
+	fillLevel = 0.2,
+	fillDropLevel = 0.08, -- the room's own light dips more in a drop so the show stands out
+	neonBase = 0.45,
+	neonKick = 0.55,
+	spotSoft = 0.25, -- a spot not in the chase
+	spotKick = 0.6, -- what the lit spot adds on a kick
 
 	-- How far a moving head sweeps (share of its full swing).
-	sweep = { normal = 0.25, buildFrom = 0.5, buildTo = 0.9, drop = 1, buildUp = 0.1, cage = 0.35 },
+	sweep = { normal = 0.6, buildFrom = 0.5, buildTo = 0.9, drop = 1, buildUp = 0.1, cage = 0.35 },
 
 	-- The Neon Club's cage: thin beams fanned from every spot on a drop, in the palette's first colour.
 	cage = {

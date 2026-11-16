@@ -25,6 +25,7 @@ local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Preferences = require(script.Parent.Preferences)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sfx = require(script.Parent.Sfx)
+local TrackInfo = require(ReplicatedStorage.Shared.Music.TrackInfo)
 
 local Effects = {}
 
@@ -116,8 +117,8 @@ local function confettiHolder(plot: Model, cframe: CFrame): Part
 	return part
 end
 
--- Confetti over the plot's dance floor (a hit drop, a DJ set's x4).
-function Effects.confetti(plot: Model)
+-- Confetti over the plot's dance floor (a hit drop, a DJ set's x4; `share` of the full count for a smaller burst).
+function Effects.confetti(plot: Model, share: number?)
 	local locationId = PlotSpace.locationId(plot)
 	local blockout = if locationId then Blockouts[locationId] else nil
 	if not blockout or #blockout.guests.spots == 0 then
@@ -131,7 +132,12 @@ function Effects.confetti(plot: Model)
 	local cframe = PlotSpace.origin(plot) * CFrame.new(centre + Vector3.new(0, CONFETTI_HEIGHT, 0))
 	local colours = table.clone(palette(plot))
 	table.insert(colours, WHITE)
-	confettiBurst(confettiHolder(plot, cframe), colours, CONFETTI_PER_COLOUR, NumberRange.new(4, 10))
+	confettiBurst(
+		confettiHolder(plot, cframe),
+		colours,
+		math.ceil(CONFETTI_PER_COLOUR * (share or 1)),
+		NumberRange.new(4, 10)
+	)
 end
 
 -- A popper on the floor shoots confetti up.
@@ -346,6 +352,61 @@ local function watchDrops()
 	end
 end
 
+-- Inside a drop, a smaller burst every Config/LightCues.dropBurst.everyBeats beats: confetti over the floor (and from
+-- the booth where the floor has cannons) and the spark machines.
+local lastPhrase: { [Model]: string } = {} -- per plot, "<section start>:<phrase>" of the last burst
+
+local function phraseBurst(plot: Model)
+	local config = LightCues.dropBurst
+	Effects.confetti(plot, config.share)
+	local colours = table.clone(palette(plot))
+	table.insert(colours, WHITE)
+	local style: LightCues.FloorStyle = LightCues.floors[PlotSpace.locationId(plot) or ""] or {}
+	if style.boothConfetti then
+		boothConfetti(plot, colours)
+	end
+	local items = plot:FindFirstChild("Items")
+	if items then
+		for _, part in items:GetDescendants() do
+			if part:IsA("BasePart") and part:GetAttribute("Fx") == "sparks" then
+				coldSparks(part)
+			end
+		end
+	end
+end
+
+local function watchPhrases()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local eye = camera.CFrame.Position
+	local now = PlotMixes.now()
+	for _, plot in PlotMixes.plots() do
+		if PlotSpace.hearingDistance(plot, eye) > VIEW_DISTANCE then
+			continue
+		end
+		local _, main = PlotMixes.at(plot, now)
+		if not main then
+			lastPhrase[plot] = nil
+			continue
+		end
+		local section = TrackInfo.sectionAt(main.track, main.beat)
+		if section.kind ~= "drop" then
+			lastPhrase[plot] = nil
+			continue
+		end
+		local phrase = math.floor((main.beat - section.startBeat) / LightCues.dropBurst.everyBeats)
+		local key = section.startBeat .. ":" .. phrase
+		local seen = lastPhrase[plot]
+		lastPhrase[plot] = key
+		-- The drop's own first beat has its own payoffs (phrase 0); a client arriving mid-drop doesn't fire one.
+		if seen ~= nil and seen ~= key and phrase > 0 then
+			phraseBurst(plot)
+		end
+	end
+end
+
 local function onHit(plot: unknown, grade: unknown)
 	if typeof(plot) ~= "Instance" or not plot:IsA("Model") or typeof(grade) ~= "string" then
 		return
@@ -367,6 +428,7 @@ function Effects.start()
 	folder.Parent = workspace
 	Remotes.event("DropHit").OnClientEvent:Connect(onHit)
 	RunService.Heartbeat:Connect(watchDrops)
+	RunService.Heartbeat:Connect(watchPhrases)
 end
 
 return Effects

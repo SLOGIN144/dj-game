@@ -1,12 +1,14 @@
 --!strict
 -- The settings panel (GDD: master volume, plus separate music and SFX sliders, and a
--- graphics-quality setting; and the DJ set's cinematic camera). A small button at the top left
+-- graphics-quality setting; and the DJ set's cinematic camera). A small round button at the top left
 -- opens it; the sliders and the switches apply at once (Controllers/Preferences), and the server
 -- saves them with the player's club.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local Style = require(script.Parent.Style)
 local Preferences = require(script.Parent.Parent.Controllers.Preferences)
 
@@ -20,47 +22,41 @@ local SLIDERS: { { key: string, label: string } } = {
 
 type Slider = { draw: (number) -> () }
 
-local SWITCH_ROW = 52 -- px per switch row (a 44 px button and the gap under it)
+local SLIDER_ROW = 40 -- px per slider row
+local SWITCH_ROW = 54 -- px per switch row
+local FIRST_ROW = 38 -- px from the panel's top to the first row (the title plaque hangs over the edge)
+local CONTROL_X = 0.32 -- where the sliders and switches start, as a fraction of the panel's width
 
 local shownPanel: Frame? = nil
 
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(0.36, -24, 0, 22), UDim2.fromOffset(16, y), Style.TEXT)
+		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 8))
 	name.TextXAlignment = Enum.TextXAlignment.Left
-	local value =
-		Style.label(parent, key .. "Value", "", UDim2.fromOffset(48, 22), UDim2.new(1, -60, 0, y), Style.MUTED)
+	local value = Style.label(
+		parent,
+		key .. "Value",
+		"",
+		UDim2.fromOffset(52, 24),
+		UDim2.new(1, -72, 0, y + 8),
+		Style.GOLD,
+		Style.BODY
+	)
+	value.TextXAlignment = Enum.TextXAlignment.Right
 
-	local bar = Instance.new("Frame")
-	bar.Name = key .. "Bar"
-	bar.Size = UDim2.new(0.64, -84, 0, 10)
-	bar.Position = UDim2.new(0.36, 0, 0, y + 6)
-	bar.BackgroundColor3 = Style.WELL
-	bar.BorderSizePixel = 0
+	local bar, _, set =
+		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -96, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 6))
 	bar.Active = true
-	bar.Parent = parent
-	Style.graphic(bar)
-	Style.corner(bar, UDim.new(0.5, 0))
-	Style.stroke(bar, Style.OUTLINE_COLOUR)
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BorderSizePixel = 0
-	fill.Parent = bar
-	Style.corner(fill, UDim.new(0.5, 0))
-	Style.follow(fill, "BackgroundColor3")
-	local knob = Instance.new("Frame")
-	knob.Name = "Knob"
-	knob.Size = UDim2.fromOffset(20, 20)
-	knob.AnchorPoint = Vector2.new(0.5, 0.5)
-	knob.BackgroundColor3 = Style.TEXT
-	knob.BorderSizePixel = 0
-	knob.Parent = bar
-	Style.corner(knob, UDim.new(0.5, 0))
-	Style.stroke(knob, Style.OUTLINE_COLOUR)
+	-- The kit's sliders are pink to orange (Style's default fill is green).
+	local fill = bar:FindFirstChild("Fill") :: Frame
+	local fillGradient = fill:FindFirstChildOfClass("UIGradient")
+	if fillGradient then
+		fillGradient.Color = ColorSequence.new(UiKit.PAINT.main.top, UiKit.PAINT.main.bottom)
+		fillGradient.Rotation = 0
+	end
 
 	local function draw(level: number)
-		fill.Size = UDim2.fromScale(level, 1)
-		knob.Position = UDim2.fromScale(level, 0.5)
+		set(level)
 		value.Text = string.format("%d%%", math.round(level * 100))
 	end
 
@@ -100,6 +96,30 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 	return { draw = draw }
 end
 
+-- A row with a label and a two-way switch (the kit's segmented control). `choose(index)` is called when an
+-- option is pressed. Returns the function that shows which option is chosen.
+local function switch(
+	parent: Instance,
+	key: string,
+	text: string,
+	options: { string },
+	y: number,
+	choose: (index: number) -> ()
+): (index: number) -> ()
+	local name =
+		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 12))
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	local _, buttons, show =
+		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -40, 0, 50), UDim2.new(CONTROL_X, 0, 0, y))
+	for index, button in buttons do
+		button.Activated:Connect(function()
+			choose(index)
+			show(index)
+		end)
+	end
+	return show
+end
+
 function SettingsPanel.isOpen(): boolean
 	local panel = shownPanel
 	return panel ~= nil and panel.Visible
@@ -110,67 +130,62 @@ function SettingsPanel.start()
 	gui.DisplayOrder = 12
 
 	-- Top left, above the goal tracker: the top right is where Roblox shows its player list.
-	local open = Style.button(gui, "Open", "Settings", UDim2.fromOffset(112, 44), UDim2.fromOffset(12, 8))
+	local open = Style.roundButton(gui, "Open", "gear", 56, UDim2.fromOffset(12, 8))
+	if UiKit.ICONS.gear == "" then
+		open.Text = "S" -- until the gear icon is uploaded
+	end
 
+	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 14
 	local panel = Style.panel(
 		gui,
 		"Panel",
-		UDim2.fromOffset(360, 130 + 40 * #SLIDERS + SWITCH_ROW),
-		UDim2.fromOffset(12, 68),
-		Vector2.zero,
+		UDim2.new(0.92, 0, 0, panelHeight),
+		UDim2.new(0.5, 0, 0, 84),
+		Vector2.new(0.5, 0),
 		true
 	)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(440, panelHeight)
+	limit.Parent = panel
 	panel.Visible = false
 	shownPanel = panel
-	Style.label(panel, "Title", "Settings", UDim2.new(1, -84, 0, 26), UDim2.fromOffset(16, 18)).TextXAlignment =
-		Enum.TextXAlignment.Left
+	Style.title(panel, "Settings", 200)
 	local close = Style.closeButton(panel)
 
 	local sliders: { [string]: Slider } = {}
 	for index, entry in SLIDERS do
-		sliders[entry.key] = slider(panel, entry.key, entry.label, 66 + (index - 1) * 40)
+		sliders[entry.key] = slider(panel, entry.key, entry.label, FIRST_ROW + (index - 1) * SLIDER_ROW)
 	end
 	-- The graphics switch: Full, or Light (fewer guests, thinner bloom, no beams, fewer particles).
-	local graphicsY = 62 + #SLIDERS * 40
-	local graphicsLabel = Style.label(
-		panel,
-		"GraphicsLabel",
-		"Graphics",
-		UDim2.new(0.36, -24, 0, 22),
-		UDim2.fromOffset(16, graphicsY + 11)
-	)
-	graphicsLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local graphics =
-		Style.button(panel, "Graphics", "Full", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, graphicsY))
-	graphics.Activated:Connect(function()
+	local graphicsY = FIRST_ROW + #SLIDERS * SLIDER_ROW
+	local showGraphics = switch(panel, "Graphics", "Graphics", { "Full", "Light" }, graphicsY, function(index)
 		local levels = Preferences.get()
-		levels.low = not levels.low
+		levels.low = index == 2
 		Preferences.set(levels)
-		graphics.Text = if levels.low then "Light" else "Full"
 	end)
 
 	-- The camera switch: cinematic (the camera cuts round the club during a DJ set) or fixed (one shot behind
 	-- the DJ, for players who get sick from cuts).
-	local cameraY = graphicsY + SWITCH_ROW
-	local cameraLabel =
-		Style.label(panel, "CameraLabel", "Camera", UDim2.new(0.36, -24, 0, 22), UDim2.fromOffset(16, cameraY + 11))
-	cameraLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local cameraSwitch =
-		Style.button(panel, "Camera", "Cinematic", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, cameraY))
-	cameraSwitch.Activated:Connect(function()
-		local levels = Preferences.get()
-		levels.cinematic = not levels.cinematic
-		Preferences.set(levels)
-		cameraSwitch.Text = if levels.cinematic then "Cinematic" else "Fixed"
-	end)
+	local showCamera = switch(
+		panel,
+		"Camera",
+		"Camera",
+		{ "Cinematic", "Fixed" },
+		graphicsY + SWITCH_ROW,
+		function(index)
+			local levels = Preferences.get()
+			levels.cinematic = index == 1
+			Preferences.set(levels)
+		end
+	)
 
 	local function drawAll()
 		local levels = Preferences.get() :: any
 		for key, entry in sliders do
 			entry.draw(levels[key])
 		end
-		graphics.Text = if levels.low then "Light" else "Full"
-		cameraSwitch.Text = if levels.cinematic then "Cinematic" else "Fixed"
+		showGraphics(if levels.low then 2 else 1)
+		showCamera(if levels.cinematic then 1 else 2)
 	end
 
 	open.Activated:Connect(function()

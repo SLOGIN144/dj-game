@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local GoalsConfig = require(ReplicatedStorage.Shared.Config.Goals)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local Style = require(script.Parent.Style)
 
 local Dialogue = {}
@@ -26,7 +27,13 @@ local panel: Frame
 local portrait: Frame
 local initial: TextLabel
 local nameLabel: TextLabel
+local roleLabel: TextLabel
 local lineLabel: TextLabel
+
+local PANEL_HEIGHT = 124
+local PORTRAIT = 88 -- px
+local TEXT_LEFT = PORTRAIT + 24
+local PLATE_WIDTH = 110
 
 local SHOWN = UDim2.new(0.5, 0, 0, 220) -- under the HUD's money, boost and notice
 local HIDDEN = UDim2.new(0.5, 0, 0, 190)
@@ -45,9 +52,14 @@ local function showNext()
 	end
 	showing = true
 	local host = GoalsConfig[line.locationId]
-	portrait.BackgroundColor3 = if host then host.colour else Style.accent()
+	local colour = if host then host.colour else Style.accent()
+	local gradient = portrait:FindFirstChildOfClass("UIGradient")
+	if gradient then
+		gradient.Color = ColorSequence.new(colour, colour:Lerp(Color3.new(0, 0, 0), 0.25))
+	end
+	roleLabel.Text = if host then host.role else ""
 	initial.Text = if host then string.sub(host.name, 1, 1) else "?"
-	nameLabel.Text = if host then string.format("%s  ·  %s", host.name, host.role) else ""
+	nameLabel.Text = if host then host.name else ""
 	lineLabel.Text = line.text
 	panel.Visible = true
 	panel.Position = HIDDEN
@@ -74,20 +86,77 @@ function Dialogue.start()
 	local gui = Style.screen("Dialogue")
 	gui.DisplayOrder = 5 -- under the panels the player opens: its tap zone would take their clicks
 
-	panel = Style.panel(gui, "Panel", UDim2.new(0.9, 0, 0, 78), HIDDEN, Vector2.new(0.5, 0))
+	panel = Style.panel(gui, "Panel", UDim2.new(0.92, 0, 0, PANEL_HEIGHT), HIDDEN, Vector2.new(0.5, 0))
 	panel.Visible = false
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(480, 78)
+	limit.MaxSize = Vector2.new(560, PANEL_HEIGHT)
 	limit.Parent = panel
 
-	portrait, initial = Style.portrait(panel, 54, UDim2.fromOffset(12, 12), Style.accent(), "")
+	portrait, initial = Style.portrait(panel, PORTRAIT, UDim2.fromOffset(12, 12), Style.accent(), "")
+	portrait.ZIndex = 2
+	initial.ZIndex = 3
 
-	nameLabel = Style.label(panel, "Name", "", UDim2.new(1, -90, 0, 18), UDim2.fromOffset(78, 10), Style.GOLD)
-	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	lineLabel =
-		Style.label(panel, "Line", "", UDim2.new(1, -90, 0, 40), UDim2.fromOffset(78, 30), Style.TEXT, Style.BODY)
+	-- The name plate: a small pink-orange pill (the kit's plaque colours) with the name, the role beside it.
+	local plate = Instance.new("Frame")
+	plate.Name = "NamePlate"
+	plate.Position = UDim2.fromOffset(TEXT_LEFT, 10)
+	plate.Size = UDim2.fromOffset(PLATE_WIDTH, 30)
+	plate.BackgroundColor3 = Color3.new(1, 1, 1)
+	plate.BorderSizePixel = 0
+	plate.Parent = panel
+	Style.corner(plate, UDim.new(0.5, 0))
+	Style.stroke(plate, Style.OUTLINE_COLOUR)
+	local plateGradient = Instance.new("UIGradient")
+	plateGradient.Color = ColorSequence.new(UiKit.PLAQUE.top, UiKit.PLAQUE.bottom)
+	plateGradient.Parent = plate
+	nameLabel = Style.label(plate, "Name", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.TEXT)
+	local nameLimit = Instance.new("UITextSizeConstraint")
+	nameLimit.MaxTextSize = 20
+	nameLimit.Parent = nameLabel
+
+	roleLabel = Style.label(
+		panel,
+		"Role",
+		"",
+		UDim2.new(1, -(TEXT_LEFT + PLATE_WIDTH + 24), 0, 30),
+		UDim2.fromOffset(TEXT_LEFT + PLATE_WIDTH + 10, 10),
+		Style.MUTED,
+		Style.BODY
+	)
+	roleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local roleLimit = Instance.new("UITextSizeConstraint")
+	roleLimit.MaxTextSize = UiKit.MIN_TEXT
+	roleLimit.Parent = roleLabel
+
+	lineLabel = Style.label(
+		panel,
+		"Line",
+		"",
+		UDim2.new(1, -(TEXT_LEFT + 16), 0, 52),
+		UDim2.fromOffset(TEXT_LEFT, 44),
+		Style.TEXT,
+		Style.BODY
+	)
 	lineLabel.TextXAlignment = Enum.TextXAlignment.Left
 	lineLabel.TextWrapped = true
+	local lineLimit = Instance.new("UITextSizeConstraint")
+	lineLimit.MaxTextSize = 20
+	lineLimit.MinTextSize = 12
+	lineLimit.Parent = lineLabel
+
+	local hint = Style.label(
+		panel,
+		"Hint",
+		"Tap to continue",
+		UDim2.fromOffset(160, 18),
+		UDim2.new(1, -176, 0, PANEL_HEIGHT - 24),
+		Style.GOLD,
+		Style.BODY
+	)
+	hint.TextXAlignment = Enum.TextXAlignment.Right
+	local hintLimit = Instance.new("UITextSizeConstraint")
+	hintLimit.MaxTextSize = UiKit.MIN_TEXT
+	hintLimit.Parent = hint
 
 	-- Tapping the panel skips to the next line.
 	local tap = Instance.new("TextButton")

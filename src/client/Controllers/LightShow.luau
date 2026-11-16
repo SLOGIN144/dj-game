@@ -39,6 +39,9 @@ local BLACK = Color3.new(0, 0, 0)
 local SWEEP_PAN = math.rad(24) -- how far a moving head swings either side at full sweep
 local SWEEP_TILT = math.rad(9)
 local FOLDERS = { "Items", "Shell" }
+-- Parts of one role within this many studs across the room count as one fixture: imported art keeps the blockout's
+-- light as an invisible ghost beside its visible mesh, and the two must chase together.
+local INDEX_STEP = 2
 local ROLES: { [string]: boolean } = {
 	led = true,
 	speaker = true,
@@ -54,7 +57,8 @@ local ROLES: { [string]: boolean } = {
 type LightPart = {
 	part: BasePart,
 	role: Types.LightRole,
-	index: number, -- its place among the plot's parts with the same role
+	index: number, -- its place among the plot's parts with the same role, left to right across the room
+	across: number, -- where it hangs across the room, in INDEX_STEP slots (parts in one slot share an index)
 	depth: number, -- 0 at the booth's wall .. 1 at the far wall
 	colour: Color3, -- the part's own colour, as built
 	light: Light?, -- the PointLight or SpotLight inside it
@@ -102,11 +106,29 @@ local function roleOf(descendant: Instance): Types.LightRole?
 	return nil
 end
 
--- How far a part is from the booth's wall, 0..1, from its place in the plot's room.
-local function depthOf(plot: Model, part: BasePart): number
+-- Where a part is in the plot's room: how far from the booth's wall, 0..1, and its slot across the room.
+local function placeOf(plot: Model, part: BasePart): (number, number)
 	local half = PlotSpace.size(PlotSpace.locationId(plot)).Z / 2
-	local z = PlotSpace.origin(plot):PointToObjectSpace(part.Position).Z
-	return math.clamp((half - z) / math.max(1, 2 * half), 0, 1)
+	local at = PlotSpace.origin(plot):PointToObjectSpace(part.Position)
+	return math.clamp((half - at.Z) / math.max(1, 2 * half), 0, 1), math.floor(at.X / INDEX_STEP + 0.5)
+end
+
+-- Numbers each role's fixtures from left to right across the room; parts in one slot share a number.
+local function numberAcross(parts: { LightPart })
+	local slots: { [string]: { number } } = {}
+	for _, item in parts do
+		local list = slots[item.role] or {}
+		slots[item.role] = list
+		if not table.find(list, item.across) then
+			table.insert(list, item.across)
+		end
+	end
+	for _, list in slots do
+		table.sort(list)
+	end
+	for _, item in parts do
+		item.index = table.find(slots[item.role], item.across) or 1
+	end
 end
 
 local function texture(beam: Beam)
@@ -156,7 +178,6 @@ end
 local function scan(plot: Model, entry: PlotLights)
 	entry.parts = {}
 	entry.dirty = false
-	local counts: { [string]: number } = {}
 	local spotLights = 0
 	local style = LightCues.floors[PlotSpace.locationId(plot) or ""] or NO_STYLE
 	for _, name in FOLDERS do
@@ -172,7 +193,6 @@ local function scan(plot: Model, entry: PlotLights)
 			if not role then
 				continue
 			end
-			counts[role] = (counts[role] or 0) + 1
 			local item = entry.known[descendant]
 			if not item then
 				local light = descendant:FindFirstChildWhichIsA("Light")
@@ -180,11 +200,13 @@ local function scan(plot: Model, entry: PlotLights)
 				if beam then
 					texture(beam)
 				end
+				local depth, across = placeOf(plot, descendant)
 				item = {
 					part = descendant,
 					role = role,
 					index = 0,
-					depth = depthOf(plot, descendant),
+					across = across,
+					depth = depth,
 					colour = descendant.Color,
 					light = light,
 					brightness = if light then light.Brightness else 0,
@@ -199,7 +221,6 @@ local function scan(plot: Model, entry: PlotLights)
 				entry.known[descendant] = item
 			end
 			local found = item :: LightPart
-			found.index = counts[role]
 			if role == "spot" and found.light then
 				spotLights += 1
 				found.shadowRank = spotLights
@@ -207,6 +228,7 @@ local function scan(plot: Model, entry: PlotLights)
 			table.insert(entry.parts, found)
 		end
 	end
+	numberAcross(entry.parts)
 end
 
 local function watch(plot: Model)

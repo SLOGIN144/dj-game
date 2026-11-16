@@ -30,15 +30,25 @@ local nameLabel: TextLabel
 local roleLabel: TextLabel
 local lineLabel: TextLabel
 
-local PANEL_HEIGHT = 124
-local PORTRAIT = 88 -- px
-local TEXT_LEFT = PORTRAIT + 24
-local PLATE_WIDTH = 110
-local CHIP_WIDTH = 168
-local CHIP_HEIGHT = 48
+-- Design px (Style.canvas; 08-dialogue.png, reference px x2): a wide panel at the bottom, the host's big round
+-- portrait sticking out over its top left corner, a name plate, the role beside it, the line under them.
+local PANEL_WIDTH = 1240
+local PANEL_HEIGHT = 214
+local BOTTOM = 36 -- the panel's gap to the canvas's bottom edge
+local PORTRAIT = 156
+local PORTRAIT_LEFT = 26
+local PORTRAIT_OVER = 58 -- how far it sticks out above the panel
+local TEXT_LEFT = 200
+local PLATE_TOP = 26
+local PLATE_HEIGHT = 52
+local PLATE_PAD = 20 -- the name plate hugs the name with this much on each side
+local LINE_TOP = 86
+local LINE_SIZE = 28
+local CHIP_WIDTH = 252
+local CHIP_HEIGHT = 72
 
-local SHOWN = UDim2.new(0.5, 0, 0, 220) -- under the HUD's money, boost and notice
-local HIDDEN = UDim2.new(0.5, 0, 0, 190)
+local SHOWN = UDim2.new(0.5, 0, 1, -BOTTOM)
+local HIDDEN = UDim2.new(0.5, 0, 1, PANEL_HEIGHT + PORTRAIT_OVER)
 
 -- Quiet (a DJ set is playing): lines are held and only a small chip shows. When the set ends the chip waits
 -- for a tap (`waiting`) before the lines open as usual.
@@ -110,9 +120,9 @@ local function showNext()
 	if gradient then
 		gradient.Color = ColorSequence.new(colour, colour:Lerp(Color3.new(0, 0, 0), 0.25))
 	end
-	roleLabel.Text = if host then host.role else ""
+	roleLabel.Text = if host then string.upper(host.role) else ""
 	initial.Text = if host then string.sub(host.name, 1, 1) else "?"
-	nameLabel.Text = if host then host.name else ""
+	nameLabel.Text = if host then string.upper(host.name) else ""
 	lineLabel.Text = line.text
 	panel.Visible = true
 	panel.Position = HIDDEN
@@ -169,77 +179,93 @@ function Dialogue.start()
 	local gui = Style.screen("Dialogue")
 	gui.DisplayOrder = 5 -- under the panels the player opens: its tap zone would take their clicks
 
-	panel = Style.panel(gui, "Panel", UDim2.new(0.92, 0, 0, PANEL_HEIGHT), HIDDEN, Vector2.new(0.5, 0))
+	local canvas = Style.canvas(gui)
+	panel = Style.panel(canvas, "Panel", UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT), HIDDEN, Vector2.new(0.5, 1))
 	panel.Visible = false
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(560, PANEL_HEIGHT)
-	limit.Parent = panel
+	-- On a narrow screen the panel takes the canvas's width.
+	Style.onResize(function()
+		panel.Size = UDim2.fromOffset(math.min(PANEL_WIDTH, Style.designSize().X - 48), PANEL_HEIGHT)
+	end)
 
-	portrait, initial = Style.portrait(panel, PORTRAIT, UDim2.fromOffset(12, 12), Style.accent(), "")
+	portrait, initial =
+		Style.portrait(panel, PORTRAIT, UDim2.fromOffset(PORTRAIT_LEFT, -PORTRAIT_OVER), Style.accent(), "")
 	portrait.ZIndex = 2
+	portrait:SetAttribute("UiOverhang", true)
 	initial.ZIndex = 3
 
-	-- The name plate: a small pink-orange pill (the kit's plaque colours) with the name, the role beside it.
+	-- The name plate: a pink-orange pill (the kit's plaque colours) that hugs the name, the role beside it.
 	local plate = Instance.new("Frame")
 	plate.Name = "NamePlate"
-	plate.Position = UDim2.fromOffset(TEXT_LEFT, 10)
-	plate.Size = UDim2.fromOffset(PLATE_WIDTH, 30)
+	plate.Position = UDim2.fromOffset(TEXT_LEFT, PLATE_TOP)
+	plate.Size = UDim2.fromOffset(0, PLATE_HEIGHT)
+	plate.AutomaticSize = Enum.AutomaticSize.X
 	plate.BackgroundColor3 = Color3.new(1, 1, 1)
 	plate.BorderSizePixel = 0
 	plate.Parent = panel
 	Style.corner(plate, UDim.new(0.5, 0))
 	Style.stroke(plate, Style.OUTLINE_COLOUR)
+	local platePad = Instance.new("UIPadding")
+	platePad.PaddingLeft = UDim.new(0, PLATE_PAD)
+	platePad.PaddingRight = UDim.new(0, PLATE_PAD)
+	platePad.Parent = plate
 	local plateGradient = Instance.new("UIGradient")
 	plateGradient.Color = ColorSequence.new(UiKit.PLAQUE.top, UiKit.PLAQUE.bottom)
 	plateGradient.Parent = plate
-	nameLabel = Style.label(plate, "Name", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.TEXT)
-	local nameLimit = Instance.new("UITextSizeConstraint")
-	nameLimit.MaxTextSize = 20
-	nameLimit.Parent = nameLabel
+	nameLabel = Style.label(plate, "Name", "", UDim2.fromScale(0, 1), UDim2.new(), Style.TEXT)
+	nameLabel.AutomaticSize = Enum.AutomaticSize.X
+	nameLabel.TextScaled = false
+	nameLabel.TextSize = 26
 
 	roleLabel = Style.label(
 		panel,
 		"Role",
 		"",
-		UDim2.new(1, -(TEXT_LEFT + PLATE_WIDTH + 24), 0, 30),
-		UDim2.fromOffset(TEXT_LEFT + PLATE_WIDTH + 10, 10),
+		UDim2.new(1, -(TEXT_LEFT + 300), 0, PLATE_HEIGHT),
+		UDim2.fromOffset(TEXT_LEFT + 160, PLATE_TOP),
 		Style.MUTED,
-		Style.BODY
+		Style.BODY_BOLD
 	)
+	roleLabel.TextScaled = false
+	roleLabel.TextSize = UiKit.TAB_TEXT
 	roleLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local roleLimit = Instance.new("UITextSizeConstraint")
-	roleLimit.MaxTextSize = UiKit.MIN_TEXT
-	roleLimit.Parent = roleLabel
+	local roleOutline = roleLabel:FindFirstChild("TextOutline")
+	if roleOutline then
+		roleOutline:Destroy()
+	end
+	-- The role starts right after the plate, whatever the name's length.
+	plate:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local width = plate.AbsoluteSize.X / math.max(Style.scale(), 0.01)
+		roleLabel.Position = UDim2.fromOffset(TEXT_LEFT + width + 16, PLATE_TOP)
+	end)
 
 	lineLabel = Style.label(
 		panel,
 		"Line",
 		"",
-		UDim2.new(1, -(TEXT_LEFT + 16), 0, 52),
-		UDim2.fromOffset(TEXT_LEFT, 44),
+		UDim2.new(1, -(TEXT_LEFT + 40), 0, 76),
+		UDim2.fromOffset(TEXT_LEFT, LINE_TOP),
 		Style.TEXT,
-		Style.BODY
+		Style.BODY_BOLD
 	)
+	lineLabel.TextScaled = false
+	lineLabel.TextSize = LINE_SIZE
 	lineLabel.TextXAlignment = Enum.TextXAlignment.Left
+	lineLabel.TextYAlignment = Enum.TextYAlignment.Top
 	lineLabel.TextWrapped = true
-	local lineLimit = Instance.new("UITextSizeConstraint")
-	lineLimit.MaxTextSize = 20
-	lineLimit.MinTextSize = 12
-	lineLimit.Parent = lineLabel
 
 	local hint = Style.label(
 		panel,
 		"Hint",
 		"Tap to continue",
-		UDim2.fromOffset(160, 18),
-		UDim2.new(1, -176, 0, PANEL_HEIGHT - 24),
+		UDim2.fromOffset(260, 24),
+		UDim2.new(1, -44, 1, -22),
 		Style.GOLD,
-		Style.BODY
+		Style.BODY_BOLD
 	)
+	hint.AnchorPoint = Vector2.new(1, 1)
+	hint.TextScaled = false
+	hint.TextSize = UiKit.DETAIL_SIZE
 	hint.TextXAlignment = Enum.TextXAlignment.Right
-	local hintLimit = Instance.new("UITextSizeConstraint")
-	hintLimit.MaxTextSize = UiKit.MIN_TEXT
-	hintLimit.Parent = hint
 
 	-- Tapping the panel skips to the next line.
 	local tap = Instance.new("TextButton")
@@ -255,19 +281,14 @@ function Dialogue.start()
 	-- The chip: a small glass pill in the right column, just under the COMBO dial (it follows SetUI's right
 	-- column: NowPlaying, then the BPM and COMBO dials; mirror its numbers if they change). Clear of the lanes
 	-- (centre), the hype meter (left) and the bottom corners.
-	local camera = workspace.CurrentCamera
-	local phone = camera ~= nil and camera.ViewportSize.X < 800
-	local columnTop = if phone then 62 else 80
-	local nowPlaying = if phone then 52 else 60
-	local dialSize = if phone then 52 else 84
-	local chipTop = columnTop + nowPlaying + 8 + dialSize + 8 + dialSize + (if phone then 8 else 12)
-	local chipWidth = if phone then 140 else CHIP_WIDTH
-	local chipHeight = if phone then 44 else CHIP_HEIGHT
+	local chipTop = (if Style.isPhone() then UiKit.SET_COLUMN_BOTTOM_PHONE else UiKit.SET_COLUMN_BOTTOM) + 16
+	local chipWidth = CHIP_WIDTH
+	local chipHeight = CHIP_HEIGHT
 	chip = Style.panel(
-		gui,
+		canvas,
 		"Chip",
 		UDim2.fromOffset(chipWidth, chipHeight),
-		UDim2.new(1, -8, 0, chipTop),
+		UDim2.new(1, -UiKit.EDGE, 0, chipTop),
 		Vector2.new(1, 0)
 	)
 	chip.Visible = false
@@ -275,15 +296,15 @@ function Dialogue.start()
 	chipSurface = chip:FindFirstChild("Surface") :: Frame
 	chipGradient = chipSurface:FindFirstChildOfClass("UIGradient") :: UIGradient
 	local chipPortrait, chipInitial =
-		Style.portrait(chip, 36, UDim2.fromOffset(8, (chipHeight - 36) / 2), Style.accent(), "M")
+		Style.portrait(chip, 52, UDim2.fromOffset(10, (chipHeight - 52) / 2), Style.accent(), "M")
 	chipPortrait.ZIndex = 2
 	chipInitial.ZIndex = 3
 	chipText = Style.label(
 		chip,
 		"Text",
 		"New message",
-		UDim2.new(1, -60, 1, -16),
-		UDim2.fromOffset(52, 8),
+		UDim2.new(1, -84, 1, -20),
+		UDim2.fromOffset(74, 10),
 		Style.TEXT,
 		Style.BODY
 	)

@@ -15,15 +15,22 @@ local Style = require(script.Parent.Style)
 
 local DecksUI = {}
 
-local BUTTON = 96
+-- Design px (Style.canvas). The DJ set's corners follow 09-dj-set.png and 10-dj-set-phone.png (reference px x2).
+local BUTTON = 144
 local BUTTON_SHADOW = 5 -- room under the main button for its shadow
 local RING_GROWTH = 0.5 -- the ring is this many button sizes bigger per beat before the drop
-local BAR_WIDTH = 260
-local BOTTOM_WIDTH = 360
-local SIDE_BUTTON = 96 -- the Tracks and Leave buttons' width
-local SIDE_HIGH = 72 -- px from the bottom of the screen's bottom frame to the top of the side buttons
-local ROUND = 56 -- the DJ set's round Tracks and Leave buttons
-local ROUND_CAPTION = UiKit.MIN_TEXT -- the word above each; 12 on a phone width (set in build)
+local BAR_WIDTH = 390
+local BOTTOM_WIDTH = 560
+local SIDE_BUTTON = 144 -- the Tracks and Leave buttons' width
+local SIDE_HEIGHT = 66
+local SIDE_HIGH = 108 -- from the bottom of the screen's bottom frame to the top of the side buttons
+local BOTTOM_GAP = 10
+local ROUND = 64 -- the DJ set's round Tracks and Leave buttons
+local ROUND_CAPTION = UiKit.MIN_TEXT -- the word above each
+local CORNER_SIDE = 52 -- the round buttons' gap to the canvas's sides (09-dj-set.png)
+local CORNER_BOTTOM = 50 -- and to its bottom
+local PHONE_CORNERS_TOP = 84 -- on a phone they sit side by side under the tips (10-dj-set-phone.png)
+local PHONE_LEAVE_LEFT = 100
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type View = {
@@ -60,22 +67,19 @@ local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
 
 function DecksUI.build(handlers: Handlers)
-	local camera = workspace.CurrentCamera
-	if camera and camera.ViewportSize.X < 800 then
-		ROUND_CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
-	end
 	local accent = Style.accent()
 	gui = Style.screen("Decks")
 	gui.Enabled = false
 	gui.DisplayOrder = 5
+	local canvas = Style.canvas(gui)
 
 	bottom = Instance.new("Frame")
 	bottom.Name = "Bottom"
 	bottom.AnchorPoint = Vector2.new(0.5, 1)
-	bottom.Position = UDim2.new(0.5, 0, 1, -6)
-	bottom.Size = UDim2.fromOffset(BOTTOM_WIDTH, BUTTON + 60)
+	bottom.Position = UDim2.new(0.5, 0, 1, -BOTTOM_GAP)
+	bottom.Size = UDim2.fromOffset(BOTTOM_WIDTH, BUTTON + 90)
 	bottom.BackgroundTransparency = 1
-	bottom.Parent = gui
+	bottom.Parent = canvas
 
 	-- The track: title, bar and drop marks
 	local side = (BOTTOM_WIDTH - BAR_WIDTH) / 2
@@ -83,19 +87,19 @@ function DecksUI.build(handlers: Handlers)
 		bottom,
 		"NextDrop",
 		"",
-		UDim2.fromOffset(BAR_WIDTH, 16),
+		UDim2.fromOffset(BAR_WIDTH, 24),
 		UDim2.fromOffset(side, 0),
 		Style.MUTED,
 		Style.BODY
 	)
-	title = Style.label(bottom, "Title", "", UDim2.fromOffset(BAR_WIDTH, 20), UDim2.fromOffset(side, 18))
+	title = Style.label(bottom, "Title", "", UDim2.fromOffset(BAR_WIDTH, 30), UDim2.fromOffset(side, 28))
 	Style.overGame(nextDrop)
 	Style.overGame(title)
 	bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
-	bar.Position = UDim2.new(0.5, 0, 0, 46)
-	bar.Size = UDim2.fromOffset(BAR_WIDTH, 6)
+	bar.Position = UDim2.new(0.5, 0, 0, 68)
+	bar.Size = UDim2.fromOffset(BAR_WIDTH, 10)
 	bar.BackgroundColor3 = Style.PANEL
 	bar.BackgroundTransparency = 0.2
 	bar.BorderSizePixel = 0
@@ -142,20 +146,26 @@ function DecksUI.build(handlers: Handlers)
 	Style.corner(ring, UDim.new(0.5, 0))
 	ringStroke = Style.follow(Style.stroke(ring, accent), "Color")
 
-	gradeLabel = Style.label(bottom, "Grade", "", UDim2.fromOffset(240, 40), UDim2.new(0.5, -120, 0, 64), Style.GOLD)
+	gradeLabel = Style.label(bottom, "Grade", "", UDim2.fromOffset(360, 60), UDim2.new(0.5, -180, 0, 96), Style.GOLD)
 	gradeLabel.TextTransparency = 1
 	gradeLabel.TextStrokeTransparency = 1
 
 	-- Side buttons
-	tracksButton =
-		Style.button(bottom, "Tracks", "Tracks", UDim2.fromOffset(SIDE_BUTTON, 44), UDim2.new(0, 0, 1, -SIDE_HIGH))
+	tracksButton = Style.button(
+		bottom,
+		"Tracks",
+		"TRACKS",
+		UDim2.fromOffset(SIDE_BUTTON, SIDE_HEIGHT),
+		UDim2.new(0, 0, 1, -SIDE_HIGH)
+	)
 	tracksButton.Activated:Connect(handlers.tracks)
 	leaveButton = Style.button(
 		bottom,
 		"Leave",
-		"Leave",
-		UDim2.fromOffset(SIDE_BUTTON, 44),
-		UDim2.new(1, -SIDE_BUTTON, 1, -SIDE_HIGH)
+		"LEAVE",
+		UDim2.fromOffset(SIDE_BUTTON, SIDE_HEIGHT),
+		UDim2.new(1, -SIDE_BUTTON, 1, -SIDE_HIGH),
+		"danger"
 	)
 	leaveButton.Activated:Connect(handlers.leave)
 
@@ -164,16 +174,16 @@ function DecksUI.build(handlers: Handlers)
 	corners = Instance.new("Frame")
 	corners.Name = "Corners"
 	corners.AnchorPoint = Vector2.new(0.5, 1)
-	corners.Position = UDim2.new(0.5, 0, 1, -6)
-	corners.Size = UDim2.new(1, -16, 0, ROUND + BUTTON_SHADOW + ROUND_CAPTION + 10)
+	corners.Position = UDim2.new(0.5, 0, 1, -CORNER_BOTTOM)
+	corners.Size = UDim2.new(1, -2 * CORNER_SIDE, 0, ROUND + ROUND_CAPTION + 14)
 	corners.BackgroundTransparency = 1
 	corners.Visible = false
 	Style.hold(corners, true)
-	corners.Parent = gui
+	corners.Parent = canvas
+	local captions: { TextLabel } = {}
+	local rounds: { TextButton } = {}
 	local function corner(name: string, word: string, icon: string, fallback: string, kind: Style.Kind, left: boolean)
-		local x = if left
-			then UDim2.new(0, 0, 1, -(ROUND + BUTTON_SHADOW))
-			else UDim2.new(1, -ROUND, 1, -(ROUND + BUTTON_SHADOW))
+		local x = if left then UDim2.new(0, 0, 1, -ROUND) else UDim2.new(1, -ROUND, 1, -ROUND)
 		local button = Style.roundButton(corners, name, icon, ROUND, x, kind)
 		if ((UiKit.ICONS :: { [string]: string })[icon] or "") == "" then
 			button.Text = fallback
@@ -193,10 +203,32 @@ function DecksUI.build(handlers: Handlers)
 		small.TextScaled = false
 		small.TextSize = ROUND_CAPTION
 		small.TextXAlignment = Enum.TextXAlignment.Center
+		table.insert(captions, small)
+		table.insert(rounds, button)
 		return button
 	end
 	corner("TracksRound", "TRACKS", "music", "♪", "neutral", true).Activated:Connect(handlers.tracks)
 	corner("LeaveRound", "LEAVE", "x", "X", "danger", false).Activated:Connect(handlers.leave)
+	-- On a phone the two sit side by side at the top left, under the tips, without their words (10-dj-set-phone.png).
+	Style.onResize(function()
+		local phone = Style.isPhone()
+		for _, small in captions do
+			small.Visible = not phone
+		end
+		if phone then
+			corners.AnchorPoint = Vector2.new(0, 0)
+			corners.Position = UDim2.fromOffset(UiKit.EDGE, PHONE_CORNERS_TOP)
+			corners.Size = UDim2.fromOffset(PHONE_LEAVE_LEFT + ROUND, ROUND)
+			rounds[1].Position = UDim2.fromOffset(0, 0)
+			rounds[2].Position = UDim2.fromOffset(PHONE_LEAVE_LEFT - UiKit.EDGE, 0)
+		else
+			corners.AnchorPoint = Vector2.new(0.5, 1)
+			corners.Position = UDim2.new(0.5, 0, 1, -CORNER_BOTTOM)
+			corners.Size = UDim2.new(1, -2 * CORNER_SIDE, 0, ROUND + ROUND_CAPTION + 14)
+			rounds[1].Position = UDim2.new(0, 0, 1, -ROUND)
+			rounds[2].Position = UDim2.new(1, -ROUND, 1, -ROUND)
+		end
+	end)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
@@ -280,11 +312,11 @@ function DecksUI.grade(grade: string)
 	end
 	gradeLabel.Text = text
 	gradeLabel.TextColor3 = GRADE_COLOUR[grade]
-	gradeLabel.Position = UDim2.new(0.5, -120, 0, 64)
+	gradeLabel.Position = UDim2.new(0.5, -180, 0, 96)
 	gradeLabel.TextTransparency = 0
 	gradeLabel.TextStrokeTransparency = 0.4
 	TweenService:Create(gradeLabel, POP, {
-		Position = UDim2.new(0.5, -120, 0, 24),
+		Position = UDim2.new(0.5, -180, 0, 36),
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	}):Play()

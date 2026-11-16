@@ -23,10 +23,15 @@ local Hud = {}
 local FLOAT = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local REFRESH = 0.1 -- seconds between boost timer updates
 
-local COUNTER_WIDTH = 260 -- the money counter (coin and pill)
-local BADGE = 56 -- the floor badge
-local NOTICE_WIDTH = 400
-local MONEY_SCALE = 0.8 -- the money group is drawn at this scale, top at y=1 (counter ends at y=71)
+-- Design px (Style.canvas; 01-hud.png and 11-hud-phone.png, reference px x2, measured from under the top bar).
+local MONEY_TOP = 12 -- the coin's top
+local PHONE_MONEY_LEFT = 110 -- on a phone the money sits right of the gear, not centred (11-hud-phone.png)
+local SET_MONEY_RIGHT = 52 -- during a DJ set the money sits top right (09-dj-set.png)
+local SET_MONEY_TOP = 24
+local BADGE_GAP = 16
+local TOAST_TOP = 14 -- the toast, top right
+local PHONE_TOAST_TOP = 108 -- on a phone, under the money
+local TOAST_SECONDS = 3
 
 local NOTICE_TITLES: { [string]: string } = {
 	speaker = "Speaker blown!",
@@ -45,6 +50,7 @@ local MISSED: { [string]: string } = {
 }
 
 local gui: ScreenGui
+local canvas: Frame
 local floating = 0 -- floats on screen right now, so new ones stack under them
 -- While the owner plays a DJ set the star DJ line and the event banner stay hidden: on a phone they would sit
 -- over the lanes (Hud.setHidden).
@@ -55,6 +61,10 @@ local noticeActive = false
 local moneyFrame: Frame? = nil
 local guestsLabel: TextLabel? = nil
 local badgeFrame: Frame? = nil
+local toastPanel: Frame? = nil
+local toastTitle: TextLabel? = nil
+local toastDetail: TextLabel? = nil
+local toastToken = 0
 
 local function number(value: unknown): number
 	return if typeof(value) == "number" then value else 0
@@ -62,9 +72,9 @@ end
 
 -- Floating text that rises from `position` and fades out. Several at once stack.
 function Hud.float(text: string, colour: Color3, position: UDim2?)
-	local start = (position or UDim2.new(0.5, -100, 0, 96)) + UDim2.fromOffset(0, floating * 30)
+	local start = (position or UDim2.new(0.5, -200, 0, 150)) + UDim2.fromOffset(0, floating * 44)
 	floating += 1
-	local popup = Style.label(gui, "Float", text, UDim2.fromOffset(200, 32), start, colour)
+	local popup = Style.label(canvas, "Float", text, UDim2.fromOffset(400, 40), start, colour)
 	popup.TextStrokeTransparency = 0.5
 	local tween = TweenService:Create(popup, FLOAT, {
 		Position = popup.Position - UDim2.fromOffset(0, 40),
@@ -94,23 +104,10 @@ function Hud.setHidden(hide: boolean)
 		notice.Visible = noticeActive and not hide
 	end
 	-- The money counter moves to the top right (the DJ set's strip uses the middle and the left), without the
-	-- guests line and the floor badge; on a phone width it shrinks to leave room for the countdown.
-	local money = moneyFrame
-	if money then
-		local camera = workspace.CurrentCamera
-		local phone = camera ~= nil and camera.ViewportSize.X < 800
-		money.AnchorPoint = if hide then Vector2.new(1, 0) else Vector2.new(0.5, 0)
-		money.Position = if hide then UDim2.new(1, -16, 0, 1) else UDim2.new(0.5, 0, 0, 1)
-		money.Size = UDim2.fromOffset(
-			if hide then COUNTER_WIDTH else COUNTER_WIDTH + BADGE + 12,
-			if hide then UiKit.COIN_SIZE else UiKit.COIN_SIZE + 24
-		)
-		local scale = money:FindFirstChildOfClass("UIScale")
-		if not scale then
-			scale = Instance.new("UIScale")
-			scale.Parent = money
-		end
-		(scale :: UIScale).Scale = if hide and phone then 0.7 else MONEY_SCALE
+	-- guests line and the floor badge.
+	Hud.place()
+	if toastPanel and hide then
+		toastPanel.Visible = false
 	end
 	if guestsLabel then
 		guestsLabel.Visible = not hide
@@ -125,36 +122,89 @@ function Hud.gui(): ScreenGui
 	return gui
 end
 
+-- Puts the money and the toast where the screen and the moment want them: centred at the top, right of the gear
+-- on a phone, top right during a DJ set.
+function Hud.place()
+	local money = moneyFrame
+	if not money then
+		return
+	end
+	local phone = Style.isPhone()
+	if held then
+		money.AnchorPoint = Vector2.new(1, 0)
+		money.Position = UDim2.new(1, -SET_MONEY_RIGHT, 0, SET_MONEY_TOP)
+	elseif phone then
+		money.AnchorPoint = Vector2.new(0, 0)
+		money.Position = UDim2.fromOffset(PHONE_MONEY_LEFT, MONEY_TOP)
+	else
+		money.AnchorPoint = Vector2.new(0.5, 0)
+		money.Position = UDim2.new(0.5, 0, 0, MONEY_TOP)
+	end
+	local top = if phone then PHONE_TOAST_TOP else TOAST_TOP
+	for _, panel in { toastPanel, noticePanel } do
+		if panel then
+			panel.Position = UDim2.new(1, -UiKit.EDGE, 0, top)
+		end
+	end
+end
+
+-- The kit toast at the top right for a few seconds (01-hud.png "Upgrade bought!"): a green check, a bold line and
+-- a detail line.
+function Hud.toast(title: string, detail: string)
+	local toast, line, info = toastPanel, toastTitle, toastDetail
+	if not toast or not line or not info then
+		return
+	end
+	line.Text = title
+	info.Text = detail
+	toast.Visible = not held and not noticeActive
+	toastToken += 1
+	local mine = toastToken
+	task.delay(TOAST_SECONDS, function()
+		if toastToken == mine then
+			toast.Visible = false
+		end
+	end)
+end
+
 function Hud.start()
 	local player = Players.LocalPlayer
 
 	gui = Style.screen("Hud")
+	canvas = Style.canvas(gui)
 
 	-- The money stays on screen all the time, so it has no panel of its own: the kit's money counter (a coin
-	-- on a slim pill) and the floor badge beside it.
+	-- on a slim pill) and the floor badge beside it, one row that hugs them.
 	local money = Instance.new("Frame")
 	money.Name = "Money"
 	money.AnchorPoint = Vector2.new(0.5, 0)
-	money.Position = UDim2.new(0.5, 0, 0, 1)
-	money.Size = UDim2.fromOffset(COUNTER_WIDTH + BADGE + 12, UiKit.COIN_SIZE + 24)
+	money.Position = UDim2.new(0.5, 0, 0, MONEY_TOP)
+	money.Size = UDim2.fromOffset(0, UiKit.COIN_SIZE)
+	money.AutomaticSize = Enum.AutomaticSize.X
 	money.BackgroundTransparency = 1
-	money.Parent = gui
+	money.Parent = canvas
 	moneyFrame = money
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, BADGE_GAP)
+	row.Parent = money
 	local counter, cash, income = Style.moneyCounter(money, "Counter")
-	counter.Size = UDim2.fromOffset(COUNTER_WIDTH, UiKit.COIN_SIZE)
+	counter.LayoutOrder = 1
 	-- The floor the player's tower is on (the plot's "Floor" attribute, World/PlotView); hidden until known.
-	local badge, badgeNumber = Style.floorBadge(money, "Floor", "1", BADGE)
-	badge.Position = UDim2.fromOffset(COUNTER_WIDTH + 12, 16)
+	local badge, badgeNumber = Style.floorBadge(money, "Floor", "1", UiKit.BADGE_SIZE)
+	badge.LayoutOrder = 2
 	badge.Visible = false
 	badgeFrame = badge
-	-- Under the pill: the guests in the room and how many it holds (Services/Door), so buying equipment
-	-- shows it makes room.
+	-- Under the coin: the guests in the room and how many it holds (Services/Door), so buying equipment shows it
+	-- makes room. Not in the reference; it is the game's own line.
 	local guests = Style.label(
-		money,
+		counter,
 		"Guests",
 		"",
-		UDim2.fromOffset(COUNTER_WIDTH - UiKit.COIN_SIZE / 2, 22),
-		UDim2.fromOffset(UiKit.COIN_SIZE / 2 + 16, UiKit.COIN_SIZE + 1),
+		UDim2.fromOffset(240, 22),
+		UDim2.fromOffset(UiKit.COIN_SIZE / 2 + 20, UiKit.COIN_SIZE + 2),
 		Style.TEXT,
 		Style.BODY
 	)
@@ -174,10 +224,7 @@ function Hud.start()
 
 	-- A star DJ's set (it takes the boost's place: the two never stack).
 	local starSet =
-		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 40), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
-	local starLimit = Instance.new("UISizeConstraint")
-	starLimit.MaxSize = Vector2.new(320, 40)
-	starLimit.Parent = starSet
+		Style.panel(canvas, "StarSet", UDim2.fromOffset(440, 52), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
 	local starStroke = Style.outline(starSet, Style.GOLD)
 	starSet.Visible = false
 	starSetPanel = starSet
@@ -187,7 +234,8 @@ function Hud.start()
 	local noticeEndsAt: number? = nil
 
 	-- The hype and how long it has left.
-	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(190, 40), UDim2.new(0.5, 0, 0, 96), Vector2.new(0.5, 0))
+	local boost =
+		Style.panel(canvas, "Boost", UDim2.fromOffset(260, 52), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
 	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -24, 1, -12), UDim2.fromOffset(12, 6), Style.GOLD)
@@ -238,29 +286,31 @@ function Hud.start()
 
 	-- A banner while an event needs the player, with how long is left for the VIP and the photographer.
 	-- A kit toast: the heading on top, the instruction and the seconds left under it.
-	local notice, noticeTitle, detail = Style.toast(gui, "Notice", "", "")
-	notice.Size = UDim2.fromOffset(NOTICE_WIDTH, 72)
-	notice.Position = UDim2.new(0.5, 0, 0, 184)
-	notice.AnchorPoint = Vector2.new(0.5, 0)
-	local noticeFit = Instance.new("UISizeConstraint")
-	noticeFit.MaxSize = Vector2.new(NOTICE_WIDTH, 72)
-	noticeFit.Parent = notice
+	local notice, noticeTitle, detail = Style.toast(canvas, "Notice", "", "")
+	notice.AnchorPoint = Vector2.new(1, 0)
 	Style.outline(notice, Style.WARN)
 	noticeTitle.TextColor3 = Style.WARN
-	local disc = notice:FindFirstChild("Coin")
-	if disc and disc:IsA("Frame") then
-		-- A warning, not a tick: orange disc with an exclamation mark.
-		disc.BackgroundColor3 = Style.WARN
+	local disc = notice:FindFirstChild("Check") :: Frame?
+	if disc then
+		-- A warning, not a tick: an orange disc with an exclamation mark.
+		Style.tile(disc, "main")
+		local tick = disc:FindFirstChild("Icon")
+		if tick then
+			tick:Destroy()
+		end
 		local mark = Style.label(disc, "Mark", "!", UDim2.fromScale(0.6, 0.7), UDim2.fromScale(0.2, 0.15), Style.TEXT)
 		mark.ZIndex = 2
 	end
-	local tick = notice:FindFirstChild("Check")
-	if tick then
-		tick:Destroy()
-	end
 	notice.Visible = false
 	noticePanel = notice
+
+	-- The toast for a purchase (Hud.toast), in the same spot.
+	local toast, toastLine, toastInfo = Style.toast(canvas, "Toast", "", "")
+	toast.AnchorPoint = Vector2.new(1, 0)
+	toast.Visible = false
+	toastPanel, toastTitle, toastDetail = toast, toastLine, toastInfo
 	Hud.setHidden(held)
+	Style.onResize(Hud.place)
 	noticeText = detail
 	noticeText.TextWrapped = false
 	Remotes.event("EventNotice").OnClientEvent
@@ -275,6 +325,7 @@ function Hud.start()
 				noticeEndsAt = if typeof(seconds) == "number" and seconds > 0 then os.clock() + seconds else nil
 				noticeActive = true
 				notice.Visible = not held
+				toast.Visible = false
 				Sfx.play(if kind == "speaker" then "speakerBlow" elseif kind == "vip" then "vip" else "notice")
 				return
 			end

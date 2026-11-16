@@ -8,18 +8,21 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Format = require(ReplicatedStorage.Shared.Util.Format)
 local GoalCheck = require(ReplicatedStorage.Shared.Economy.GoalCheck)
 local GoalsConfig = require(ReplicatedStorage.Shared.Config.Goals)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local Style = require(script.Parent.Style)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
 local GoalTracker = {}
 
-local PORTRAIT = 48 -- px, the round host portrait
-local MAX_WIDTH = 300
+-- Design px (Style.canvas; 01-hud.png: the portrait under the gear, NEXT GOAL in gold, the goal in white).
+local PORTRAIT = 72 -- the round host portrait
+local TOP = 104 -- under the settings gear (it ends at 80)
+local TEXT_LEFT = 88 -- from the portrait's left edge
+local WIDTH = 520
 local FADE_AFTER = 8 -- seconds the "all done" tracker stays before fading
 
 local player = Players.LocalPlayer
@@ -79,7 +82,7 @@ end
 
 -- Builds the tracker for a location's host: the portrait and the first goal that isn't done yet, with its
 -- count and reward. It has no panel, being always on screen. Returns its holder and how to refresh it.
-local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
+local function build(gui: GuiObject, locationId: string): (Frame?, () -> ())
 	local host = GoalsConfig[locationId]
 	if not host then
 		return nil, function() end
@@ -87,38 +90,34 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Tracker"
-	panel.Size = UDim2.new(0.22, 0, 0, PORTRAIT + 24)
-	panel.Position = UDim2.fromOffset(12, 80) -- the settings button ends at y 64; keep clear of it
+	panel.Size = UDim2.fromOffset(WIDTH, PORTRAIT)
+	panel.Position = UDim2.fromOffset(UiKit.EDGE, TOP)
 	panel.BackgroundTransparency = 1
 	panel.Parent = gui
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(MAX_WIDTH, math.huge)
-	limit.Parent = panel
 	Style.portrait(panel, PORTRAIT, UDim2.fromOffset(0, 0), host.colour, string.sub(host.name, 1, 1))
-	local textLeft = PORTRAIT + 8
 	local header = Style.label(
 		panel,
 		"Header",
 		"NEXT GOAL",
-		UDim2.new(1, -textLeft, 0, 16),
-		UDim2.fromOffset(textLeft, 0),
+		UDim2.new(1, -TEXT_LEFT, 0, 20),
+		UDim2.fromOffset(TEXT_LEFT, 8),
 		Style.GOLD,
-		Style.BODY
+		Style.BODY_BOLD
 	)
 	header.TextScaled = false
-	header.TextSize = 14
+	header.TextSize = UiKit.MIN_TEXT
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	local goalText = Style.label(
 		panel,
 		"Goal",
 		"",
-		UDim2.new(1, -textLeft, 0, 51),
-		UDim2.fromOffset(textLeft, 21),
+		UDim2.new(1, -TEXT_LEFT, 0, 60),
+		UDim2.fromOffset(TEXT_LEFT, 30),
 		Style.TEXT,
-		Style.BODY
+		Style.BODY_BOLD
 	)
 	goalText.TextScaled = false
-	goalText.TextSize = 14
+	goalText.TextSize = UiKit.TITLE_SIZE
 	goalText.TextWrapped = true
 	goalText.TextXAlignment = Enum.TextXAlignment.Left
 	goalText.TextYAlignment = Enum.TextYAlignment.Top
@@ -136,10 +135,11 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 		if pending then
 			local needed = GoalCheck.needed(pending)
 			local count = if needed > 1
-				then string.format("  %d/%d", GoalCheck.count(pending, progress, owned), needed)
+				then string.format(" %d/%d", GoalCheck.count(pending, progress, owned), needed)
 				else ""
 			header.Text = "NEXT GOAL"
-			goalText.Text = string.format("%s%s  (%s)", pending.text, count, Format.money(pending.reward))
+			-- The goal and its count, as in the reference ("Hire a Bouncer 1/3"); the reward shows when it's paid.
+			goalText.Text = pending.text .. count
 			goalText.TextColor3 = Style.TEXT
 			return
 		end
@@ -173,6 +173,7 @@ function GoalTracker.start()
 	local gui = Style.screen("Goals")
 	gui.DisplayOrder = 3
 	goalsGui = gui
+	local canvas = Style.canvas(gui)
 	GoalTracker.setHidden(hidden)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -186,7 +187,7 @@ function GoalTracker.start()
 		end
 		local locationId = plot:GetAttribute("LocationId")
 		if typeof(locationId) == "string" then
-			panel, refresh = build(gui, locationId)
+			panel, refresh = build(canvas, locationId)
 		end
 	end
 	plot:GetAttributeChangedSignal("LocationId"):Connect(rebuild)

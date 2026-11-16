@@ -21,10 +21,24 @@ UiKit.SHADOW_TRANSPARENCY = 0.25 -- #120F2B at 75%
 UiKit.TEXT_OUTLINE = 2
 UiKit.TEXT_DROP = 2 -- hard drop under the letters
 
+-- Design pixels. Every size below is in px of a 1920x1080 screen: the reference pictures in docs/concept/ui-v2/ are
+-- 960x540, so a reference px is 2 design px. Style.canvas scales the design to the real screen (by its height), and
+-- never below PHONE_SCALE, where a phone gets its own arrangement (11-hud-phone.png, 10-dj-set-phone.png).
+UiKit.DESIGN_HEIGHT = 1080
+UiKit.PHONE_SCALE = 0.68 -- 11-hud-phone.png: the gear, the toast and the shop button are drawn at about 0.68
+UiKit.PHONE_WIDTH = 1300 -- a canvas narrower than this (design px) is a phone: the HUD moves to its phone layout
+UiKit.EDGE = 22 -- design px from the screen's edges to the HUD (01-hud.png: 11 reference px)
+UiKit.PANEL_FIT_MARGIN = 24 -- design px a panel keeps from the canvas edges when it has to shrink to fit
+-- Where the DJ set's right column (now playing, BPM, COMBO; UI/SetUI) ends, so the dialogue's chip goes under it.
+UiKit.SET_COLUMN_BOTTOM = 684
+UiKit.SET_COLUMN_BOTTOM_PHONE = 365
+
 UiKit.PANEL_RADIUS = 24
 UiKit.PANEL_SHADOW = 8
+UiKit.PANEL_PAD = 40 -- rows and controls start this far in from a panel's sides (02-shop-upgrades.png: 20 ref px)
 UiKit.BUTTON_RADIUS = 20
 UiKit.BUTTON_HEIGHT = 68
+UiKit.BUTTON_TEXT = 26 -- the word on a row button (BUY, HIRE, BOOK)
 UiKit.BUTTON_SHADOW = 5
 UiKit.BUTTON_LIP = 7 -- darker bottom lip, px
 UiKit.PRESS = 4 -- px a pressed button's content sinks (3-4)
@@ -32,13 +46,27 @@ UiKit.PRESSED_SHADOW = 1
 UiKit.SELECT_RING = 5 -- white ring around a gamepad-selected button
 UiKit.ROW_RADIUS = 20
 UiKit.ROW_SHADOW = 5
-UiKit.THUMB = 80 -- list row thumbnail tile
-UiKit.CLOSE_SIZE = 64
-UiKit.PLAQUE_HEIGHT = 52
-UiKit.TAB_HEIGHT = 56
+UiKit.ROW_HEIGHT = 100 -- a list row (02-shop-upgrades.png: 50 ref px)
+UiKit.ROW_GAP = 8
+UiKit.THUMB = 76 -- list row thumbnail tile
+UiKit.THUMB_RADIUS = 16
+UiKit.ROW_TEXT_LEFT = 112 -- where a row's name starts
+UiKit.ROW_BUTTON_WIDTH = 120 -- BUY, HIRE
+UiKit.ROW_RIGHT = 18 -- the button's gap to the row's right edge
+UiKit.PRICE_WIDTH = 156
+UiKit.PRICE_HEIGHT = 48
+UiKit.PRICE_GAP = 20 -- between the price pill and the button
+UiKit.ROW_TITLE_SIZE = 24 -- a row's name, Montserrat Bold
+UiKit.CLOSE_SIZE = 68
+UiKit.CLOSE_INSET = 8 -- the close button's centre sits this far in from the panel's top right corner
+UiKit.PLAQUE_HEIGHT = 64
+UiKit.PLAQUE_TEXT = 32
+UiKit.TAB_HEIGHT = 60
+UiKit.TAB_TEXT = 20
 UiKit.COIN_SIZE = 88
-UiKit.BADGE_SIZE = 96
-UiKit.MIN_BUTTON = 44 -- thumb size on a phone
+UiKit.BADGE_SIZE = 72 -- the floor badge beside the money (01-hud.png: 36 ref px)
+UiKit.GEAR_SIZE = 68
+UiKit.MIN_BUTTON = 44 -- thumb size on a phone (real px)
 UiKit.MIN_TEXT_PHONE = 12
 UiKit.MIN_TEXT = 16
 UiKit.TOP_BAR = 60 -- px the top of the screen stays free (Roblox top bar)
@@ -62,6 +90,36 @@ UiKit.PAINT = {
 	cancel = pair(rgb(255, 128, 128), rgb(239, 59, 59)),
 	disabled = pair(rgb(179, 181, 196), rgb(124, 127, 147)),
 	well = pair(rgb(18, 15, 43), rgb(18, 15, 43)),
+	gold = pair(rgb(255, 214, 90), rgb(255, 159, 67)), -- the yellow thumbnail tile and the host's badge
+}
+-- Thumbnail tiles in a list take these paints in turn (02-shop-upgrades.png: violet, pink, blue, purple, yellow).
+UiKit.TILE_PAINTS = { "special", "main", "confirm", "special", "gold" }
+-- The icon and tile paint of a shop row, by the item's room-kit slot (Config/Items) and by staff role
+-- (02-shop-upgrades.png: lights sparkle on violet, dance floor star on pink, mixer headphones, neon bolt on yellow;
+-- 03-shop-staff.png: bouncer, cashier, technician, bartender, host).
+UiKit.SLOT_LOOK = {
+	booth = { icon = "headphones", paint = "main" },
+	speakers = { icon = "music", paint = "confirm" },
+	lounge = { icon = "person", paint = "confirm" },
+	lights = { icon = "sparkle", paint = "special" },
+	gear = { icon = "headphones", paint = "special" },
+	dancefloor = { icon = "star", paint = "main" },
+	counter = { icon = "ticket", paint = "buy" },
+	neon = { icon = "bolt", paint = "gold" },
+	board = { icon = "star", paint = "confirm" },
+	disco = { icon = "sparkle", paint = "confirm" },
+	sparks = { icon = "sparkle", paint = "gold" },
+	register = { icon = "ticket", paint = "buy" },
+	popper = { icon = "sparkle", paint = "main" },
+	fireworks = { icon = "sparkle", paint = "cancel" },
+	co2 = { icon = "sparkle", paint = "confirm" },
+}
+UiKit.STAFF_LOOK = {
+	bouncer = { icon = "person", paint = "special" },
+	cashier = { icon = "ticket", paint = "buy" },
+	technician = { icon = "gear", paint = "confirm" },
+	bartender = { icon = "person", paint = "cancel" },
+	host = { icon = "person", paint = "gold" },
 }
 UiKit.HORIZONTAL = { main = true, plaque = true, tabOn = true }
 UiKit.PLAQUE = pair(rgb(255, 45, 122), rgb(255, 159, 67))
@@ -84,7 +142,8 @@ UiKit.BODY_FONT_NAME = "Montserrat"
 UiKit.BODY_FONT_FALLBACK = Enum.Font.BuilderSansMedium
 UiKit.TITLE_SIZE = 24
 UiKit.DETAIL_SIZE = 18
-UiKit.MONEY_SIZE = 36
+UiKit.MONEY_SIZE = 32 -- the cash on the money counter (01-hud.png: 16 ref px)
+UiKit.INCOME_SIZE = 16
 
 -- Generated icons (PNG, white on transparent, the coin in gold). Empty until uploaded: Style then draws a
 -- text fallback where there is one. Set by tools/icons (asset ids come from the upload, never guessed).

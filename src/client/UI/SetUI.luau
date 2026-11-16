@@ -42,13 +42,17 @@ export type Result = {
 	hypeSeconds: number, -- how long it lasts
 }
 
+-- Design px (Style.canvas), from 09-dj-set.png (reference px x2, measured from under the top bar); a phone takes the
+-- numbers of 10-dj-set-phone.png instead (`usePhone`, in build).
 local LANES = 4
-local SPACING = 92 -- between pad centres, and between the lane lines at the hit line
-local PAD_WIDTH = 80 -- the pad tap area
-local PAD_HEIGHT = 72 -- at least 64 px on the small phone (the plan)
-local HEX = 62 -- a pad hexagon, flat side to flat side
-local HIT_FROM_BOTTOM = PAD_HEIGHT / 2 + 8 -- the hit line, from the bottom of the stage
-local BOARD_WIDTH = 480 -- the stage: wide enough for the lane lines run down to its bottom edge
+local SPACING = 200 -- between pad centres, and between the lane lines at the hit line
+local PAD_WIDTH = 170 -- the pad tap area
+local PAD_HEIGHT = 150
+local HEX = 104 -- a pad hexagon, flat side to flat side
+local STAGE_TOP = 110 -- the vanishing point, where the lanes meet
+local STAGE_BOTTOM = 72 -- the lanes end this far above the canvas's bottom edge
+local HIT_FROM_BOTTOM = 110 -- the hit line, from the bottom of the stage
+local BOARD_WIDTH = 1000 -- the stage: wide enough for the lane lines run down to its bottom edge
 SetUI.LANES_WIDTH = 3 * SPACING + PAD_WIDTH -- the pad row
 SetUI.STAGE_WIDTH = BOARD_WIDTH
 -- What the stage's height was reserved for before perspective (a pad row and a gap under the lanes). The fall time
@@ -56,23 +60,21 @@ SetUI.STAGE_WIDTH = BOARD_WIDTH
 local FALL_RESERVE = 79 -- what the stage height was reduced by before the stage grew (pad row, shadow, gap)
 local FALL_SCREEN_SHARE = 0.58 -- the stage height the fall time is still worked out from, as a share of the screen
 local FALL_MAX_STAGE = 520 -- and its cap
-local STAGE_HEIGHT = 0.7 -- of the screen (0.62 on a phone width, to stay clear of the right column)
-local MAX_STAGE_HEIGHT = 640
 local FALL_PIXELS_PER_SECOND = 420 -- the fastest a note falls
 local MIN_LOOKAHEAD = 0.9 -- seconds a note is on screen at least: on a short phone screen notes fall slower
 local MAX_LOOKAHEAD = 1.6 -- and at most
 local POOL = 24 -- note frames; a dense peak shows about 10 at once
-local NOTE_WIDTH = 68 -- px on the hit line
-local NOTE_HEIGHT = 18
-local DROP_WIDTH = 88
-local DROP_HEIGHT = 28
+local NOTE_WIDTH = 120 -- on the hit line
+local NOTE_HEIGHT = 32
+local DROP_WIDTH = 150
+local DROP_HEIGHT = 44
 local MIN_SCALE = 0.04 -- a note far up the lanes is never smaller than this
-local LINE_WIDTH = 4 -- the lane line core; glow lines around it are wider
+local LINE_WIDTH = 6 -- the lane line core; glow lines around it are wider
 -- The long bar is one straight neon line along its lane's centre: two glow frames and the bright core, widest first.
 -- `lit` is how much of the pad-down brightness each layer keeps (transparency = 1 - brightness * lit).
-local HOLD_LAYERS = { { width = 28, lit = 0.3 }, { width = 18, lit = 0.55 }, { width = 10, lit = 1 } }
+local HOLD_LAYERS = { { width = 56, lit = 0.3 }, { width = 34, lit = 0.55 }, { width = 18, lit = 1 } }
 local GRADE_SECONDS = 0.6 -- a grade rises and fades this long
-local GRADE_RISE = 36 -- px
+local GRADE_RISE = 50
 local GRADE_POP = 0.12 -- seconds the grade takes to settle from its pop
 local GRADE_POP_SCALE = 0.35
 local TIP_WINDOW = 0.35 -- seconds after a grade in which the tips total's step is shown as its "+$"
@@ -81,17 +83,43 @@ local POP_SECONDS = 0.35 -- the multiplier pop
 local POP_SCALE = 0.45 -- how much bigger the multiplier gets when it steps up
 local RESULT_SECONDS = 6
 local NOTICE_SECONDS = 2
-local STAR_SIZE = 46
+local STAR_SIZE = 72
 local HOLD_IDLE = 0.65 -- the long bar's transparency while the pad is up
 local HOLD_HELD = 0.1 -- and while it is down
 local HELD_PAD = 0.5 -- the held pad's own glow
 local HYPE_SEGMENTS = 12
 local DROP_SEGMENTS = 4
-local DIAL = 84
-local DIAL_RING = 5
-local CAPTION = UiKit.MIN_TEXT -- small captions: 16 px, or 12 on a phone width (set in build)
-local PHONE = false -- a phone width (set in build): smaller dials, a tighter right column
-local NOW_PLAYING_HEIGHT = 60
+local DIAL = 160
+local DIAL_RING = 10
+local CAPTION = UiKit.MIN_TEXT -- small captions
+local NOW_PLAYING_WIDTH = 244
+local NOW_PLAYING_HEIGHT = 68
+local COLUMN_RIGHT = 52 -- the right column's gap to the canvas's right edge
+local COLUMN_TOP = 128 -- the now-playing card, under the money counter
+local DIAL_GAP = 84 -- between the card and the BPM dial, and between the dials
+local TIPS = { x = 52, y = 32, w = 168, h = 92 }
+local DROP_PANEL = { y = 24, w = 300, h = 80 }
+local HYPE = { x = 52, y = 252, w = 64, bottom = 290 } -- the meter's caption top; it ends `bottom` above the canvas's end
+local GRADE_SIZE = 110 -- PERFECT
+local TIP_SIZE = 52 -- +$120
+local GRADE_AT = 0.27 -- the grade's centre, as a share of the hit line's height
+local GRADE_TILT = -4 -- degrees
+
+-- 10-dj-set-phone.png, in design px.
+local function usePhone()
+	SPACING, PAD_WIDTH, PAD_HEIGHT, HEX = 110, 100, 96, 86
+	STAGE_TOP, STAGE_BOTTOM, HIT_FROM_BOTTOM, BOARD_WIDTH = 86, 0, 86, 560
+	NOTE_WIDTH, NOTE_HEIGHT, DROP_WIDTH, DROP_HEIGHT = 70, 24, 90, 32
+	DIAL, DIAL_RING = 88, 7
+	NOW_PLAYING_WIDTH, NOW_PLAYING_HEIGHT = 191, 57
+	COLUMN_RIGHT, COLUMN_TOP, DIAL_GAP = 23, 108, 12
+	TIPS = { x = 22, y = 13, w = 152, h = 66 }
+	DROP_PANEL = { y = 10, w = 182, h = 52 }
+	HYPE = { x = 30, y = 170, w = 36, bottom = 70 }
+	GRADE_SIZE, TIP_SIZE, GRADE_AT = 84, 34, 0.24
+	SetUI.LANES_WIDTH = 3 * SPACING + PAD_WIDTH
+	SetUI.STAGE_WIDTH = BOARD_WIDTH
+end
 
 -- Sampled from docs/concept/ui-v2/09-dj-set.png: the left two lanes are cyan, the right two the kit's pink.
 local CYAN = Color3.fromRGB(47, 211, 237)
@@ -107,12 +135,13 @@ local PAD_FILL = UiKit.PAINT.row.bottom
 
 local SQRT3 = math.sqrt(3)
 
-local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
+local GRADE_TEXT = { perfect = "PERFECT", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
 
 type Slot = { frame: Frame, stroke: UIStroke, gradient: UIGradient, glow: Frame, kind: number }
 
 local gui: ScreenGui
+local canvas: Frame
 local top: Frame -- everything that shows only while a set runs, except the stage
 local stage: Frame
 local lanes: Frame
@@ -335,7 +364,7 @@ local function dial(
 	Style.graphic(holder)
 	Style.corner(holder, UDim.new(0.5, 0))
 	Style.stroke(holder, Style.OUTLINE_COLOUR)
-	local inset = 4
+	local inset = math.max(4, math.floor(DIAL * 0.05))
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	local trackInner = DIAL - 2 * (inset + DIAL_RING)
@@ -351,16 +380,21 @@ local function dial(
 	trackStroke.Parent = track
 	local ring, set = arcRing(holder, "Fill", DIAL - 2 * inset, DIAL_RING, colour)
 	ring.Position = UDim2.fromOffset(inset, inset)
-	local value = Style.label(holder, "Value", "", UDim2.new(0.66, 0, 0, 26), UDim2.new(0.17, 0, 0.5, -24), Style.TEXT)
+	local value =
+		Style.label(holder, "Value", "", UDim2.fromScale(0.7, 0.3), UDim2.new(0.15, 0, 0.5, -DIAL * 0.27), Style.TEXT)
+	value.TextScaled = false
+	value.TextSize = math.floor(DIAL * 0.27)
 	local small = Style.label(
 		holder,
 		"Caption",
 		"",
-		UDim2.new(0.66, 0, 0, 14),
-		UDim2.new(0.17, 0, 0.5, 4),
+		UDim2.fromScale(0.7, 0.14),
+		UDim2.new(0.15, 0, 0.5, DIAL * 0.06),
 		Style.MUTED,
-		Style.BODY
+		Style.BODY_BOLD
 	)
+	small.TextScaled = false
+	small.TextSize = math.max(UiKit.MIN_TEXT_PHONE, math.floor(DIAL * 0.1))
 	return holder, value, small, set
 end
 
@@ -384,13 +418,14 @@ local function verticalBar(
 	for index = 1, segments do
 		local cell = Instance.new("Frame")
 		cell.Name = "Segment" .. index
-		cell.Size = UDim2.new(1, 0, 1 / segments, -3)
+		cell.Size = UDim2.new(1, 0, 1 / segments, -6)
 		cell.Position = UDim2.fromScale(0, (segments - index) / segments)
 		cell.BackgroundColor3 = UiKit.WELL
 		cell.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
 		cell.BorderSizePixel = 0
 		cell.Parent = bar
-		Style.corner(cell, UDim.new(0, 5))
+		Style.corner(cell, UDim.new(0, 8))
+		Style.stroke(cell, Style.OUTLINE_COLOUR)
 		cells[index] = cell
 		-- Pink at the bottom up to the kit's orange.
 		colours[index] = UiKit.PAINT.main.top:Lerp(UiKit.PAINT.main.bottom, (index - 1) / math.max(1, segments - 1))
@@ -413,8 +448,8 @@ end
 
 -- A lane line from the vanishing point at the top to the bottom of the stage, as one thin rotated frame.
 local LINE_LAYERS = {
-	{ width = 26, transparency = 0.9 }, -- the halo
-	{ width = 11, transparency = 0.7 }, -- the glow
+	{ width = 40, transparency = 0.9 }, -- the halo
+	{ width = 18, transparency = 0.7 }, -- the glow
 	{ width = LINE_WIDTH, transparency = 0 }, -- the bright core
 }
 
@@ -446,7 +481,8 @@ end
 
 -- Lays the lane lines and the hit line out for the stage's size: only when it changes.
 local function layout()
-	local size = lanes.AbsoluteSize
+	-- The stage's real size, in the canvas's design px.
+	local size = lanes.AbsoluteSize / Style.scale()
 	if size == laneSize or size.Y <= HIT_FROM_BOTTOM + 8 then
 		return
 	end
@@ -468,8 +504,8 @@ local function layout()
 	for _, glow in hitGlows do
 		glow.Position = UDim2.fromOffset(centre, hitY)
 	end
-	gradeBase = UDim2.new(0.5, 0, 0, math.floor(hitY * 0.42))
-	tipBase = gradeBase + UDim2.fromOffset(0, 34)
+	gradeBase = UDim2.new(0.5, 0, 0, math.floor(hitY * GRADE_AT))
+	tipBase = gradeBase + UDim2.fromOffset(0, math.floor(GRADE_SIZE * 0.72))
 end
 
 local function buildLanes()
@@ -486,11 +522,11 @@ local function buildLanes()
 	end
 
 	-- The hit line: a wide faint halo and a glow under the bright line.
-	for index, look in { { height = 30, transparency = 0.9 }, { height = 12, transparency = 0.6 } } do
+	for index, look in { { height = 40, transparency = 0.9 }, { height = 16, transparency = 0.6 } } do
 		local glow = Instance.new("Frame")
 		glow.Name = "HitGlow" .. index
 		glow.AnchorPoint = Vector2.new(0.5, 0.5)
-		glow.Size = UDim2.fromOffset(LANES * SPACING * 1.2, look.height)
+		glow.Size = UDim2.fromOffset(LANES * SPACING * 1.08, look.height)
 		glow.BorderSizePixel = 0
 		glow.BackgroundColor3 = Style.WARN
 		glow.BackgroundTransparency = look.transparency
@@ -502,7 +538,7 @@ local function buildLanes()
 	hitLine = Instance.new("Frame")
 	hitLine.Name = "HitLine"
 	hitLine.AnchorPoint = Vector2.new(0.5, 0.5)
-	hitLine.Size = UDim2.fromOffset(LANES * SPACING * 1.2, 4)
+	hitLine.Size = UDim2.fromOffset(LANES * SPACING * 1.08, 5)
 	hitLine.BorderSizePixel = 0
 	hitLine.BackgroundColor3 = Style.WARN
 	hitLine.ZIndex = 2
@@ -526,7 +562,7 @@ local function buildLanes()
 		glow.Name = "Glow"
 		glow.AnchorPoint = Vector2.new(0.5, 0.5)
 		glow.Position = UDim2.fromScale(0.5, 0.5)
-		glow.Size = UDim2.new(1, 16, 1, 16)
+		glow.Size = UDim2.new(1, 24, 1, 24)
 		glow.BackgroundTransparency = 0.65
 		glow.BorderSizePixel = 0
 		glow.ZIndex = -1
@@ -560,7 +596,9 @@ local function buildLanes()
 		holdSlices[index] = piece
 	end
 
-	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(SPACING, 24), UDim2.new(), Style.GOLD)
+	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(SPACING, 36), UDim2.new(), Style.GOLD)
+	holdHint.TextScaled = false
+	holdHint.TextSize = math.floor(HEX * 0.28)
 	holdHint.AnchorPoint = Vector2.new(0.5, 1)
 	holdHint.ZIndex = 4
 	holdHint.Visible = false
@@ -679,10 +717,12 @@ local function buildPads(handlers: Handlers)
 			pad,
 			"Key",
 			handlers.keys[lane] or "",
-			UDim2.fromOffset(38, 34),
+			UDim2.fromOffset(HEX * 0.6, HEX * 0.5),
 			UDim2.fromScale(0.5, 0.5),
 			Style.TEXT
 		)
+		key.TextScaled = false
+		key.TextSize = math.floor(HEX * 0.4)
 		key.AnchorPoint = Vector2.new(0.5, 0.5)
 		key.ZIndex = 5
 
@@ -693,7 +733,7 @@ local function buildPads(handlers: Handlers)
 	end
 
 	-- The held pad's ring: fills clockwise through the build-up. It is moved onto the held pad's button in `begin`.
-	holdRing, holdRingSet = arcRing(pads[1], "HoldRing", HEX + 40, 7, Style.GOLD)
+	holdRing, holdRingSet = arcRing(pads[1], "HoldRing", HEX * 1.6, math.max(7, math.floor(HEX * 0.11)), Style.GOLD)
 	holdRing.AnchorPoint = Vector2.new(0.5, 0.5)
 	holdRing.Position = UDim2.fromScale(0.5, 0.5)
 	holdRing.ZIndex = 0
@@ -709,58 +749,120 @@ local function buildHud()
 	top.BackgroundTransparency = 1
 	top.Visible = false
 	Style.hold(top, true) -- only while a set runs: the UI checker leaves it out otherwise
-	top.Parent = gui
+	top.Parent = canvas
 
-	local tips = Style.panel(top, "Tips", UDim2.fromOffset(152, 60), UDim2.fromOffset(8, 8))
-	caption(tips, "Caption", "TIPS THIS SET", UDim2.new(1, -16, 0, CAPTION + 2), UDim2.fromOffset(12, 4))
-	tipsLabel =
-		Style.label(tips, "Amount", "$0", UDim2.new(1, -16, 0, 26), UDim2.fromOffset(12, CAPTION + 8), Style.GOLD)
+	local tips = Style.panel(top, "Tips", UDim2.fromOffset(TIPS.w, TIPS.h), UDim2.fromOffset(TIPS.x, TIPS.y))
+	local tipsCaption = caption(
+		tips,
+		"Caption",
+		"TIPS THIS SET",
+		UDim2.new(1, -24, 0, CAPTION + 2),
+		UDim2.fromOffset(16, TIPS.h * 0.14)
+	)
+	tipsCaption.TextXAlignment = Enum.TextXAlignment.Left
+	tipsLabel = Style.label(
+		tips,
+		"Amount",
+		"$0",
+		UDim2.new(1, -24, 0, TIPS.h * 0.4),
+		UDim2.fromOffset(16, TIPS.h * 0.42),
+		Style.GOLD
+	)
+	tipsLabel.TextScaled = false
+	tipsLabel.TextSize = math.floor(TIPS.h * 0.36)
 	tipsLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	dropPanel = Style.panel(top, "DropIn", UDim2.fromOffset(240, 56), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
+	-- DROP IN and the count, centred together, and the four segments under them.
+	dropPanel = Style.panel(
+		top,
+		"DropIn",
+		UDim2.fromOffset(DROP_PANEL.w, DROP_PANEL.h),
+		UDim2.new(0.5, 0, 0, DROP_PANEL.y),
+		Vector2.new(0.5, 0)
+	)
 	dropPanel.Visible = false
-	local dropText = Style.label(dropPanel, "Text", "DROP IN", UDim2.fromOffset(140, 26), UDim2.fromOffset(16, 6))
+	local textSize = math.floor(DROP_PANEL.h * 0.36)
+	local dropText = Style.label(
+		dropPanel,
+		"Text",
+		"DROP IN",
+		UDim2.new(0.5, 6, 0, textSize + 6),
+		UDim2.fromOffset(0, DROP_PANEL.h * 0.1),
+		Style.TEXT
+	)
+	dropText.TextScaled = false
+	dropText.TextSize = textSize
 	dropText.TextXAlignment = Enum.TextXAlignment.Right
-	dropNumber = Style.label(dropPanel, "Number", "", UDim2.fromOffset(60, 26), UDim2.fromOffset(164, 6), Style.GOLD)
+	dropNumber = Style.label(
+		dropPanel,
+		"Number",
+		"",
+		UDim2.new(0.5, -14, 0, textSize + 6),
+		UDim2.new(0.5, 14, 0, DROP_PANEL.h * 0.1),
+		Style.GOLD
+	)
+	dropNumber.TextScaled = false
+	dropNumber.TextSize = textSize
 	dropNumber.TextXAlignment = Enum.TextXAlignment.Left
-	local _, set =
-		Style.progressBar(dropPanel, "Bar", DROP_SEGMENTS, UDim2.fromOffset(208, 10), UDim2.fromOffset(16, 38))
+	local _, set = Style.progressBar(
+		dropPanel,
+		"Bar",
+		DROP_SEGMENTS,
+		UDim2.new(1, -52, 0, math.floor(DROP_PANEL.h * 0.15)),
+		UDim2.new(0, 26, 1, -math.floor(DROP_PANEL.h * 0.32))
+	)
 	dropSet = set
 
 	-- The right column under the money counter, which the HUD moves up here during a set.
-	local columnTop = if PHONE then 76 else 90 -- the money counter ends at y 71 (phone 63); leave a gap
 	local playing = Style.panel(
 		top,
 		"NowPlaying",
-		UDim2.fromOffset(190, NOW_PLAYING_HEIGHT),
-		UDim2.new(1, -8, 0, columnTop),
+		UDim2.fromOffset(NOW_PLAYING_WIDTH, NOW_PLAYING_HEIGHT),
+		UDim2.new(1, -COLUMN_RIGHT, 0, COLUMN_TOP),
 		Vector2.new(1, 0)
 	)
-	caption(playing, "Caption", "NOW PLAYING", UDim2.new(1, -24, 0, CAPTION + 2), UDim2.fromOffset(12, 4))
+	local note = Style.icon(
+		playing,
+		"Note",
+		"music",
+		UDim2.fromOffset(NOW_PLAYING_HEIGHT * 0.42, NOW_PLAYING_HEIGHT * 0.42),
+		UDim2.new(0, NOW_PLAYING_HEIGHT * 0.38, 0.5, 0),
+		UiKit.PAINT.main.top
+	)
+	note.ZIndex = 2
+	local textLeft = NOW_PLAYING_HEIGHT * 0.72
+	local playingCaption = caption(
+		playing,
+		"Caption",
+		"NOW PLAYING",
+		UDim2.new(1, -textLeft - 12, 0, CAPTION + 2),
+		UDim2.fromOffset(textLeft, NOW_PLAYING_HEIGHT * 0.14)
+	)
+	playingCaption.TextXAlignment = Enum.TextXAlignment.Left
 	trackLabel = Style.label(
 		playing,
 		"Track",
 		"",
-		UDim2.new(1, -24, 0, 22),
-		UDim2.fromOffset(12, CAPTION + 8),
+		UDim2.new(1, -textLeft - 12, 0, NOW_PLAYING_HEIGHT * 0.38),
+		UDim2.fromOffset(textLeft, NOW_PLAYING_HEIGHT * 0.44),
 		Style.TEXT,
-		Style.BODY
+		Style.BODY_BOLD
 	)
 	trackLabel.TextScaled = false
-	trackLabel.TextSize = UiKit.MIN_TEXT
+	trackLabel.TextSize = math.floor(NOW_PLAYING_HEIGHT * 0.33)
 	trackLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	trackLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	local dialTop = columnTop + NOW_PLAYING_HEIGHT + 8
-	local dialLeft = UDim2.new(1, -8, 0, dialTop)
+	local dialTop = COLUMN_TOP + NOW_PLAYING_HEIGHT + DIAL_GAP
 	local bpmCaption: TextLabel
-	bpmDial, bpmLabel, bpmCaption, bpmSet = dial(top, "Bpm", dialLeft, CYAN)
+	bpmDial, bpmLabel, bpmCaption, bpmSet = dial(top, "Bpm", UDim2.new(1, -COLUMN_RIGHT, 0, dialTop), CYAN)
 	bpmDial.Visible = false
 	bpmCaption.Text = "BPM"
-	local comboDial, value, small, ring = dial(top, "ComboDial", UDim2.new(1, -8, 0, dialTop + DIAL + 8), Style.WARN)
+	local comboDial, value, small, ring =
+		dial(top, "ComboDial", UDim2.new(1, -COLUMN_RIGHT, 0, dialTop + DIAL + DIAL_GAP), Style.WARN)
 	multiplierLabel, comboCaption, comboSet = value, small, ring
 	multiplierLabel.Text = "x1"
-	comboCaption.Text = "COMBO 0"
+	comboCaption.Text = "COMBO"
 	multiplierScale = Instance.new("UIScale")
 	multiplierScale.Parent = multiplierLabel
 	Style.graphic(comboDial)
@@ -768,28 +870,26 @@ local function buildHud()
 	-- The hype meter: the multiplier's steps, filling as the combo climbs.
 	local hype = Instance.new("Frame")
 	hype.Name = "HypeMeter"
-	-- Tips panel ends at y 68; the meter starts 14 px under it (y 82) and ends 88 px above the screen's bottom.
-	hype.Position = UDim2.fromOffset(8, 82)
-	hype.Size = UDim2.new(0, 44, 1, -170)
+	hype.Position = UDim2.fromOffset(HYPE.x, HYPE.y)
+	hype.Size = UDim2.new(0, HYPE.w, 1, -(HYPE.y + HYPE.bottom))
 	hype.BackgroundTransparency = 1
 	hype.Parent = top
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(44, 380)
-	limit.Parent = hype
-	caption(hype, "Caption", "HYPE", UDim2.fromOffset(44, CAPTION + 2), UDim2.new(), Style.WARN)
+	local hypeCaption =
+		caption(hype, "Caption", "HYPE", UDim2.new(1, 24, 0, CAPTION + 2), UDim2.fromOffset(-12, 0), Style.WARN)
+	hypeCaption.FontFace = Style.BODY_BOLD
 	local _bar, setHype =
-		verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(0, 30, 1, -(CAPTION + 10)), UDim2.fromOffset(4, CAPTION + 8))
+		verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(1, 0, 1, -(CAPTION + 14)), UDim2.fromOffset(0, CAPTION + 14))
 	hypeSet = setHype
+	-- The right column ends here; the dialogue's chip sits under it (UI/Dialogue, Config/UiKit SET_COLUMN_BOTTOM).
 end
 
 local function buildCard()
 	-- Named "Panel": a card over the middle of the screen on purpose (UI/UiChecker's modal list).
-	card = Style.panel(gui, "Panel", UDim2.fromOffset(300, 236), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5))
+	card = Style.panel(canvas, "Panel", UDim2.fromOffset(480, 380), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5))
 	card.Visible = false
 	cardScale = Instance.new("UIScale")
 	cardScale.Parent = card
-	Style.label(card, "Title", "Set done!", UDim2.new(1, -84, 0, 30), UDim2.fromOffset(16, 12)).TextXAlignment =
-		Enum.TextXAlignment.Left
+	Style.title(card, "SET DONE!", 260)
 	Style.closeButton(card).Activated:Connect(function()
 		card.Visible = false
 	end)
@@ -798,7 +898,7 @@ local function buildCard()
 	cardStarRow = stars
 	stars.Name = "Stars"
 	stars.AnchorPoint = Vector2.new(0.5, 0)
-	stars.Position = UDim2.new(0.5, 0, 0, 62)
+	stars.Position = UDim2.new(0.5, 0, 0, 70)
 	stars.Size = UDim2.fromOffset(3 * STAR_SIZE + 2 * 16, STAR_SIZE)
 	stars.BackgroundTransparency = 1
 	stars.Parent = card
@@ -814,8 +914,8 @@ local function buildCard()
 		card,
 		"NoStars",
 		"Keep the combo going next time",
-		UDim2.new(1, -32, 0, STAR_SIZE),
-		UDim2.fromOffset(16, 62),
+		UDim2.new(1, -48, 0, STAR_SIZE),
+		UDim2.fromOffset(24, 70),
 		Style.MUTED,
 		Style.BODY
 	)
@@ -827,8 +927,8 @@ local function buildCard()
 			card,
 			"Line" .. index,
 			"",
-			UDim2.new(1, -32, 0, 26),
-			UDim2.fromOffset(16, 116 + (index - 1) * 36),
+			UDim2.new(1, -48, 0, 40),
+			UDim2.fromOffset(24, 172 + (index - 1) * 56),
 			colour
 		)
 		cardLines[index] = line
@@ -836,43 +936,69 @@ local function buildCard()
 end
 
 function SetUI.build(handlers: Handlers)
-	local camera = workspace.CurrentCamera
-	if camera and camera.ViewportSize.X < 800 then
-		CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
-		PHONE, DIAL, DIAL_RING, NOW_PLAYING_HEIGHT, STAGE_HEIGHT = true, 52, 4, 52, 0.62
+	if Style.isPhone() then
+		usePhone() -- the screen's arrangement is chosen once, when the set screen is built
 	end
 	gui = Style.screen("Set")
 	-- Above the decks screen (5) and under the panels the player opens (the shop is 7).
 	gui.DisplayOrder = 6
+	canvas = Style.canvas(gui)
 
 	buildHud()
 
 	stage = Instance.new("Frame")
 	stage.Name = "Stage"
 	stage.AnchorPoint = Vector2.new(0.5, 1)
-	stage.Position = UDim2.new(0.5, 0, 1, -6)
-	stage.Size = UDim2.new(0, BOARD_WIDTH, STAGE_HEIGHT, 0)
+	stage.Position = UDim2.new(0.5, 0, 1, -STAGE_BOTTOM)
+	stage.Size = UDim2.new(0, BOARD_WIDTH, 1, -(STAGE_TOP + STAGE_BOTTOM))
 	stage.BackgroundTransparency = 1
 	stage.Visible = false
-	stage.Parent = gui
+	stage.Parent = canvas
 	Style.graphic(stage) -- the pads sit on the lanes on purpose
 	Style.hold(stage, true)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(BOARD_WIDTH, MAX_STAGE_HEIGHT)
-	limit.Parent = stage
 
 	buildLanes()
 	buildPads(handlers)
 
 	-- The grade pop and the tip it earned, over the lanes.
-	gradeLabel = Style.label(stage, "Grade", "", UDim2.fromOffset(300, 48), UDim2.new(0.5, 0, 0, 60), Style.GOLD)
+	-- PERFECT: big gold-to-orange letters with a thick dark outline, tilted a little (09-dj-set.png).
+	gradeLabel = Style.label(
+		stage,
+		"Grade",
+		"",
+		UDim2.fromOffset(GRADE_SIZE * 6, GRADE_SIZE * 1.2),
+		UDim2.new(0.5, 0, 0, 60),
+		Color3.new(1, 1, 1)
+	)
 	gradeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	gradeLabel.ZIndex = 6
+	gradeLabel.TextScaled = false
+	gradeLabel.TextSize = GRADE_SIZE
+	gradeLabel.Rotation = GRADE_TILT
 	gradeLabel.TextTransparency = 1
 	Style.overGame(gradeLabel)
+	local gradeOutline = gradeLabel:FindFirstChild("TextOutline") :: UIStroke?
+	if gradeOutline then
+		gradeOutline.Thickness = math.max(3, math.floor(GRADE_SIZE * 0.06)) -- the reference's thick outline on big letters
+	end
+	local gradeGradient = Instance.new("UIGradient")
+	gradeGradient.Name = "Shine"
+	gradeGradient.Color = ColorSequence.new(UiKit.PAINT.gold.top, UiKit.PAINT.gold.bottom)
+	gradeGradient.Rotation = 90
+	gradeGradient.Parent = gradeLabel
 	gradeScale = Instance.new("UIScale")
 	gradeScale.Parent = gradeLabel
-	tipLabel = Style.label(stage, "Tip", "", UDim2.fromOffset(200, 28), UDim2.new(0.5, 0, 0, 94), Style.GOLD)
+	tipLabel = Style.label(
+		stage,
+		"Tip",
+		"",
+		UDim2.fromOffset(TIP_SIZE * 6, TIP_SIZE * 1.2),
+		UDim2.new(0.5, 0, 0, 94),
+		Style.GOLD
+	)
+	tipLabel.TextScaled = false
+	tipLabel.TextSize = TIP_SIZE
+	tipLabel.Rotation = GRADE_TILT
 	tipLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	tipLabel.ZIndex = 6
 	tipLabel.TextTransparency = 1
@@ -885,7 +1011,16 @@ function SetUI.build(handlers: Handlers)
 	watchPads()
 
 	-- One line under the countdown.
-	notice = Style.label(gui, "Notice", "", UDim2.fromOffset(360, 26), UDim2.new(0.5, 0, 0, 68), Style.WARN)
+	notice = Style.label(
+		canvas,
+		"Notice",
+		"",
+		UDim2.fromOffset(560, 36),
+		UDim2.new(0.5, 0, 0, DROP_PANEL.y + DROP_PANEL.h + 12),
+		Style.WARN
+	)
+	notice.TextScaled = false
+	notice.TextSize = 30
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	Style.overGame(notice)
 
@@ -894,7 +1029,7 @@ end
 
 local function drawScore(score: SetScore.State)
 	multiplierLabel.Text = "x" .. score.multiplier
-	comboCaption.Text = if PHONE then tostring(score.combo) else "COMBO " .. score.combo
+	comboCaption.Text = "COMBO"
 	local from = SetScore.threshold(score.multiplier)
 	local share = if score.multiplier >= score.maxMultiplier
 		then 1
@@ -1168,7 +1303,12 @@ function SetUI.judged(index: number, grade: SetScore.Grade, score: SetScore.Stat
 	-- A tick of the held pad pops only when it was missed: the lit bar already says it is held.
 	if note.kind ~= "tick" or grade == "miss" then
 		gradeLabel.Text = if note.kind == "drop" and grade ~= "miss" then "DROP!" else GRADE_TEXT[grade]
-		gradeLabel.TextColor3 = GRADE_COLOUR[grade]
+		-- PERFECT shines gold to orange (white letters under the gradient); the others keep their flat colour.
+		local shine = gradeLabel:FindFirstChild("Shine") :: UIGradient?
+		if shine then
+			shine.Enabled = grade == "perfect"
+		end
+		gradeLabel.TextColor3 = if grade == "perfect" then Color3.new(1, 1, 1) else GRADE_COLOUR[grade]
 		tipLabel.Text = "" -- SetUI.setTips fills it if this note earned a tip
 		gradeAt = os.clock()
 	end

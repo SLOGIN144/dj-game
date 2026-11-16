@@ -23,15 +23,28 @@ local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local StarDjs = require(ReplicatedStorage.Shared.Config.StarDjs)
 local Style = require(script.Parent.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
 local DjBoard = {}
 
 local REFRESH = 0.5
-local ROW_HEIGHT = 76
+
+-- Design px (Style.canvas; 05-dj-board.png, reference px x2).
+local PANEL_WIDTH = 1160
+local PANEL_TOP = 136
+local SUBTITLE_TOP = 64
+local CRATES_TOP = 104 -- the crate buttons (the game's own, not in the reference) under the line
+local CRATES_HEIGHT = 92 -- the buttons and their odds
+local LIST_TOP = CRATES_TOP + CRATES_HEIGHT + 8
+local BOTTOM = 28
+local BOOK_WIDTH = 188
+local WIDE_WIDTH = 228 -- RESTING, LOCKED, ON AIR
+-- Thumbnail tile colours, taken in turn (05-dj-board.png: pink, yellow, blue, purple).
+local TILE_PAINTS = { "main", "gold", "confirm", "special" }
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
-type RowParts = { button: TextButton, pill: Frame, amount: TextLabel, status: TextLabel, fire: boolean }
+type RowParts = { button: TextButton, pill: Frame, amount: TextLabel, detail: TextLabel, base: string, fire: boolean }
 local rows: { [string]: RowParts } = {}
 local crateButtons: { [string]: TextButton } = {}
 local reveal: Frame
@@ -120,27 +133,30 @@ local function refresh()
 		local bookable = refusal == nil or refusal == "cash"
 		row.fire = bookable
 		row.pill.Visible = bookable
-		row.status.Visible = not bookable
 		row.button.TextColor3 = Style.TEXT
 		Style.setKind(row.button, if refusal == nil then "special" else "disabled")
 		row.amount.Text = Format.money(dj.price)
 		Style.setAffordable(row.amount, refusal == nil)
+		-- Why a DJ can't be booked goes on their detail line (05-dj-board.png "resting 4:12").
+		local why = ""
+		local word = "BOOK"
 		if bookable then
-			row.button.Text = "BOOK"
+			word = "BOOK"
 		elseif playingNow then
-			row.button.Text = "ON AIR"
-			row.status.Text = "On the decks now!"
-			row.status.TextColor3 = Style.GOOD
+			word = "ON AIR"
+			why = "on the decks now"
 		elseif refusal == "resting" then
 			local left = math.max(0, (resting[dj.id] or 0) - now)
-			row.button.Text = "RESTING"
-			row.status.Text = string.format("Back in %d:%02d", math.floor(left / 60), math.floor(left) % 60)
-			row.status.TextColor3 = Style.MUTED
+			word = "RESTING"
+			why = string.format("resting %d:%02d", math.floor(left / 60), math.floor(left) % 60)
 		elseif refusal then
-			row.button.Text = "LOCKED"
-			row.status.Text = if refusal == "notOwned" then "Find in crates" else Booking.explain(refusal, dj)
-			row.status.TextColor3 = Style.MUTED
+			word = "LOCKED"
+			why = if refusal == "notOwned" then "find in crates" else string.lower(Booking.explain(refusal, dj))
 		end
+		row.button.Text = word
+		Style.buttonIcon(row.button, if refusal == nil then "star" else nil, 26)
+		row.button.Size = UDim2.fromOffset(if bookable then BOOK_WIDTH else WIDE_WIDTH, UiKit.BUTTON_HEIGHT)
+		row.detail.Text = if why ~= "" then row.base .. "  ·  " .. why else row.base
 	end
 	-- What each crate costs here, and whether the player can pay it.
 	local cash = number(player:GetAttribute("Cash"))
@@ -155,51 +171,31 @@ local function refresh()
 end
 
 local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
-	local row = Style.row(list, dj.id, ROW_HEIGHT, order)
-	-- The DJ's tile: a rounded square in their colour, outlined in their rarity colour.
-	local tile = Style.portrait(row, 52, UDim2.fromOffset(12, 12), dj.colour, string.sub(dj.name, 1, 1))
-	local tileCorner = tile:FindFirstChildOfClass("UICorner")
-	if tileCorner then
-		tileCorner.CornerRadius = UDim.new(0, 14)
-	end
-	local tileStroke = tile:FindFirstChildOfClass("UIStroke")
-	if tileStroke then
-		tileStroke.Color = RARITY_COLOUR[dj.rarity]
-	end
-
-	local name = Style.label(row, "Name", dj.name, UDim2.new(1, -352, 0, 24), UDim2.fromOffset(76, 8), Style.TEXT)
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local details = Style.label(
-		row,
-		"Details",
-		string.format("%s · x%s income", dj.style, tostring(dj.multiplier)),
-		UDim2.new(1, -352, 0, 36),
-		UDim2.fromOffset(76, 34),
-		Style.MUTED,
-		Style.BODY
-	)
-	details.TextXAlignment = Enum.TextXAlignment.Left
-	details.TextScaled = false
-	details.TextSize = 16
-	details.TextWrapped = true
-	details.TextYAlignment = Enum.TextYAlignment.Top
-
-	local pill, amount =
-		Style.pricePill(row, "Price", Format.money(dj.price), UDim2.fromOffset(128, 40), UDim2.new(1, -272, 0.5, -22))
-	local status =
-		Style.label(row, "Status", "", UDim2.fromOffset(128, 40), UDim2.new(1, -272, 0.5, -22), Style.MUTED, Style.BODY)
-	status.TextXAlignment = Enum.TextXAlignment.Right
-	status.Visible = false
-	local button = Style.button(row, "Book", "BOOK", UDim2.fromOffset(124, 52), UDim2.new(1, -136, 0.5, -28), "special")
-	local parts: RowParts = { button = button, pill = pill, amount = amount, status = status, fire = true }
+	local base = string.format("%s  ·  x%s income", dj.style, tostring(dj.multiplier))
+	local parts =
+		Style.listRow(list, dj.id, order, dj.name, base, "headphones", TILE_PAINTS[(order - 1) % #TILE_PAINTS + 1])
+	local button = parts.buy
+	button.Text = "BOOK"
+	Style.setKind(button, "special")
+	button.Size = UDim2.fromOffset(BOOK_WIDTH, UiKit.BUTTON_HEIGHT)
+	parts.price.Position = UDim2.new(1, -(UiKit.ROW_RIGHT + BOOK_WIDTH + UiKit.PRICE_GAP), 0.5, 0)
+	parts.amount.Text = Format.money(dj.price)
+	local row: RowParts = {
+		button = button,
+		pill = parts.price,
+		amount = parts.amount,
+		detail = parts.detail,
+		base = base,
+		fire = true,
+	}
 	button.Activated:Connect(function()
-		if not parts.fire then
+		if not row.fire then
 			return
 		end
 		Sfx.play("click")
 		Remotes.event("BookDj"):FireServer(dj.id)
 	end)
-	rows[dj.id] = parts
+	rows[dj.id] = row
 end
 
 function DjBoard.open()
@@ -220,47 +216,67 @@ function DjBoard.start()
 	gui.Enabled = false
 	gui.DisplayOrder = 10
 
+	local canvas = Style.canvas(gui)
 	local panel =
-		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.54), Vector2.new(0.5, 0.5), true)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(640, 580)
-	limit.Parent = panel
-
-	Style.title(panel, "DJ BOARD", 220)
-	Style.subtitle(
+		Style.panel(canvas, "Panel", UDim2.fromOffset(PANEL_WIDTH, 400), UDim2.new(), Vector2.new(0.5, 0.5), true)
+	Style.title(panel, "DJ BOARD", 276)
+	local line = Style.subtitle(
 		panel,
 		string.format(
-			"A guest set at your decks: a bigger crowd and more income. Then they rest for %d min.",
+			"Book a star DJ for a guest set at your decks: a bigger crowd and more income. Then they rest for %d min.",
 			math.round(Balance.StarDjs.restSeconds / 60)
 		)
 	)
+	line.Position = UDim2.fromOffset(UiKit.PANEL_PAD, SUBTITLE_TOP - 24)
+	line.Size = UDim2.new(1, -2 * UiKit.PANEL_PAD - UiKit.CLOSE_SIZE, 0, 48)
+	line.TextSize = UiKit.DETAIL_SIZE
 	Style.closeButton(panel).Activated:Connect(DjBoard.close)
 
-	local list = Style.list(panel, "List", UDim2.fromOffset(12, 176), UDim2.new(1, -24, 1, -188))
+	local list = Style.list(
+		panel,
+		"List",
+		UDim2.fromOffset(UiKit.PANEL_PAD - 4, LIST_TOP),
+		UDim2.new(0, PANEL_WIDTH - 2 * UiKit.PANEL_PAD + 14, 1, -(LIST_TOP + BOTTOM))
+	)
 	for order, dj in StarDjs do
 		buildRow(list, order, dj)
 	end
+	local content = #StarDjs * UiKit.ROW_HEIGHT
+		+ (#StarDjs - 1) * UiKit.ROW_GAP
+		+ Style.OUTLINE * 2
+		+ UiKit.ROW_SHADOW
+		+ 2
+	local fit = Style.fit(panel, PANEL_WIDTH + 40, math.huge)
+	Style.onResize(function()
+		local room = Style.designSize().Y
+		local height = math.min(LIST_TOP + content + BOTTOM, (room - PANEL_TOP - 24) / fit.Scale)
+		height = math.max(height, LIST_TOP + UiKit.ROW_HEIGHT + BOTTOM)
+		panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
+		panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * fit.Scale / 2)
+	end)
 
-	-- The crates: two buttons above the list, with the odds under each (they are shown, not hidden).
+	-- The crates (the game's own, not in the reference): two glass buttons above the list, with the odds under each
+	-- (they are always shown, not hidden).
 	local crateBar = Instance.new("Frame")
 	crateBar.Name = "Crates"
-	crateBar.Position = UDim2.fromOffset(12, 86)
-	crateBar.Size = UDim2.new(1, -24, 0, 84)
+	crateBar.Position = UDim2.fromOffset(UiKit.PANEL_PAD, CRATES_TOP)
+	crateBar.Size = UDim2.new(1, -2 * UiKit.PANEL_PAD, 0, CRATES_HEIGHT)
 	crateBar.BackgroundTransparency = 1
 	crateBar.Parent = panel
 	local barLayout = Instance.new("UIListLayout")
 	barLayout.FillDirection = Enum.FillDirection.Horizontal
 	barLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	barLayout.Padding = UDim.new(0, 8)
+	barLayout.Padding = UDim.new(0, 16)
 	barLayout.Parent = crateBar
 	for crateOrder, crate in CrateConfig do
 		local cell = Instance.new("Frame")
 		cell.Name = crate.id
 		cell.LayoutOrder = crateOrder
-		cell.Size = UDim2.new(0.5, -4, 1, 0)
+		cell.Size = UDim2.new(0.5, -8, 1, 0)
 		cell.BackgroundTransparency = 1
 		cell.Parent = crateBar
-		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0))
+		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 56), UDim2.fromOffset(0, 0))
+		Style.buttonText(button, 22)
 		button.TextColor3 = crate.colour
 		button.Activated:Connect(function()
 			Sfx.play("click")
@@ -277,20 +293,25 @@ function DjBoard.start()
 				tostring(crate.odds.epic),
 				tostring(crate.odds.legendary)
 			),
-			UDim2.new(1, 0, 0, 34),
-			UDim2.fromOffset(0, 50),
+			UDim2.new(1, 0, 0, 24),
+			UDim2.fromOffset(0, 64),
 			Style.MUTED,
 			Style.BODY
 		)
-		odds.TextWrapped = true
 		odds.TextScaled = false
-		odds.TextSize = 14
-		odds.TextYAlignment = Enum.TextYAlignment.Top
+		odds.TextSize = UiKit.MIN_TEXT
+		odds.TextTruncate = Enum.TextTruncate.AtEnd
 	end
 
 	-- The reveal when a crate opens: who came out, how rare, what they do.
-	reveal =
-		Style.panel(gui, "Reveal", UDim2.fromOffset(340, 150), UDim2.fromScale(0.5, 0.45), Vector2.new(0.5, 0.5), true)
+	reveal = Style.panel(
+		canvas,
+		"Reveal",
+		UDim2.fromOffset(560, 230),
+		UDim2.fromScale(0.5, 0.45),
+		Vector2.new(0.5, 0.5),
+		true
+	)
 	reveal.Visible = false
 	reveal.ZIndex = 20
 	local revealStroke = Style.outline(reveal, Style.GOLD)
@@ -299,14 +320,14 @@ function DjBoard.start()
 			reveal,
 			name,
 			"",
-			UDim2.new(1, -24, 0, if name == "Dj" then 44 else 28),
-			UDim2.fromOffset(12, 0)
+			UDim2.new(1, -48, 0, if name == "Dj" then 64 else 40),
+			UDim2.fromOffset(24, 0)
 		)
 		label.ZIndex = 21
 	end
-	reveal.Rarity.Position = UDim2.fromOffset(12, 12)
-	reveal.Dj.Position = UDim2.fromOffset(12, 44)
-	reveal.Info.Position = UDim2.fromOffset(12, 98)
+	reveal.Rarity.Position = UDim2.fromOffset(24, 20)
+	reveal.Dj.Position = UDim2.fromOffset(24, 68)
+	reveal.Info.Position = UDim2.fromOffset(24, 150)
 	reveal.Info.FontFace = Style.BODY
 	reveal.Info.TextColor3 = Style.MUTED
 	Remotes.event("CrateResult").OnClientEvent:Connect(function(ok: unknown, _crateId: unknown, a: unknown, b: unknown)

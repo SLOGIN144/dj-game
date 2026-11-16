@@ -17,45 +17,58 @@ local SettingsPanel = {}
 local SLIDERS: { { key: string, label: string } } = {
 	{ key = "master", label = "Master" },
 	{ key = "music", label = "Music" },
-	{ key = "sfx", label = "Sound effects" },
+	{ key = "sfx", label = "SFX" },
 }
 
 type Slider = { draw: (number) -> () }
 
-local SLIDER_ROW = 68 -- px per slider row
-local SWITCH_ROW = 84 -- px per switch row
-local FIRST_ROW = 68 -- px from the panel's top to the first row (the title plaque hangs over the edge)
-local CONTROL_X = 0.38 -- where the sliders and switches start, as a fraction of the panel's width
+-- Design px (Style.canvas; 07-settings.png, reference px x2). Each row is a label line with the value on the right,
+-- and the control under it.
+local PANEL_WIDTH = 900
+local FIRST_ROW = 80 -- the first label's top, from the panel's top (the plaque hangs over the edge)
+local ROW = 116 -- one slider row
+local SWITCH_ROW = 140 -- one switch row
+local LABEL_HEIGHT = 24
+local SLIDER_GAP = 34 -- from a label's top to its slider's top
+local SLIDER_HEIGHT = 28
+local SLIDER_RIGHT = 38 -- the slider's gap to the panel's right edge (its value sits right above its end)
+local SWITCH_GAP = 36 -- from a switch's label to the switch
+local SWITCH_HEIGHT = 72
+local OPTION_WIDTH = 158 -- one option of a switch
+local BOTTOM = 40
 
 local shownPanel: Frame? = nil
 local gearButton: TextButton? = nil
 
-local function slider(parent: Instance, key: string, text: string, y: number): Slider
-	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 32), UDim2.fromOffset(28, y + 8))
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local value = Style.label(
+local function rowLabel(parent: Instance, name: string, text: string, y: number, colour: Color3?): TextLabel
+	local label = Style.label(
 		parent,
-		key .. "Value",
-		"",
-		UDim2.fromOffset(64, 32),
-		UDim2.new(1, -152, 0, y + 8),
-		Style.GOLD,
-		Style.BODY
+		name,
+		string.upper(text),
+		UDim2.new(0.5, -UiKit.PANEL_PAD, 0, LABEL_HEIGHT),
+		UDim2.fromOffset(UiKit.PANEL_PAD, y),
+		colour or Style.TEXT
 	)
+	label.TextScaled = false
+	label.TextSize = UiKit.TAB_TEXT
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	return label
+end
+
+local function slider(parent: Instance, key: string, text: string, y: number): Slider
+	rowLabel(parent, key .. "Label", text, y)
+	local value = rowLabel(parent, key .. "Value", "", y, Style.GOLD)
+	value.Position = UDim2.new(0.5, 0, 0, y)
+	value.Size = UDim2.new(0.5, -SLIDER_RIGHT, 0, LABEL_HEIGHT)
 	value.TextXAlignment = Enum.TextXAlignment.Right
 
-	local bar, _, set =
-		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -192, 0, 36), UDim2.new(CONTROL_X, 0, 0, y + 6))
+	local bar, _, set = Style.slider(
+		parent,
+		key .. "Bar",
+		UDim2.new(1, -(UiKit.PANEL_PAD + SLIDER_RIGHT), 0, SLIDER_HEIGHT),
+		UDim2.fromOffset(UiKit.PANEL_PAD, y + SLIDER_GAP)
+	)
 	bar.Active = true
-	-- The kit's sliders are pink to orange (Style's default fill is green).
-	local fill = bar:FindFirstChild("Fill") :: Frame
-	local fillGradient = fill:FindFirstChildOfClass("UIGradient")
-	if fillGradient then
-		fillGradient.Color = ColorSequence.new(UiKit.PAINT.main.top, UiKit.PAINT.main.bottom)
-		fillGradient.Rotation = 0
-	end
-
 	local function draw(level: number)
 		set(level)
 		value.Text = string.format("%d%%", math.round(level * 100))
@@ -107,19 +120,15 @@ local function switch(
 	y: number,
 	choose: (index: number) -> ()
 ): (index: number) -> ()
-	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 32), UDim2.fromOffset(28, y + 14))
-	name.TextXAlignment = Enum.TextXAlignment.Left
-	local _, buttons, show =
-		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -64, 0, 60), UDim2.new(CONTROL_X, 0, 0, y))
+	rowLabel(parent, key .. "Label", text, y)
+	local _, buttons, show = Style.segmented(
+		parent,
+		key,
+		options,
+		UDim2.fromOffset(OPTION_WIDTH * #options + 16, SWITCH_HEIGHT),
+		UDim2.fromOffset(UiKit.PANEL_PAD, y + SWITCH_GAP)
+	)
 	for index, button in buttons do
-		local optionLabel = button:FindFirstChild("Label")
-		if optionLabel then
-			local cap = optionLabel:FindFirstChildOfClass("UITextSizeConstraint")
-				or Instance.new("UITextSizeConstraint")
-			cap.MaxTextSize = 24 -- keeps room round the text, also for "Cinematic"
-			cap.Parent = optionLabel
-		end
 		button.Activated:Connect(function()
 			choose(index)
 			show(index)
@@ -149,49 +158,38 @@ end
 function SettingsPanel.start()
 	local gui = Style.screen("Settings")
 	gui.DisplayOrder = 12
+	local canvas = Style.canvas(gui)
 
-	-- Top left, above the goal tracker: the top right is where Roblox shows its player list.
-	local open = Style.roundButton(gui, "Open", "gear", 56, UDim2.fromOffset(12, 8))
+	-- Top left, above the goal tracker: the top right is where Roblox shows its player list (01-hud.png).
+	local open = Style.roundButton(canvas, "Open", "gear", UiKit.GEAR_SIZE, UDim2.fromOffset(UiKit.EDGE, 12))
 	gearButton = open
 	if UiKit.ICONS.gear == "" then
 		open.Text = "S" -- until the gear icon is uploaded
 	end
 
-	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 16
+	local panelHeight = FIRST_ROW + ROW * #SLIDERS + SWITCH_ROW * 2 - (SWITCH_ROW - SWITCH_GAP - SWITCH_HEIGHT) + BOTTOM
 	local panel = Style.panel(
-		gui,
+		canvas,
 		"Panel",
-		UDim2.new(0.92, 0, 0, panelHeight),
-		-- In the middle of the screen, clear of the money counter at the top.
-		UDim2.fromScale(0.5, 0.5),
+		UDim2.fromOffset(PANEL_WIDTH, panelHeight),
+		-- In the middle of the screen, a little low: clear of the money counter at the top.
+		UDim2.new(0.5, 0, 0.5, 30),
 		Vector2.new(0.5, 0.5),
 		true
 	)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(640, panelHeight)
-	limit.Parent = panel
-	-- A short screen (a phone on its side) shrinks the panel to fit; a big one leaves it at full size. Worked
-	-- out from the ScreenGui's real size, which is only known once it is in PlayerGui and changes with the window.
-	local fit = Instance.new("UIScale")
-	fit.Parent = panel
-	local function resize()
-		local height = gui.AbsoluteSize.Y
-		if height > 0 then
-			fit.Scale = math.clamp((height - 140) / panelHeight, 0.5, 1)
-		end
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+	-- A short screen (a phone on its side) shrinks the panel to fit; a big one leaves it at full size.
+	Style.fit(panel, PANEL_WIDTH + 40, panelHeight + 60)
 	panel.Visible = false
 	shownPanel = panel
-	Style.title(panel, "Settings", 200)
+	Style.title(panel, "SETTINGS", 276)
 	local close = Style.closeButton(panel)
 
 	local sliders: { [string]: Slider } = {}
 	for index, entry in SLIDERS do
-		sliders[entry.key] = slider(panel, entry.key, entry.label, FIRST_ROW + (index - 1) * SLIDER_ROW)
+		sliders[entry.key] = slider(panel, entry.key, entry.label, FIRST_ROW + (index - 1) * ROW)
 	end
 	-- The graphics switch: Full, or Light (fewer guests, thinner bloom, no beams, fewer particles).
-	local graphicsY = FIRST_ROW + #SLIDERS * SLIDER_ROW
+	local graphicsY = FIRST_ROW + #SLIDERS * ROW
 	local showGraphics = switch(panel, "Graphics", "Graphics", { "Full", "Light" }, graphicsY, function(index)
 		local levels = Preferences.get()
 		levels.low = index == 2
@@ -234,7 +232,6 @@ function SettingsPanel.start()
 	end)
 	drawAll()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	resize()
 end
 
 return SettingsPanel

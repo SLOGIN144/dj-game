@@ -21,13 +21,20 @@ local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
 local MoveOn = {}
 
-local PANEL_WIDTH = 520
-local PANEL_HEIGHT = 300
-local BIG_WIDTH = 300
-local BIG_HEIGHT = 76
-local SMALL_WIDTH = 320
-local SMALL_HEIGHT = 92
-local BOTTOM_GAP = 120 -- px from the screen's bottom edge to the small button, clear of the decks' buttons
+-- Design px (Style.canvas; 06-move-on.png, reference px x2).
+local PANEL_WIDTH = 1000
+local PANEL_HEIGHT = 520
+local PANEL_DROP = 20 -- the panel's centre sits this far below the canvas's centre
+local CARD_TOP = 186
+local CARD_WIDTH = 424
+local CARD_HEIGHT = 174
+local CARD_GAP = 20
+local BIG_WIDTH = 340
+local BIG_HEIGHT = 96
+local BIG_BOTTOM = 30 -- the big button's gap to the panel's bottom edge
+local SMALL_WIDTH = 440
+local SMALL_HEIGHT = 120
+local BOTTOM_GAP = 170 -- from the canvas's bottom edge to the small button, clear of the decks' buttons
 local POP_TIME = 0.5 -- seconds a panel or button takes to pop in
 local BREATH = 0.035 -- how much a button grows and shrinks
 local SWEEP_EVERY = 2.6 -- seconds between shine sweeps
@@ -46,6 +53,7 @@ type Shiny = {
 }
 
 local gui: ScreenGui
+local canvas: Frame
 local dialog: Frame -- the dimmed backdrop and the panel
 local panel: Frame
 local panelScale: UIScale
@@ -112,10 +120,11 @@ end
 
 -- Stars and coins fly out of `from` and fade; the screen flashes white for a moment.
 local function burst(from: GuiObject)
-	local centre = from.AbsolutePosition + from.AbsoluteSize / 2 - gui.AbsolutePosition
+	-- Real px on the screen, turned into the canvas's design px.
+	local centre = (from.AbsolutePosition + from.AbsoluteSize / 2 - canvas.AbsolutePosition) / Style.scale()
 	local spots = Instance.new("Folder")
 	spots.Name = "Burst"
-	spots.Parent = gui
+	spots.Parent = canvas
 	for index = 1, BURST_COUNT do
 		local star = Style.icon(
 			spots,
@@ -171,7 +180,7 @@ end
 
 -- Gives a button its glow ring, shine band and sparkles. Everything on the face goes inside its surface, so it sinks
 -- with the press and the surface's rounded corners clip the shine.
-local function makeShiny(button: TextButton, sparkleCount: number): Shiny
+local function makeShiny(button: TextButton, sparkleCount: number, ring: boolean): Shiny
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
 
@@ -189,6 +198,7 @@ local function makeShiny(button: TextButton, sparkleCount: number): Shiny
 	glowStroke.Thickness = 6
 	glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	glowStroke.Parent = glow
+	glow.Visible = ring -- the panel's button has none (06-move-on.png); the small reminder keeps its glow
 	Style.graphic(glow)
 
 	local face = button:FindFirstChild("Surface") :: Frame
@@ -266,141 +276,146 @@ local function animate()
 end
 
 -- The face of a MOVE ON button: the arrow, the title, and under it (the small button only) where it goes.
-local function face(button: TextButton, height: number, subtitleLabel: boolean): TextLabel?
+local function face(button: TextButton, subtitleLabel: boolean): TextLabel?
 	local surface = button:FindFirstChild("Surface") :: Frame
-	local title = Style.label(
-		surface,
-		"Title",
-		"MOVE ON",
-		UDim2.new(1, -110, 0, if subtitleLabel then 46 else height - 20),
-		UDim2.fromOffset(86, if subtitleLabel then 8 else 10)
-	)
-	title.ZIndex = 2
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 40
-	limit.Parent = title
-	Style.icon(surface, "Arrow", "arrow", UDim2.fromOffset(44, 44), UDim2.fromOffset(48, height / 2 - 2), Style.TEXT).ZIndex =
-		2
+	-- The arrow and MOVE ON, centred together (06-move-on.png); the small button adds where it goes under them.
+	button.Text = "MOVE ON"
+	Style.buttonText(button, 40)
+	Style.buttonIcon(button, "arrow", 40)
 	if not subtitleLabel then
 		return nil
 	end
-	local destination =
-		Style.label(surface, "Next", "", UDim2.new(1, -110, 0, 24), UDim2.fromOffset(86, 56), Style.TEXT, Style.BODY)
+	local content = surface:FindFirstChild("Content") :: Frame
+	content.Position = UDim2.new(0.5, 0, 0, 38)
+	local destination = Style.label(
+		surface,
+		"Next",
+		"",
+		UDim2.new(1, -40, 0, 26),
+		UDim2.new(0, 20, 1, -42),
+		Style.TEXT,
+		Style.BODY_BOLD
+	)
 	destination.ZIndex = 2
 	destination.TextScaled = false
-	destination.TextSize = UiKit.DETAIL_SIZE
+	destination.TextSize = UiKit.TITLE_SIZE
 	return destination
 end
 
 -- A small caption line, centred in `parent`.
 local function caption(parent: Instance, name: string, line: string, position: UDim2, size: UDim2): TextLabel
-	local label = Style.label(parent, name, line, size, position, Style.MUTED, Style.BODY)
+	local label = Style.label(parent, name, line, size, position, Style.MUTED, Style.BODY_BOLD)
 	label.TextScaled = false
-	label.TextSize = UiKit.MIN_TEXT
+	label.TextSize = UiKit.TAB_TEXT
 	label.TextWrapped = true
 	return label
 end
 
 local function buildPanel()
+	-- The panel over the game, without a dim (06-move-on.png).
 	dialog = Instance.new("Frame")
 	dialog.Name = "Dialog"
+	dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+	dialog.Position = UDim2.fromScale(0.5, 0.5)
 	dialog.Size = UDim2.fromScale(1, 1)
 	dialog.BackgroundTransparency = 1
-	dialog.Parent = gui
-	-- A dim over the game, so the panel reads like in the reference. It lets clicks through.
-	local backdrop = Instance.new("Frame")
-	backdrop.Name = "Backdrop"
-	backdrop.Size = UDim2.fromScale(1, 1)
-	backdrop.BackgroundColor3 = UiKit.INK
-	backdrop.BackgroundTransparency = 0.35
-	backdrop.BorderSizePixel = 0
-	backdrop.Parent = dialog
-	Style.graphic(backdrop)
+	dialog.Parent = canvas
 
 	panel = Style.panel(
 		dialog,
 		"Panel",
-		UDim2.new(0.9, 0, 0, PANEL_HEIGHT),
-		UDim2.new(0.5, 0, 0.5, 12),
+		UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT),
+		UDim2.new(0.5, 0, 0.5, PANEL_DROP),
 		Vector2.new(0.5, 0.5),
 		true
 	)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(300, PANEL_HEIGHT)
-	limit.MaxSize = Vector2.new(PANEL_WIDTH, PANEL_HEIGHT)
-	limit.Parent = panel
 	panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
-	Style.title(panel, "MOVE ON", 200)
+	Style.title(panel, "MOVE ON", 272)
 	Style.closeButton(panel).Activated:Connect(function()
 		panelOpen = false
 		refresh()
 	end)
 
-	heading = Style.label(panel, "Heading", "", UDim2.new(1, -112, 0, 34), UDim2.fromOffset(56, 36))
-	local headingLimit = Instance.new("UITextSizeConstraint")
-	headingLimit.MaxTextSize = 30
-	headingLimit.Parent = heading
+	heading = Style.label(panel, "Heading", "", UDim2.new(1, -160, 0, 44), UDim2.fromOffset(80, 72))
+	heading.TextScaled = false
+	heading.TextSize = 34
 	caption(
 		panel,
 		"Hint",
 		"Build the next floor on top of your tower.",
-		UDim2.fromOffset(16, 74),
-		UDim2.new(1, -32, 0, 22)
+		UDim2.fromOffset(40, 128),
+		UDim2.new(1, -80, 0, 28)
 	)
 
 	-- Two cards: what this floor earns, and the floor that comes next.
-	local left = Style.row(panel, "EarnsCard", 84, 1)
-	left.Position = UDim2.fromOffset(16, 106)
-	left.Size = UDim2.new(0.5, -22, 0, 84)
-	caption(left, "Label", "THIS FLOOR EARNS", UDim2.fromOffset(8, 8), UDim2.new(1, -16, 0, 18)).TextSize = 14
-	earns = Style.label(left, "Value", "", UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 32), Style.GOOD)
-	local earnsLimit = Instance.new("UITextSizeConstraint")
-	earnsLimit.MaxTextSize = 36
-	earnsLimit.Parent = earns
+	local cardsLeft = (PANEL_WIDTH - 2 * CARD_WIDTH - CARD_GAP) / 2
+	local left = Style.row(panel, "EarnsCard", CARD_HEIGHT, 1)
+	left.Position = UDim2.fromOffset(cardsLeft, CARD_TOP)
+	left.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
+	caption(left, "Label", "THIS FLOOR EARNS", UDim2.fromOffset(16, 34), UDim2.new(1, -32, 0, 28))
+	earns = Style.label(left, "Value", "", UDim2.new(1, -32, 0, 60), UDim2.fromOffset(16, 76), Style.GOOD)
+	earns.TextScaled = false
+	earns.TextSize = 48
 
-	local right = Style.row(panel, "NextCard", 84, 2)
-	right.Position = UDim2.new(0.5, 6, 0, 106)
-	right.Size = UDim2.new(0.5, -22, 0, 84)
-	caption(right, "Label", "NEXT FLOOR", UDim2.fromOffset(8, 8), UDim2.new(1, -16, 0, 18)).TextSize = 14
-	local badge, badgeNumber = Style.floorBadge(right, "Floor", "", 44)
-	badge.Position = UDim2.fromOffset(12, 32)
+	local right = Style.row(panel, "NextCard", CARD_HEIGHT, 2)
+	right.Position = UDim2.fromOffset(cardsLeft + CARD_WIDTH + CARD_GAP, CARD_TOP)
+	right.Size = UDim2.fromOffset(CARD_WIDTH, CARD_HEIGHT)
+	caption(right, "Label", "NEXT FLOOR", UDim2.fromOffset(16, 34), UDim2.new(1, -32, 0, 28))
+	-- The badge and the name, centred together under the caption.
+	local nextGroup = Instance.new("Frame")
+	nextGroup.Name = "Next"
+	nextGroup.AnchorPoint = Vector2.new(0.5, 0)
+	nextGroup.Position = UDim2.new(0.5, 0, 0, 72)
+	nextGroup.Size = UDim2.fromOffset(0, 64)
+	nextGroup.AutomaticSize = Enum.AutomaticSize.X
+	nextGroup.BackgroundTransparency = 1
+	nextGroup.Parent = right
+	local nextRow = Instance.new("UIListLayout")
+	nextRow.FillDirection = Enum.FillDirection.Horizontal
+	nextRow.VerticalAlignment = Enum.VerticalAlignment.Center
+	nextRow.SortOrder = Enum.SortOrder.LayoutOrder
+	nextRow.Padding = UDim.new(0, 16)
+	nextRow.Parent = nextGroup
+	local badge, badgeNumber = Style.floorBadge(nextGroup, "Floor", "", 64, "special")
+	badge.LayoutOrder = 1
 	nextBadge = badgeNumber
-	nextName = Style.label(right, "Name", "", UDim2.new(1, -72, 0, 40), UDim2.fromOffset(62, 32))
-	nextName.TextXAlignment = Enum.TextXAlignment.Left
-	local nameLimit = Instance.new("UITextSizeConstraint")
-	nameLimit.MaxTextSize = 26
-	nameLimit.Parent = nextName
+	nextName = Style.label(nextGroup, "Name", "", UDim2.fromOffset(0, 44), UDim2.new())
+	nextName.LayoutOrder = 2
+	nextName.AutomaticSize = Enum.AutomaticSize.X
+	nextName.TextScaled = false
+	nextName.TextSize = 34
 
 	-- The big MOVE ON button at the bottom, pink->orange, shining.
-	big = Style.button(panel, "MoveOn", "", UDim2.new(0.7, 0, 0, BIG_HEIGHT), UDim2.new(0.5, 0, 1, -16), "accent")
+	big = Style.button(
+		panel,
+		"MoveOn",
+		"",
+		UDim2.fromOffset(BIG_WIDTH, BIG_HEIGHT),
+		UDim2.new(0.5, 0, 1, -BIG_BOTTOM),
+		"accent"
+	)
 	big.AnchorPoint = Vector2.new(0.5, 1)
-	local bigLimit = Instance.new("UISizeConstraint")
-	bigLimit.MinSize = Vector2.new(220, BIG_HEIGHT)
-	bigLimit.MaxSize = Vector2.new(BIG_WIDTH, BIG_HEIGHT)
-	bigLimit.Parent = big
-	face(big, BIG_HEIGHT, false)
-	bigShiny = makeShiny(big, SPARKLES)
+	face(big, false)
+	bigShiny = makeShiny(big, SPARKLES, false)
 	big.Activated:Connect(press)
+	-- A small screen shrinks the whole dialog (the panel has its own UIScale for the pop, and one is all a frame takes).
+	Style.fit(dialog, PANEL_WIDTH + 2 * UiKit.CLOSE_SIZE, PANEL_HEIGHT + 2 * UiKit.PLAQUE_HEIGHT + 2 * PANEL_DROP)
 end
 
 local function buildSmall()
 	small = Style.button(
-		gui,
+		canvas,
 		"Reminder",
 		"",
-		UDim2.new(0.6, 0, 0, SMALL_HEIGHT),
+		UDim2.fromOffset(SMALL_WIDTH, SMALL_HEIGHT),
 		UDim2.new(0.5, 0, 1, -BOTTOM_GAP),
 		"accent"
 	)
 	small.AnchorPoint = Vector2.new(0.5, 1)
 	small.Visible = false
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(240, SMALL_HEIGHT)
-	limit.MaxSize = Vector2.new(SMALL_WIDTH, SMALL_HEIGHT)
-	limit.Parent = small
-	smallNext = face(small, SMALL_HEIGHT, true) :: TextLabel
-	smallShiny = makeShiny(small, SPARKLES)
+	smallNext = face(small, true) :: TextLabel
+	smallShiny = makeShiny(small, SPARKLES, true)
 	small.Activated:Connect(function()
 		panelOpen = true
 		refresh()
@@ -419,6 +434,7 @@ function MoveOn.start()
 	gui = Style.screen("MoveOn")
 	gui.DisplayOrder = 5 -- under the shop and the other panels (7), over the HUD
 	gui.Enabled = false
+	canvas = Style.canvas(gui)
 
 	buildPanel()
 	buildSmall()

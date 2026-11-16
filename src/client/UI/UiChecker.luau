@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shop = require(script.Parent.Shop)
+local Style = require(script.Parent.Style)
 local UiLayout = require(ReplicatedStorage.Shared.Util.UiLayout)
 
 local UiChecker = {}
@@ -96,8 +97,22 @@ local function report()
 		local gui = playerGui:FindFirstChild(name)
 		-- Held hidden for now (Style.hold): it can't show until it's released.
 		if gui and gui:GetAttribute("UiHeld") ~= true then
+			-- What a module builds sits on its canvas (Style.canvas), which is the screen in design px.
+			local children = gui:GetChildren()
 			for _, child in gui:GetChildren() do
-				if child:IsA("GuiObject") and child.Name ~= "Float" and child:GetAttribute("UiHeld") ~= true then
+				if child:GetAttribute("UiCanvas") == true then
+					for _, inner in child:GetChildren() do
+						table.insert(children, inner)
+					end
+				end
+			end
+			for _, child in children do
+				if
+					child:IsA("GuiObject")
+					and child.Name ~= "Float"
+					and child:GetAttribute("UiHeld") ~= true
+					and child:GetAttribute("UiCanvas") ~= true
+				then
 					table.insert(roots, snapshot(child, true))
 				end
 			end
@@ -109,9 +124,19 @@ local function report()
 	local topInset = GuiService:GetGuiInset()
 	local total = 0
 	for _, screen in SCREENS do
-		local issues = UiLayout.check(roots, screen.width, screen.height - topInset.Y)
+		local scale = Style.designScale(Vector2.new(screen.width, screen.height))
+		local issues = UiLayout.check(roots, screen.width, screen.height - topInset.Y, scale)
 		total += #issues
-		print(string.format("[UiCheck] %s (%dx%d): %d issues", screen.name, screen.width, screen.height, #issues))
+		print(
+			string.format(
+				"[UiCheck] %s (%dx%d, x%.2f): %d issues",
+				screen.name,
+				screen.width,
+				screen.height,
+				scale,
+				#issues
+			)
+		)
 		for _, issue in issues do
 			print(string.format("[UiCheck]   %s  %s: %s", issue.rule, issue.path, issue.detail))
 		end

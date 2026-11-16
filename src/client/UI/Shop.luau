@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local Locations = require(ReplicatedStorage.Shared.Config.Locations)
 local Hud = require(script.Parent.Hud)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
@@ -31,14 +32,23 @@ local Shop = {}
 
 local KEY = Enum.KeyCode.B
 local REFRESH = 0.2
-local BUTTON_WIDTH = 160 -- the open button: a pill with a cart and SHOP, like the kit's HUD
-local BUTTON_HEIGHT = 60
-local TAB_WIDTH = 190
-local LIST_TOP = 104 -- under the plaque and the tabs
-local LIST_BOTTOM = 12
-local PLAQUE_CLEAR = 90 -- the panel's top edge stays this far down: the plaque sticks out above it
-local ROW_HEIGHT = UiKit.THUMB + 24 -- Style.listRow
-local ROW_GAP = UiKit.ROW_SHADOW + 6 -- Style.list
+-- Design px (Style.canvas; 01-hud.png, 02-shop-upgrades.png, 03-shop-staff.png, reference px x2).
+local BUTTON_WIDTH = 188 -- the open button: a pink->orange pill with a cart and SHOP
+local BUTTON_HEIGHT = 72
+local BUTTON_Y = 474 -- its centre, from the canvas top (01-hud.png: the right edge, a little above the middle)
+local PHONE_BUTTON_TOP = 210 -- on a phone it sits under the toast (11-hud-phone.png)
+local KEY_BADGE = 36
+local PANEL_WIDTH = 1160
+local PANEL_TOP = 136 -- the panel's top edge
+local TAB_TOP = 62
+local UPGRADES_TAB_WIDTH = 216
+local STAFF_TAB_WIDTH = 170
+local TAB_GAP = 12
+local LIST_TOP = 130 -- under the plaque and the tabs
+local PROGRESS = 96 -- the floor's progress under the list: its label line and the bar
+local BOTTOM = 32
+local ROW_HEIGHT = UiKit.ROW_HEIGHT -- Style.listRow
+local ROW_GAP = UiKit.ROW_GAP -- Style.list
 local LIST_PADDING = Style.OUTLINE * 2 + UiKit.ROW_SHADOW + 2 -- Style.list's own padding, top and bottom
 
 local REFUSALS: { [string]: string } = {
@@ -54,7 +64,13 @@ type Row = { parts: Style.ListRow, cost: number? }
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
+local canvas: Frame
 local panel: Frame
+local progressLabel: TextLabel
+local progressCount: TextLabel
+local progressFrame: Frame
+local setProgress: (fraction: number) -> ()
+local lastBought: { title: string, detail: string }? = nil
 local list: ScrollingFrame
 local iconButton: TextButton
 local tabButtons: { [Tab]: TextButton } = {}
@@ -126,17 +142,47 @@ local function nothingBuilt(): boolean
 	return built ~= nil and #built:GetChildren() == 0
 end
 
--- Fits the panel to its rows (it hugs its content) and keeps it clear of the top bar and the plaque.
+-- How far the floor is: items built out of all its items (02-shop-upgrades.png "LAUNDROMAT 6 / 10").
+local function floorProgress(): (string, number, number)
+	local id = locationId()
+	local name = ""
+	for _, location in Locations do
+		if location.id == id then
+			name = location.name
+		end
+	end
+	local plot = plotRef
+	local built = if plot then plot:FindFirstChild("Items") else nil
+	local total = if id then #(Items[id] or {}) else 0
+	return string.upper(name), if built then #built:GetChildren() else 0, total
+end
+
+-- Fits the panel to its rows (it hugs its content), under the HUD; a short screen scrolls the list.
 local function layout()
 	if not gui or not panel then
 		return
 	end
-	local viewport = gui.AbsoluteSize.Y
+	local room = Style.designSize().Y
+	local showProgress = tab == "items"
+	local below = if showProgress then PROGRESS else 0
 	local content = if rowCount > 0 then rowCount * ROW_HEIGHT + (rowCount - 1) * ROW_GAP + LIST_PADDING else 60
-	local height = math.min(LIST_TOP + content + LIST_BOTTOM, viewport - PLAQUE_CLEAR - 12)
-	panel.Size = UDim2.new(0.9, 0, 0, height)
-	panel.Position = UDim2.new(0.5, 0, 0, math.max(PLAQUE_CLEAR, math.floor((viewport - height) / 2)))
-	list.Size = UDim2.new(1, -24, 0, height - LIST_TOP - LIST_BOTTOM)
+	local wanted = LIST_TOP + content + below + BOTTOM
+	-- On a short screen the panel takes the room under its plaque and the list scrolls; on a phone it may also shrink
+	-- (Style.fit), so it is measured against the room it will be shrunk into.
+	local fit = panel:FindFirstChild("Fit") :: UIScale?
+	local shrink = if fit then fit.Scale else 1
+	local height = math.min(wanted, (room - PANEL_TOP - 24) / shrink)
+	height = math.max(height, LIST_TOP + ROW_HEIGHT + below + BOTTOM)
+	panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
+	panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * shrink / 2)
+	list.Size = UDim2.fromOffset(PANEL_WIDTH - 2 * UiKit.PANEL_PAD + 14, height - LIST_TOP - below - BOTTOM)
+	progressFrame.Visible = showProgress
+	if showProgress then
+		local name, built, total = floorProgress()
+		progressLabel.Text = name
+		progressCount.Text = string.format("%d / %d", built, total)
+		setProgress(if total > 0 then built / total else 0)
+	end
 end
 
 local function refresh()
@@ -171,13 +217,10 @@ local function addRow(
 	detail: string,
 	price: string,
 	action: string,
-	icon: string
+	icon: string,
+	paint: string
 ): Style.ListRow
-	local parts = Style.listRow(list, key, order, name, detail, icon)
-	-- The texts take what the price pill and the button leave, so they follow the panel's width.
-	local textLeft = UiKit.THUMB + 28
-	parts.title.Size = UDim2.new(1, -(textLeft + 264), 0, 32)
-	parts.detail.Size = UDim2.new(1, -(textLeft + 264), 0, 40)
+	local parts = Style.listRow(list, key, order, name, detail, icon, paint)
 	parts.amount.Text = price
 	parts.buy.Text = string.upper(action)
 	rowCount += 1
@@ -200,6 +243,7 @@ local function buildItems(id: string)
 		local detail = if room > 0
 			then string.format("%s  +%d guest%s", earns, room, if room == 1 then "" else "s")
 			else earns
+		local look = UiKit.SLOT_LOOK[item.slot] or { icon = "star", paint = "main" }
 		local parts = addRow(
 			itemId,
 			order,
@@ -207,13 +251,15 @@ local function buildItems(id: string)
 			detail,
 			if effect.cost == 0 then "FREE" else Format.money(effect.cost),
 			"Buy",
-			if item.kind == "gear" then "headphones" else "star"
+			look.icon,
+			look.paint
 		)
 		parts.buy.Activated:Connect(function()
 			if effect.cost > number(player:GetAttribute("Cash")) then
 				Hud.float(REFUSALS.cash, Style.BAD)
 				return
 			end
+			lastBought = { title = "Upgrade bought!", detail = item.name .. ": " .. detail }
 			Remotes.event("BuyItem"):FireServer(itemId)
 		end)
 		rows[itemId] = { parts = parts, cost = effect.cost }
@@ -241,15 +287,32 @@ local function buildStaff(id: string)
 				nextBonus
 			)
 			else string.format("Level %d/%d. %s", level, StaffRules.maxLevel(role), current or role.job)
+		local look = UiKit.STAFF_LOOK[role.id] or { icon = "person", paint = "special" }
+		-- The name carries the level, as in 03-shop-staff.png ("Bouncer  Lv 1 > 2", "Host  Lv 3").
+		local title = if level == 0
+			then role.name
+			elseif nextLevel then string.format("%s  Lv %d > %d", role.name, level, nextLevel)
+			else string.format("%s  Lv %d", role.name, level)
 		local parts = addRow(
 			role.id,
 			order,
-			role.name,
-			detail,
+			title,
+			if level == 0 then role.job else detail,
 			if cost then Format.money(cost) else "TOP",
-			if not nextLevel then "Max" elseif level == 0 then "Hire" else "Level up",
-			"person"
+			if level == 0 then "Hire" else "Upgrade",
+			look.icon,
+			look.paint
 		)
+		-- HIRE carries a person, UPGRADE an arrow; a wider button for the longer word.
+		Style.buttonIcon(parts.buy, if level == 0 then "person" else "arrow", 26)
+		parts.buy.Size = if level > 0
+			then UDim2.fromOffset(244, UiKit.BUTTON_HEIGHT)
+			else UDim2.fromOffset(172, UiKit.BUTTON_HEIGHT)
+		parts.price.Position = UDim2.new(1, -(UiKit.ROW_RIGHT + parts.buy.Size.X.Offset + UiKit.PRICE_GAP), 0.5, 0)
+		if not nextLevel then
+			-- At the top level: a gold star and MAX instead of a price and a button.
+			Style.setOwnedLook(parts, "MAX", Style.GOLD, "gold", "star")
+		end
 		parts.buy.Activated:Connect(function()
 			if not cost then
 				Hud.float(REFUSALS.max, Style.WARN)
@@ -324,106 +387,87 @@ function Shop.toggle()
 	end
 end
 
--- A little cart, drawn until there are generated icons (UiKit ICONS.cart).
-local function drawCart(parent: Instance, position: UDim2)
-	if UiKit.ICONS.cart ~= "" then
-		Style.icon(parent, "Cart", "cart", UDim2.fromOffset(30, 30), position).ZIndex = 2
-		return
-	end
-	local cart = Instance.new("Frame")
-	cart.Name = "Cart"
-	cart.AnchorPoint = Vector2.new(0.5, 0.5)
-	cart.Position = position
-	cart.Size = UDim2.fromOffset(36, 36)
-	cart.BackgroundTransparency = 1
-	cart.ZIndex = 2
-	cart.Parent = parent
-	Style.graphic(cart)
-	local function piece(name: string, x: number, y: number, width: number, height: number, radius: UDim)
-		local frame = Instance.new("Frame")
-		frame.Name = name
-		frame.Position = UDim2.fromOffset(x, y)
-		frame.Size = UDim2.fromOffset(width, height)
-		frame.BackgroundColor3 = Style.TEXT
-		frame.BorderSizePixel = 0
-		frame.ZIndex = 2
-		frame.Parent = cart
-		Style.corner(frame, radius)
-	end
-	piece("Handle", 2, 5, 9, 3, UDim.new(0.5, 0))
-	piece("Basket", 8, 8, 24, 14, UDim.new(0, 3))
-	piece("Rail", 10, 24, 20, 3, UDim.new(0.5, 0))
-	piece("WheelLeft", 11, 29, 6, 6, UDim.new(0.5, 0))
-	piece("WheelRight", 23, 29, 6, 6, UDim.new(0.5, 0))
-end
-
 function Shop.start()
 	plotRef = OwnPlot.wait()
 	gui = Style.screen("Shop")
 	gui.DisplayOrder = 7 -- above the DJ set's lanes (UI/SetUI, 6)
+	canvas = Style.canvas(gui)
 
-	-- The button at the right edge: pink->orange pill, a cart, SHOP, and the key letter on a small tile.
+	-- The button at the right edge: a pink->orange pill with a cart and SHOP, and the key letter on a small tile.
 	iconButton = Style.button(
-		gui,
+		canvas,
 		"Open",
-		"",
+		"SHOP",
 		UDim2.fromOffset(BUTTON_WIDTH, BUTTON_HEIGHT),
-		UDim2.new(1, -16, 0.72, 0),
+		UDim2.new(1, -UiKit.EDGE, 0, BUTTON_Y),
 		"accent"
 	)
 	iconButton.AnchorPoint = Vector2.new(1, 0.5)
-	local face = iconButton:FindFirstChild("Surface") :: Frame -- inside the surface, so they sink with the press
-	drawCart(face, UDim2.fromOffset(38, BUTTON_HEIGHT / 2 - 3))
-	local shopText = Style.label(face, "Text", "SHOP", UDim2.new(1, -84, 1, -22), UDim2.fromOffset(68, 8))
-	local textLimit = Instance.new("UITextSizeConstraint")
-	textLimit.MaxTextSize = UiKit.TITLE_SIZE
-	textLimit.Parent = shopText
+	Style.buttonIcon(iconButton, "cart", 32)
 	if not UserInputService.TouchEnabled then
 		local badge = Instance.new("Frame")
 		badge.Name = "KeyBadge"
-		badge.Position = UDim2.fromOffset(-8, -10)
+		badge.Position = UDim2.fromOffset(-12, -14)
 		badge:SetAttribute("UiOverhang", true)
-		badge.Size = UDim2.fromOffset(26, 26)
+		badge.Size = UDim2.fromOffset(KEY_BADGE, KEY_BADGE)
 		badge.BackgroundColor3 = Style.TEXT
 		badge.BorderSizePixel = 0
 		badge.ZIndex = 3
 		badge.Parent = iconButton
-		Style.corner(badge, UDim.new(0, 7))
+		Style.corner(badge, UDim.new(0, 9))
 		Style.stroke(badge, Style.OUTLINE_COLOUR)
 		local key = Style.label(badge, "Key", "B", UDim2.fromScale(1, 1), UDim2.new(), UiKit.INK)
 		key.ZIndex = 4
 		key.TextScaled = false
-		key.TextSize = UiKit.MIN_TEXT
+		key.TextSize = 20
 		local keyOutline = key:FindFirstChild("TextOutline")
 		if keyOutline then
 			keyOutline:Destroy() -- a dark letter on a light tile needs none
 		end
 	end
 	iconButton.Activated:Connect(Shop.toggle)
+	Style.onResize(function()
+		if Style.isPhone() then
+			iconButton.AnchorPoint = Vector2.new(1, 0)
+			iconButton.Position = UDim2.new(1, -UiKit.EDGE, 0, PHONE_BUTTON_TOP)
+		else
+			iconButton.AnchorPoint = Vector2.new(1, 0.5)
+			iconButton.Position = UDim2.new(1, -UiKit.EDGE, 0, BUTTON_Y)
+		end
+	end)
 
 	-- The panel: `layout` sizes it to hug its rows.
-	panel = Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.5), UDim2.fromScale(0.5, 0.3), Vector2.new(0.5, 0), true)
+	panel = Style.panel(
+		canvas,
+		"Panel",
+		UDim2.fromOffset(PANEL_WIDTH, 600),
+		UDim2.new(0.5, 0, 0, PANEL_TOP + 300),
+		Vector2.new(0.5, 0.5),
+		true
+	)
 	panel.Visible = false
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(700, 2000)
-	limit.Parent = panel
-	Style.title(panel, "SHOP", 220)
+	Style.title(panel, "SHOP", 196)
 	Style.closeButton(panel).Activated:Connect(Shop.close)
+	-- A narrow screen shrinks the panel to its width; its height is `layout`'s (the list scrolls).
+	Style.fit(panel, PANEL_WIDTH + 40, math.huge)
+	Style.onResize(layout)
 
-	-- The tabs.
+	-- The tabs, with their icons.
 	tabButtons.items = Style.tab(
 		panel,
 		"UpgradesTab",
 		"Upgrades",
-		UDim2.fromOffset(TAB_WIDTH, UiKit.TAB_HEIGHT),
-		UDim2.fromOffset(16, 38)
+		UDim2.fromOffset(UPGRADES_TAB_WIDTH, UiKit.TAB_HEIGHT),
+		UDim2.fromOffset(UiKit.PANEL_PAD, TAB_TOP),
+		"bolt"
 	)
 	tabButtons.staff = Style.tab(
 		panel,
 		"StaffTab",
 		"Staff",
-		UDim2.fromOffset(TAB_WIDTH, UiKit.TAB_HEIGHT),
-		UDim2.fromOffset(16 + TAB_WIDTH + 10, 38)
+		UDim2.fromOffset(STAFF_TAB_WIDTH, UiKit.TAB_HEIGHT),
+		UDim2.fromOffset(UiKit.PANEL_PAD + UPGRADES_TAB_WIDTH + TAB_GAP, TAB_TOP),
+		"person"
 	)
 	tabButtons.items.Activated:Connect(function()
 		showTab("items")
@@ -432,21 +476,53 @@ function Shop.start()
 		showTab("staff")
 	end)
 
-	list = Style.list(panel, "List", UDim2.fromOffset(12, LIST_TOP), UDim2.new(1, -24, 1, -(LIST_TOP + LIST_BOTTOM)))
+	list = Style.list(
+		panel,
+		"List",
+		UDim2.fromOffset(UiKit.PANEL_PAD - 4, LIST_TOP),
+		UDim2.fromOffset(PANEL_WIDTH - 2 * UiKit.PANEL_PAD + 14, 400)
+	)
+
+	-- The floor's progress under the list: its name, how many items are built, and a green bar of segments.
+	progressFrame = Instance.new("Frame")
+	progressFrame.Name = "Progress"
+	progressFrame.AnchorPoint = Vector2.new(0, 1)
+	progressFrame.Position = UDim2.new(0, UiKit.PANEL_PAD, 1, -BOTTOM)
+	progressFrame.Size = UDim2.new(1, -2 * UiKit.PANEL_PAD, 0, PROGRESS - 16)
+	progressFrame.BackgroundTransparency = 1
+	progressFrame.Parent = panel
+	progressLabel = Style.label(progressFrame, "Name", "", UDim2.new(0.6, 0, 0, 24), UDim2.new(), Style.TEXT)
+	progressLabel.TextScaled = false
+	progressLabel.TextSize = UiKit.TAB_TEXT
+	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
+	progressCount =
+		Style.label(progressFrame, "Count", "", UDim2.new(0.4, 0, 0, 24), UDim2.fromScale(0.6, 0), Style.GOOD)
+	progressCount.TextScaled = false
+	progressCount.TextSize = UiKit.TAB_TEXT
+	progressCount.TextXAlignment = Enum.TextXAlignment.Right
+	local _, set =
+		Style.progressBar(progressFrame, "Bar", 10, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 36), nil, "buy")
+	setProgress = set
 
 	Remotes.event("BuyResult").OnClientEvent:Connect(function(ok: unknown, why: unknown)
 		if ok == true then
 			Sfx.play("buy")
+			local bought = lastBought
+			if bought then
+				Hud.toast(bought.title, bought.detail)
+			end
 		else
 			Hud.float(REFUSALS[tostring(why)] or "That didn't go through", Style.BAD)
 		end
+		lastBought = nil
 		refresh()
+		layout()
 	end)
 	Remotes.event("StaffResult").OnClientEvent:Connect(function(ok: unknown, roleId: unknown, why: unknown)
 		if ok == true then
 			Sfx.play("buy")
 			local role = if typeof(roleId) == "string" then StaffRules.find(roleId) else nil
-			Hud.float((if role then role.name else "Staff") .. " hired!", Style.GOLD)
+			Hud.toast((if role then role.name else "Staff") .. " hired!", if role then role.job else "")
 		else
 			Hud.float(REFUSALS[tostring(why)] or "That didn't go through", Style.BAD)
 		end
@@ -486,7 +562,6 @@ function Shop.start()
 	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 	rebuild()
 end
 

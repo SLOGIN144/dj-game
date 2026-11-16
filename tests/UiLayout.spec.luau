@@ -211,6 +211,20 @@ return {
 		T.equal(rules({ bottom, other })["touching"], 1)
 	end,
 
+	["on a scaled canvas sizes are design px and the minimums real px"] = function()
+		-- 60 design px at half scale is 30 real px: under a thumb's 44.
+		local button = depthButton("Buy", offset(60, 60))
+		T.equal(next(UiLayout.check({ button }, 1000, 1000, 1)), nil)
+		local found = UiLayout.check({ button }, 1000, 1000, 0.5)
+		T.equal(#found, 1)
+		T.equal(found[1].rule, "small-button")
+		-- The canvas is the screen divided by the scale: 1500 design px fit on a 1000 px screen at 0.5 ...
+		local wide = node("Wide", "frame", offset(1500, 100))
+		T.equal(#UiLayout.check({ wide }, 1000, 1000, 0.5), 0)
+		-- ... but not at full scale.
+		T.equal(UiLayout.check({ wide }, 1000, 1000, 1)[1].rule, "outside")
+	end,
+
 	["hidden things are not checked"] = function()
 		local tiny = depthButton("Tiny", offset(10, 10))
 		tiny.hidden = true

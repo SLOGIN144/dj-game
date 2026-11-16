@@ -20,11 +20,17 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
 local TrackShop = {}
+TrackShop.bonus = 0 -- % income a bought track adds
 
 local REFRESH = 0.5
 
--- Thumbnail tile colours, taken in turn from the kit's own paints (red, blue, orange, green, purple).
-local TILE_PAINTS = { "cancel", "confirm", "main", "buy", "special" }
+-- Design px (Style.canvas; 04-track-shop.png, reference px x2).
+local PANEL_WIDTH = 1160
+local PANEL_TOP = 136
+local LIST_TOP = 60
+local BOTTOM = 28
+-- Thumbnail tile colours, taken in turn (04-track-shop.png: pink, blue, yellow, green, purple).
+local TILE_PAINTS = { "main", "confirm", "gold", "buy", "special" }
 
 type Row = Style.ListRow
 
@@ -68,9 +74,11 @@ local function refresh()
 		if mine[track.id] then
 			local isPlaying = track.id == playing
 			Style.setRowState(row, "owned")
-			local text = row.owned:FindFirstChild("Text") :: TextLabel
-			text.Text = if isPlaying then "PLAYING" else "OWNED"
-			text.TextColor3 = if isPlaying then Style.GOLD else Style.GOOD
+			if isPlaying then
+				Style.setOwnedLook(row, "PLAYING", UiKit.PAINT.main.top, "main", "headphones")
+			else
+				Style.setOwnedLook(row, "OWNED", Style.GOOD, "buy", "check")
+			end
 		else
 			Style.setRowState(row, if money >= track.price then "afford" else "cant")
 		end
@@ -84,20 +92,9 @@ local function buildRow(list: ScrollingFrame, order: number, track: Types.Track)
 		order,
 		track.title,
 		string.format("%s  ·  %d BPM", track.artist, track.bpm),
-		"music"
+		"music",
+		TILE_PAINTS[(order - 1) % #TILE_PAINTS + 1]
 	)
-	-- Widen the text up to the price pill (the kit row leaves less than half the width).
-	local textWidth = UDim2.new(1, -(UiKit.THUMB + 28) - 264, 0, 32)
-	parts.title.Size = textWidth
-	parts.detail.Size = textWidth
-	parts.title.TextTruncate = Enum.TextTruncate.AtEnd
-	local paintName = TILE_PAINTS[(order - 1) % #TILE_PAINTS + 1]
-	local tile = parts.thumb:FindFirstChildOfClass("UIGradient")
-	if tile then
-		local colours = UiKit.PAINT[paintName]
-		tile.Color = ColorSequence.new(colours.top, colours.bottom)
-		tile.Rotation = 90
-	end
 	parts.amount.Text = Format.money(track.price)
 	parts.buy.Activated:Connect(function()
 		Remotes.event("BuyTrack"):FireServer(track.id)
@@ -123,23 +120,33 @@ function TrackShop.start()
 	gui.Enabled = false
 	gui.DisplayOrder = 10
 
+	local canvas = Style.canvas(gui)
+	-- The panel hugs its rows, under the HUD (04-track-shop.png); a short screen scrolls the list.
+	local content = #Tracks * UiKit.ROW_HEIGHT
+		+ (#Tracks - 1) * UiKit.ROW_GAP
+		+ Style.OUTLINE * 2
+		+ UiKit.ROW_SHADOW
+		+ 2
 	local panel =
-		Style.panel(gui, "Panel", UDim2.fromScale(0.92, 0.82), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(720, 520)
-	limit.Parent = panel
-
-	Style.title(panel, "TRACK SHOP", 240)
-	Style.subtitle(
-		panel,
-		string.format(
-			"Each track you buy joins your mix and adds +%d%% income for good.",
-			math.round(Balance.Tracks.bonusPerTrack * 100)
-		)
-	)
+		Style.panel(canvas, "Panel", UDim2.fromOffset(PANEL_WIDTH, 400), UDim2.new(), Vector2.new(0.5, 0.5), true)
+	Style.title(panel, "TRACK SHOP", 328)
 	Style.closeButton(panel).Activated:Connect(TrackShop.close)
-
-	local list = Style.list(panel, "List", UDim2.fromOffset(12, 84), UDim2.new(1, -24, 1, -96))
+	local list = Style.list(
+		panel,
+		"List",
+		UDim2.fromOffset(UiKit.PANEL_PAD - 4, LIST_TOP),
+		UDim2.new(0, PANEL_WIDTH - 2 * UiKit.PANEL_PAD + 14, 1, -(LIST_TOP + BOTTOM))
+	)
+	local fit = Style.fit(panel, PANEL_WIDTH + 40, math.huge)
+	Style.onResize(function()
+		local room = Style.designSize().Y
+		local height = math.min(LIST_TOP + content + BOTTOM, (room - PANEL_TOP - 24) / fit.Scale)
+		height = math.max(height, LIST_TOP + UiKit.ROW_HEIGHT + BOTTOM)
+		panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
+		panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * fit.Scale / 2)
+	end)
+	-- What a bought track adds; the toast says it (the reference panel has no line for it).
+	TrackShop.bonus = math.round(Balance.Tracks.bonusPerTrack * 100)
 	for order, track in Tracks do
 		buildRow(list, order, track)
 	end
@@ -147,7 +154,7 @@ function TrackShop.start()
 	Remotes.event("TrackResult").OnClientEvent:Connect(function(_: unknown, ok: unknown, reason: unknown)
 		if ok == true then
 			Sfx.play("buy")
-			Hud.float("New track in your mix!", Style.GOLD)
+			Hud.toast("Track bought!", string.format("It joins your mix: +%d%% income for good", TrackShop.bonus))
 		elseif reason == "cash" then
 			Hud.float("Not enough cash yet", Style.BAD)
 		end

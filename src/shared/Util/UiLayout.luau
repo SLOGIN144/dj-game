@@ -14,6 +14,9 @@ UiLayout.OUTSIDE_TOLERANCE = 1.5 -- px
 
 -- How wide a character of the UI's sans font is, against its height. An estimate, for scaled text.
 local CHARACTER_WIDTH = 0.5
+-- Real px per design px while a check runs (UI drawn on a scaled canvas, Style.canvas): the thumb and text minimums
+-- are real px, so they are compared in design px divided by this.
+local realPerDesign = 1
 local LINE_HEIGHT = 1.2
 
 export type Kind = "frame" | "button" | "text"
@@ -174,11 +177,12 @@ local function walk(placed: Placed, issues: { Issue })
 			table.insert(issues, { rule = "flat-button", path = placed.path, detail = "not built by Style.button" })
 		end
 	end
-	if node.kind == "button" and (placed.rect.w < UiLayout.MIN_BUTTON or placed.rect.h < UiLayout.MIN_BUTTON) then
+	local minButton = UiLayout.MIN_BUTTON / realPerDesign
+	if node.kind == "button" and (placed.rect.w < minButton or placed.rect.h < minButton) then
 		table.insert(issues, {
 			rule = "small-button",
 			path = placed.path,
-			detail = string.format("%.0f x %.0f px", placed.rect.w, placed.rect.h),
+			detail = string.format("%.0f x %.0f px", placed.rect.w * realPerDesign, placed.rect.h * realPerDesign),
 		})
 	end
 	if node.anchor.x == 0.5 and node.position.xs == 0.5 and math.abs(node.position.xo) > UiLayout.CENTRE_TOLERANCE then
@@ -189,11 +193,11 @@ local function walk(placed: Placed, issues: { Issue })
 		})
 	end
 	local size = textSize(placed)
-	if size and size < UiLayout.MIN_TEXT then
+	if size and size * realPerDesign < UiLayout.MIN_TEXT then
 		table.insert(issues, {
 			rule = "small-text",
 			path = placed.path,
-			detail = string.format("about %.0f px", size),
+			detail = string.format("about %.0f px", size * realPerDesign),
 		})
 	end
 	if node.outline and math.abs(node.outline - UiLayout.OUTLINE) > 0.01 then
@@ -243,8 +247,12 @@ local function collectSolid(placed: Placed, into: { Placed })
 	end
 end
 
--- Everything wrong with these screen-level elements on a screen of this size.
-function UiLayout.check(roots: { Node }, width: number, height: number): { Issue }
+-- Everything wrong with these screen-level elements on a screen of this size. With `scale` (real px per design px),
+-- the roots are laid out on a canvas of width/scale x height/scale design px, as Style.canvas draws them.
+function UiLayout.check(roots: { Node }, width: number, height: number, scale: number?): { Issue }
+	realPerDesign = scale or 1
+	width /= realPerDesign
+	height /= realPerDesign
 	local issues: { Issue } = {}
 	local screen: Rect = { x = 0, y = 0, w = width, h = height }
 	local placed: { Placed } = {}

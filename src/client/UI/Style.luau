@@ -34,6 +34,8 @@ Style.GOLD = UiKit.GOLD
 Style.FONT = Font.fromEnum(UiKit.TITLE_FONT) -- FontFace, not the legacy Font property (vault: AI Pitfalls - Stale APIs)
 -- Montserrat SemiBold from the content folder; it is checked in Studio, not here (docs/traps.md).
 Style.BODY = Font.fromName(UiKit.BODY_FONT_NAME, Enum.FontWeight.SemiBold)
+-- Montserrat Bold: a row's name and the goal line (02-shop-upgrades.png "UV Lights", 01-hud.png goal).
+Style.BODY_BOLD = Font.fromName(UiKit.BODY_FONT_NAME, Enum.FontWeight.Bold)
 
 local MAX_BUTTON_TEXT = 28
 -- A surface at most this transparent counts as solid: a shadow behind it is not seen through it.
@@ -110,6 +112,118 @@ function Style.screen(name: string): ScreenGui
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	return gui
+end
+
+-- How big a design px is on a screen of this size (UiKit.DESIGN_HEIGHT): by the screen's height, so a 1920x1080
+-- screen shows the reference pictures px for px (x2), and never smaller than a phone's UiKit.PHONE_SCALE.
+function Style.designScale(viewport: Vector2): number
+	if viewport.Y <= 0 then
+		return 1
+	end
+	return math.max(viewport.Y / UiKit.DESIGN_HEIGHT, UiKit.PHONE_SCALE)
+end
+
+local function viewport(): Vector2
+	local camera = workspace.CurrentCamera
+	return if camera then camera.ViewportSize else Vector2.new(1920, 1080)
+end
+
+local canvases: { Frame } = {}
+local resized = Instance.new("BindableEvent")
+
+-- The scale of design px on this screen right now.
+function Style.scale(): number
+	return Style.designScale(viewport())
+end
+
+-- The canvas's size in design px (the ScreenGui's area under the top bar, divided by the scale).
+function Style.designSize(): Vector2
+	local scale = Style.scale()
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	local size = viewport() - Vector2.new(0, inset.Y)
+	return size / scale
+end
+
+-- Whether the screen gets the phone arrangement (a canvas narrower than UiKit.PHONE_WIDTH design px).
+function Style.isPhone(): boolean
+	return Style.designSize().X < UiKit.PHONE_WIDTH
+end
+
+-- Calls `callback` now and whenever the screen's size changes (a canvas has been rescaled by then).
+function Style.onResize(callback: () -> ())
+	resized.Event:Connect(callback)
+	task.defer(callback)
+end
+
+local function rescale()
+	local scale = Style.scale()
+	for _, canvas in canvases do
+		(canvas:FindFirstChildOfClass("UIScale") :: UIScale).Scale = scale
+		canvas.Size = UDim2.fromScale(1 / scale, 1 / scale)
+	end
+	resized:Fire()
+end
+
+local watching = false
+local function watch()
+	if watching then
+		return
+	end
+	watching = true
+	local function hook(camera: Camera?)
+		if camera then
+			camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+		end
+	end
+	hook(workspace.CurrentCamera)
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		hook(workspace.CurrentCamera)
+		rescale()
+	end)
+end
+
+-- The frame a ScreenGui's UI goes in: it covers the screen in design px (UiKit sizes, the reference pictures x2) and
+-- is scaled to the real screen. Everything a module builds goes in here instead of straight into the ScreenGui.
+function Style.canvas(gui: ScreenGui): Frame
+	local canvas = Instance.new("Frame")
+	canvas.Name = "Canvas"
+	canvas.AnchorPoint = Vector2.new(0.5, 0.5)
+	canvas.Position = UDim2.fromScale(0.5, 0.5)
+	canvas.BackgroundTransparency = 1
+	canvas.BorderSizePixel = 0
+	canvas:SetAttribute("UiCanvas", true)
+	local scale = Instance.new("UIScale")
+	scale.Parent = canvas
+	canvas.Parent = gui
+	table.insert(canvases, canvas)
+	canvas.Destroying:Connect(function()
+		local index = table.find(canvases, canvas)
+		if index then
+			table.remove(canvases, index)
+		end
+	end)
+	watch()
+	local now = Style.scale()
+	scale.Scale = now
+	canvas.Size = UDim2.fromScale(1 / now, 1 / now)
+	return canvas
+end
+
+-- Shrinks a panel (design size `width` x `height`, the plaque included) to fit the canvas when the screen is too
+-- small for it, and leaves it alone otherwise. Returns its UIScale.
+function Style.fit(panel: GuiObject, width: number, height: number): UIScale
+	local fit = panel:FindFirstChild("Fit") :: UIScale? or Instance.new("UIScale")
+	fit.Name = "Fit"
+	fit.Parent = panel
+	local function update()
+		local room = Style.designSize() - Vector2.new(UiKit.PANEL_FIT_MARGIN * 2, UiKit.PANEL_FIT_MARGIN * 2)
+		-- A height of math.huge means "fit the width only" (the panel's list scrolls instead).
+		local byHeight = if height < math.huge then room.Y / height else 1
+		fit.Scale = math.min(1, room.X / width, byHeight)
+	end
+	Style.onResize(update)
+	update()
+	return fit
 end
 
 function Style.corner(parent: GuiObject, radius: UDim?)
@@ -351,7 +465,7 @@ function Style.list(parent: Instance, name: string, position: UDim2, size: UDim2
 	padding.PaddingRight = UDim.new(0, list.ScrollBarThickness + Style.OUTLINE + 1)
 	padding.Parent = list
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, UiKit.ROW_SHADOW + 6)
+	layout.Padding = UDim.new(0, UiKit.ROW_GAP)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 	return list
@@ -454,23 +568,44 @@ function Style.button(
 	addDepth(button, chosen, UiKit.BUTTON_RADIUS, if chosen == "well" then 0 else UiKit.BUTTON_SHADOW, false, true)
 	button:SetAttribute("Kind", chosen)
 
-	local label = Style.label(button, "Label", text, UDim2.new(1, -16, 1, -14), UDim2.fromOffset(8, 5))
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = MAX_BUTTON_TEXT
-	limit.Parent = label
+	-- The face: an optional lock or icon and the word, centred together as one group (kit-buttons.png: the lock sits
+	-- right before BUY). It lives inside the surface, so it sinks with the press.
+	local surface = button:FindFirstChild("Surface") :: Frame
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	content.Position = UDim2.new(0.5, 0, 0.5, -1)
+	content.Size = UDim2.fromScale(0, 1)
+	content.AutomaticSize = Enum.AutomaticSize.X
+	content.BackgroundTransparency = 1
+	content.ZIndex = 2
+	content.Parent = surface
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, 8)
+	row.Parent = content
+	local label = Style.label(content, "Label", text, UDim2.fromScale(0, 1), UDim2.new())
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.TextScaled = false
+	label.TextSize = math.min(UiKit.BUTTON_TEXT, MAX_BUTTON_TEXT)
+	label.LayoutOrder = 2
+	label.ZIndex = 2
+	label.Visible = text ~= ""
 	button:GetPropertyChangedSignal("Text"):Connect(function()
 		label.Text = button.Text
+		label.Visible = button.Text ~= ""
 	end)
 	button:GetPropertyChangedSignal("TextColor3"):Connect(function()
 		label.TextColor3 = button.TextColor3
 	end)
 
-	-- It sinks onto its shadow while it's held: the surface and the text go down, the shadow stays.
-	local surface = button:FindFirstChild("Surface") :: Frame
+	-- It sinks onto its shadow while it's held: the surface and everything on it go down, the shadow stays.
 	local function press(down: boolean)
 		local offset = if down then UiKit.PRESS else 0
 		surface.Position = UDim2.fromOffset(0, offset)
-		label.Position = UDim2.fromOffset(8, 5 + offset)
 	end
 	button.MouseButton1Down:Connect(function()
 		press(true)
@@ -482,13 +617,37 @@ function Style.button(
 		press(false)
 	end)
 
-	-- The lock of a disabled button, shown by `setKind`.
+	-- The lock of a disabled button, shown by `setKind` (only on a button with a word: a round one keeps its icon).
 	if hasIcon("lock") then
-		local lock = Style.icon(label, "Lock", "lock", UDim2.fromOffset(22, 22), UDim2.new(0, 12, 0.5, 0))
-		lock.Visible = chosen == "disabled"
+		local lock = Style.icon(content, "Lock", "lock", UDim2.fromOffset(24, 24), UDim2.new())
+		lock.LayoutOrder = 0
+		lock.Visible = chosen == "disabled" and text ~= ""
 		lock.ZIndex = 2
 	end
 	return button
+end
+
+-- Puts a kit icon before a button's word (UPGRADE's arrow, HIRE's person, BOOK's star). `icon` nil removes it.
+function Style.buttonIcon(button: TextButton, icon: string?, size: number?)
+	local content = (button:FindFirstChild("Surface") :: Frame):FindFirstChild("Content") :: Frame
+	local old = content:FindFirstChild("Icon")
+	if old then
+		old:Destroy()
+	end
+	if icon and hasIcon(icon) then
+		local side = size or 26
+		local image = Style.icon(content, "Icon", icon, UDim2.fromOffset(side, side), UDim2.new())
+		image.LayoutOrder = 1
+		image.ZIndex = 2
+	end
+end
+
+-- The size of a button's word, in design px.
+function Style.buttonText(button: TextButton, size: number)
+	local label = ((button:FindFirstChild("Surface") :: Frame):FindFirstChild("Content") :: Frame):FindFirstChild(
+		"Label"
+	) :: TextLabel
+	label.TextSize = size
 end
 
 -- A round button (settings, tracks, leave): a circle with an icon or a short text.
@@ -542,16 +701,15 @@ function Style.title(panel: Instance, text: string, width: number?): Frame
 	plaque.Name = "Title"
 	plaque.AnchorPoint = Vector2.new(0.5, 0.5)
 	plaque.Position = UDim2.fromScale(0.5, 0)
-	plaque.Size = UDim2.fromOffset(width or 220, UiKit.PLAQUE_HEIGHT)
+	plaque.Size = UDim2.fromOffset(width or 196, UiKit.PLAQUE_HEIGHT)
 	plaque.ZIndex = 5
 	plaque:SetAttribute("UiOverhang", true)
 	plaque.Parent = panel
 	addDepth(plaque, "accent", UiKit.PLAQUE_HEIGHT / 2, 4, false, true)
-	local label = Style.label(plaque, "Text", text, UDim2.new(1, -32, 1, -16), UDim2.fromOffset(16, 6))
+	local label = Style.label(plaque, "Text", text, UDim2.new(1, -24, 1, -8), UDim2.fromOffset(12, 3))
 	label.ZIndex = 6
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = UiKit.TITLE_SIZE + 4
-	limit.Parent = label
+	label.TextScaled = false
+	label.TextSize = UiKit.PLAQUE_TEXT
 	return plaque
 end
 
@@ -573,9 +731,10 @@ function Style.closeButton(panel: Instance): TextButton
 		"Close",
 		if hasIcon("x") then "" else "X",
 		UDim2.fromOffset(UiKit.CLOSE_SIZE, UiKit.CLOSE_SIZE),
-		UDim2.new(1, -UiKit.CLOSE_SIZE + 16, 0, -16),
+		UDim2.new(1, -UiKit.CLOSE_INSET, 0, UiKit.CLOSE_INSET),
 		"danger"
 	)
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	Style.round(button)
 	button.ZIndex = 5
 	button:SetAttribute("UiOverhang", true)
@@ -584,7 +743,7 @@ function Style.closeButton(panel: Instance): TextButton
 			button:FindFirstChild("Surface") :: Frame,
 			"Icon",
 			"x",
-			UDim2.fromScale(0.5, 0.5),
+			UDim2.fromScale(0.42, 0.42),
 			UDim2.fromScale(0.5, 0.5)
 		).ZIndex =
 			6
@@ -599,7 +758,7 @@ function Style.setKind(button: TextButton, kind: Kind)
 		paint(button:FindFirstChild("Surface") :: Frame, kind)
 		local lock = button:FindFirstChild("Lock", true) :: ImageLabel?
 		if lock then
-			lock.Visible = kind == "disabled"
+			lock.Visible = kind == "disabled" and button.Text ~= ""
 		end
 	end
 end
@@ -665,9 +824,21 @@ function Style.round(frame: GuiObject)
 	makePill(frame)
 end
 
--- A tab: a 56 px pill, pink->orange when selected, dark glass with muted text when not.
-function Style.tab(parent: Instance, name: string, text: string, size: UDim2, position: UDim2): TextButton
-	local tab = Style.button(parent, name, text, size, position, "neutral")
+-- A tab: a 60 px pill with an optional icon, pink->orange when selected, dark glass with muted text when not
+-- (02-shop-upgrades.png).
+function Style.tab(
+	parent: Instance,
+	name: string,
+	text: string,
+	size: UDim2,
+	position: UDim2,
+	icon: string?
+): TextButton
+	local tab = Style.button(parent, name, string.upper(text), size, position, "neutral")
+	Style.buttonText(tab, UiKit.TAB_TEXT)
+	if icon then
+		Style.buttonIcon(tab, icon, 24)
+	end
 	Style.setTab(tab, false)
 	return tab
 end
@@ -682,6 +853,10 @@ function Style.setTab(tab: TextButton, selected: boolean)
 		surface.BackgroundTransparency = 0
 	end
 	tab.TextColor3 = if selected then Style.TEXT else UiKit.TAB_MUTED
+	local icon = surface:FindFirstChild("Icon", true) :: ImageLabel?
+	if icon then
+		icon.ImageColor3 = if selected then Style.TEXT else UiKit.TAB_MUTED
+	end
 	makePill(tab)
 end
 
@@ -697,9 +872,11 @@ function Style.pricePill(parent: Instance, name: string, text: string, size: UDi
 	pill.BorderSizePixel = 0
 	pill.Parent = parent
 	Style.corner(pill, UDim.new(0.5, 0))
-	local coin = Style.coin(pill, 24, UDim2.new(0, 18, 0.5, 0))
+	local coin = Style.coin(pill, 36, UDim2.new(0, 28, 0.5, 0))
 	coin.Name = "Coin"
-	local amount = Style.label(pill, "Amount", text, UDim2.new(1, -46, 1, -10), UDim2.fromOffset(38, 5), Style.GOLD)
+	local amount = Style.label(pill, "Amount", text, UDim2.new(1, -62, 1, 0), UDim2.fromOffset(52, 0), Style.GOLD)
+	amount.TextScaled = false
+	amount.TextSize = 22
 	amount.TextXAlignment = Enum.TextXAlignment.Left
 	return pill, amount
 end
@@ -728,6 +905,37 @@ function Style.coin(parent: Instance, size: number, position: UDim2): GuiObject
 	return disc
 end
 
+-- A round badge with an icon on it: the green check of OWNED, the pink headphones of PLAYING, the gold star of MAX.
+function Style.disc(
+	parent: Instance,
+	name: string,
+	paintName: string,
+	icon: string,
+	size: number,
+	position: UDim2
+): Frame
+	local disc = Instance.new("Frame")
+	disc.Name = name
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = position
+	disc.Size = UDim2.fromOffset(size, size)
+	disc.BackgroundColor3 = Color3.new(1, 1, 1)
+	disc.BorderSizePixel = 0
+	disc.Parent = parent
+	Style.corner(disc, UDim.new(0.5, 0))
+	Style.stroke(disc, Style.OUTLINE_COLOUR)
+	local gradient = Instance.new("UIGradient")
+	local colours = UiKit.PAINT[paintName]
+	gradient.Color = ColorSequence.new(colours.top, colours.bottom)
+	gradient.Rotation = 90
+	gradient.Parent = disc
+	Style.graphic(disc)
+	if hasIcon(icon) then
+		Style.icon(disc, "Icon", icon, UDim2.fromScale(0.58, 0.58), UDim2.fromScale(0.5, 0.5)).ZIndex = 2
+	end
+	return disc
+end
+
 -- What a list row is, and the price pill and button that go with it.
 export type RowState = "afford" | "cant" | "owned"
 
@@ -740,82 +948,120 @@ export type ListRow = {
 	amount: TextLabel,
 	buy: TextButton,
 	owned: Frame,
+	ownedDisc: Frame,
+	ownedText: TextLabel,
 }
 
--- A shop-like row: an 80 px gradient thumbnail tile, name and detail, the price pill and a BUY button, or
--- the green check and OWNED. `height` is at least the tile plus margins.
+-- Paints a row's thumbnail tile (or a disc) with one of the kit's paints (UiKit.PAINT).
+function Style.tile(thumb: Frame, paintName: string)
+	local gradient = thumb:FindFirstChildOfClass("UIGradient") :: UIGradient
+	local colours = UiKit.PAINT[paintName] or UiKit.PAINT.main
+	gradient.Color = ColorSequence.new(colours.top, colours.bottom)
+	gradient.Rotation = if UiKit.HORIZONTAL[paintName] then 0 else 90
+end
+
+-- A shop-like row (kit-list-rows.png, 02-shop-upgrades.png): a 76 px gradient tile with an icon, the name and a
+-- detail line, then on the right the price pill and a BUY button, or the green check and OWNED. The tile's paint
+-- comes from UiKit.TILE_PAINTS in turn, by `order`, unless `paint` names one.
 function Style.listRow(
 	list: Instance,
 	name: string,
 	order: number,
 	title: string,
 	detail: string,
-	icon: string?
+	icon: string?,
+	tilePaint: string?
 ): ListRow
-	local height = UiKit.THUMB + 24
-	local row = Style.row(list, name, height, order)
+	local row = Style.row(list, name, UiKit.ROW_HEIGHT, order)
 
 	local thumb = Instance.new("Frame")
 	thumb.Name = "Thumb"
-	thumb.Position = UDim2.fromOffset(12, 12)
+	thumb.AnchorPoint = Vector2.new(0, 0.5)
+	thumb.Position = UDim2.new(0, 16, 0.5, 0)
 	thumb.Size = UDim2.fromOffset(UiKit.THUMB, UiKit.THUMB)
 	thumb.BackgroundColor3 = Color3.new(1, 1, 1)
 	thumb.BorderSizePixel = 0
 	thumb.Parent = row
-	Style.corner(thumb, UDim.new(0, 16))
+	Style.corner(thumb, UDim.new(0, UiKit.THUMB_RADIUS))
 	Style.stroke(thumb, Style.OUTLINE_COLOUR)
 	local tile = Instance.new("UIGradient")
-	tile.Color = ColorSequence.new(UiKit.PLAQUE.top, UiKit.PLAQUE.bottom)
-	tile.Rotation = 0
 	tile.Parent = thumb
+	Style.tile(thumb, tilePaint or UiKit.TILE_PAINTS[(order - 1) % #UiKit.TILE_PAINTS + 1])
 	if icon and hasIcon(icon) then
-		Style.icon(thumb, "Icon", icon, UDim2.fromScale(0.6, 0.6), UDim2.fromScale(0.5, 0.5))
+		Style.icon(thumb, "Icon", icon, UDim2.fromScale(0.55, 0.55), UDim2.fromScale(0.5, 0.5))
 	end
 
-	local textLeft = UiKit.THUMB + 28
-	local nameLabel =
-		Style.label(row, "Title", title, UDim2.new(0.45, -textLeft, 0, 30), UDim2.fromOffset(textLeft, 12), Style.TEXT)
+	-- The texts take what the price pill and the button leave.
+	local right = UiKit.ROW_RIGHT + UiKit.ROW_BUTTON_WIDTH + UiKit.PRICE_GAP + UiKit.PRICE_WIDTH + 12
+	local textLeft = UiKit.ROW_TEXT_LEFT
+	local nameLabel = Style.label(
+		row,
+		"Title",
+		title,
+		UDim2.new(1, -(textLeft + right), 0, 30),
+		UDim2.new(0, textLeft, 0.5, -30),
+		Style.TEXT,
+		Style.BODY_BOLD
+	)
+	nameLabel.TextScaled = false
+	nameLabel.TextSize = UiKit.ROW_TITLE_SIZE
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = UiKit.TITLE_SIZE
-	limit.Parent = nameLabel
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	local info = Style.label(
 		row,
 		"Detail",
 		detail,
-		UDim2.new(0.45, -textLeft, 0, 32),
-		UDim2.fromOffset(textLeft, 46),
+		UDim2.new(1, -(textLeft + right), 0, 24),
+		UDim2.new(0, textLeft, 0.5, 4),
 		Style.MUTED,
 		Style.BODY
 	)
 	info.TextScaled = false
 	info.TextSize = UiKit.DETAIL_SIZE
-	info.TextWrapped = true
 	info.TextXAlignment = Enum.TextXAlignment.Left
-	info.TextYAlignment = Enum.TextYAlignment.Top
+	info.TextTruncate = Enum.TextTruncate.AtEnd
+	local infoOutline = info:FindFirstChild("TextOutline")
+	if infoOutline then
+		infoOutline:Destroy() -- small muted letters on a dark row read cleaner without (02-shop-upgrades.png)
+	end
 
-	local buy = Style.button(row, "Buy", "BUY", UDim2.fromOffset(112, 56), UDim2.new(1, -124, 0.5, -28), "primary")
-	local price, amount = Style.pricePill(row, "Price", "", UDim2.fromOffset(120, 40), UDim2.new(1, -256, 0.5, -20))
+	local buy = Style.button(
+		row,
+		"Buy",
+		"BUY",
+		UDim2.fromOffset(UiKit.ROW_BUTTON_WIDTH, UiKit.BUTTON_HEIGHT),
+		UDim2.new(1, -UiKit.ROW_RIGHT, 0.5, 0),
+		"primary"
+	)
+	buy.AnchorPoint = Vector2.new(1, 0.5)
+	local price, amount = Style.pricePill(
+		row,
+		"Price",
+		"",
+		UDim2.fromOffset(UiKit.PRICE_WIDTH, UiKit.PRICE_HEIGHT),
+		UDim2.new(1, -(UiKit.ROW_RIGHT + UiKit.ROW_BUTTON_WIDTH + UiKit.PRICE_GAP), 0.5, 0)
+	)
+	price.AnchorPoint = Vector2.new(1, 0.5)
+	-- OWNED: a green check disc and the word, right-aligned where the button was.
 	local owned = Instance.new("Frame")
 	owned.Name = "Owned"
-	owned.Position = UDim2.new(1, -150, 0.5, -20)
-	owned.Size = UDim2.fromOffset(138, 40)
+	owned.AnchorPoint = Vector2.new(1, 0.5)
+	owned.Position = UDim2.new(1, -UiKit.ROW_RIGHT - 16, 0.5, 0)
+	owned.Size = UDim2.fromOffset(220, 52)
 	owned.BackgroundTransparency = 1
 	owned.Visible = false
 	owned.Parent = row
-	local checkDisc = Style.coin(owned, 36, UDim2.fromOffset(18, 20)) -- repainted green below
-	if checkDisc:IsA("Frame") then
-		checkDisc.BackgroundColor3 = UiKit.PAINT.buy.bottom
-		local stroke = checkDisc:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = Style.OUTLINE_COLOUR
-		end
+	local ownedText = Style.label(owned, "Text", "OWNED", UDim2.new(1, -60, 1, 0), UDim2.fromOffset(60, 0), Style.GOOD)
+	ownedText.TextScaled = false
+	ownedText.TextSize = 26
+	ownedText.TextXAlignment = Enum.TextXAlignment.Right
+	local ownedDisc = Style.disc(owned, "Check", "buy", "check", 48, UDim2.new(1, -150, 0.5, 0))
+	-- The disc sits right before the word, whatever its length.
+	local function hug()
+		ownedDisc.Position = UDim2.new(1, -(ownedText.TextBounds.X + 34), 0.5, 0)
 	end
-	if hasIcon("check") then
-		Style.icon(owned, "Check", "check", UDim2.fromOffset(22, 22), UDim2.fromOffset(18, 20))
-	end
-	local ownedText = Style.label(owned, "Text", "OWNED", UDim2.new(1, -44, 1, 0), UDim2.fromOffset(44, 0), Style.GOOD)
-	ownedText.TextXAlignment = Enum.TextXAlignment.Left
+	ownedText:GetPropertyChangedSignal("TextBounds"):Connect(hug)
+	hug()
 
 	return {
 		row = row,
@@ -826,6 +1072,8 @@ function Style.listRow(
 		amount = amount,
 		buy = buy,
 		owned = owned,
+		ownedDisc = ownedDisc,
+		ownedText = ownedText,
 	}
 end
 
@@ -838,63 +1086,92 @@ function Style.setRowState(parts: ListRow, state: RowState)
 	Style.setKind(parts.buy, if state == "afford" then "primary" else "disabled")
 end
 
--- The money counter: a big coin overlapping a slim dark pill with the amount and the income. Returns the
--- frame and its two labels.
+-- Changes what a row's OWNED corner says: the word, its colour, and the disc's paint and icon (PLAYING, MAX).
+function Style.setOwnedLook(parts: ListRow, text: string, colour: Color3, paintName: string, icon: string)
+	parts.ownedText.Text = text
+	parts.ownedText.TextColor3 = colour
+	Style.tile(parts.ownedDisc, paintName)
+	local image = parts.ownedDisc:FindFirstChild("Icon") :: ImageLabel?
+	if image then
+		image.Image = (UiKit.ICONS :: { [string]: string })[icon] or ""
+	end
+end
+
+-- The money counter (01-hud.png): a big coin overlapping a slim dark pill with the cash and the income under it.
+-- Returns the frame and its two labels. The pill hugs the cash.
 function Style.moneyCounter(parent: Instance, name: string): (Frame, TextLabel, TextLabel)
+	local coinSize = UiKit.COIN_SIZE
 	local holder = Instance.new("Frame")
 	holder.Name = name
-	holder.Size = UDim2.fromOffset(300, UiKit.COIN_SIZE)
+	holder.Size = UDim2.fromOffset(272, coinSize)
 	holder.BackgroundTransparency = 1
 	Style.graphic(holder)
 	holder.Parent = parent
 	local pill = Instance.new("Frame")
 	pill.Name = "Pill"
-	pill.Position = UDim2.fromOffset(UiKit.COIN_SIZE / 2, 14)
-	pill.Size = UDim2.new(1, -UiKit.COIN_SIZE / 2, 0, 60)
+	pill.AnchorPoint = Vector2.new(0, 0.5)
+	pill.Position = UDim2.new(0, coinSize / 2, 0.5, 0)
+	pill.Size = UDim2.new(1, -coinSize / 2, 0, 72)
 	pill.BackgroundColor3 = UiKit.WELL
 	pill.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
 	pill.BorderSizePixel = 0
 	pill.Parent = holder
 	Style.corner(pill, UDim.new(0.5, 0))
-	Style.coin(holder, UiKit.COIN_SIZE, UDim2.fromOffset(UiKit.COIN_SIZE / 2, UiKit.COIN_SIZE / 2)).ZIndex = 2
+	Style.coin(holder, coinSize, UDim2.fromOffset(coinSize / 2, coinSize / 2)).ZIndex = 2
+	local textLeft = coinSize + 12
 	local cash = Style.label(
 		holder,
 		"Cash",
 		"$0",
-		UDim2.new(1, -UiKit.COIN_SIZE - 12, 0, 36),
-		UDim2.fromOffset(UiKit.COIN_SIZE + 4, 16),
+		UDim2.new(1, -textLeft - 16, 0, 36),
+		UDim2.new(0, textLeft, 0.5, -26),
 		Style.GOLD
 	)
+	cash.TextScaled = false
+	cash.TextSize = UiKit.MONEY_SIZE
 	cash.TextXAlignment = Enum.TextXAlignment.Left
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = UiKit.MONEY_SIZE
-	limit.Parent = cash
 	local income = Style.label(
 		holder,
 		"Income",
 		"",
-		UDim2.new(1, -UiKit.COIN_SIZE - 12, 0, 20),
-		UDim2.fromOffset(UiKit.COIN_SIZE + 4, 50),
+		UDim2.new(1, -textLeft - 16, 0, 20),
+		UDim2.new(0, textLeft + 2, 0.5, 8),
 		Style.GOOD,
-		Style.BODY
+		Style.BODY_BOLD
 	)
 	income.TextScaled = false
-	income.TextSize = UiKit.DETAIL_SIZE
+	income.TextSize = UiKit.INCOME_SIZE
 	income.TextXAlignment = Enum.TextXAlignment.Left
+	-- The pill ends a little after the longer of the two lines.
+	local function hug()
+		local width = math.max(cash.TextBounds.X, income.TextBounds.X)
+		holder.Size = UDim2.fromOffset(textLeft + math.max(width, 60) + 26, coinSize)
+	end
+	cash:GetPropertyChangedSignal("TextBounds"):Connect(hug)
+	income:GetPropertyChangedSignal("TextBounds"):Connect(hug)
+	hug()
 	return holder, cash, income
 end
 
 -- A floor badge: a rounded hexagon (three rotated rounded rectangles, outlined by a bigger dark set under
--- them) with the floor number. Returns the badge and its number.
-function Style.floorBadge(parent: Instance, name: string, text: string, size: number): (Frame, TextLabel)
+-- them) with the floor number, in `paint` (red on the HUD, purple for the next floor). Returns the badge and its
+-- number.
+function Style.floorBadge(
+	parent: Instance,
+	name: string,
+	text: string,
+	size: number,
+	badgePaint: string?
+): (Frame, TextLabel)
 	local badge = Instance.new("Frame")
 	badge.Name = name
 	badge.Size = UDim2.fromOffset(size, size)
 	badge.BackgroundTransparency = 1
 	badge.Parent = parent
 	Style.graphic(badge)
+	local colours = UiKit.PAINT[badgePaint or "cancel"]
 	local across = size * 0.5 -- the hexagon's side
-	local function layer(grow: number, colour: Color3, z: number)
+	local function layer(grow: number, colour: Color3?, z: number)
 		for index, rotation in { 0, 60, 120 } do
 			local part = Instance.new("Frame")
 			part.Name = "Hex" .. index
@@ -902,57 +1179,61 @@ function Style.floorBadge(parent: Instance, name: string, text: string, size: nu
 			part.Position = UDim2.fromScale(0.5, 0.5)
 			part.Size = UDim2.fromOffset(across * 0.9 + grow, across * 1.55 + grow)
 			part.Rotation = rotation
-			part.BackgroundColor3 = colour
+			part.BackgroundColor3 = colour or Color3.new(1, 1, 1)
 			part.BorderSizePixel = 0
 			part.ZIndex = z
 			part.Parent = badge
 			Style.corner(part, UDim.new(0, size * 0.12))
+			if not colour then
+				-- One vertical gradient over the whole hexagon: each rotated piece turns its gradient back.
+				local gradient = Instance.new("UIGradient")
+				gradient.Color = ColorSequence.new(colours.top, colours.bottom)
+				gradient.Rotation = 90 - rotation
+				gradient.Parent = part
+			end
 		end
 	end
 	layer(Style.OUTLINE * 2, Style.OUTLINE_COLOUR, 1)
-	layer(0, UiKit.PAINT.cancel.bottom, 2)
+	layer(0, nil, 2)
 	local number = Style.label(badge, "Number", text, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.25, 0.25))
 	number.ZIndex = 3
 	return badge, number
 end
 
--- A toast: a short glass panel with a green check disc, a bold line and a detail line. Returns the panel and
--- its two labels; the caller shows and hides it.
+-- A toast (01-hud.png, top right): a glass panel with a green check disc, a bold line and a detail line. Returns the
+-- panel and its two labels; the caller shows and hides it.
 function Style.toast(parent: Instance, name: string, title: string, detail: string): (Frame, TextLabel, TextLabel)
-	local toast = Style.panel(parent, name, UDim2.fromOffset(320, 72), UDim2.new(), nil, false)
-	local disc = Style.coin(toast, 40, UDim2.fromOffset(34, 36))
-	if disc:IsA("Frame") then
-		disc.BackgroundColor3 = UiKit.PAINT.buy.bottom
-	end
-	if hasIcon("check") then
-		Style.icon(toast, "Check", "check", UDim2.fromOffset(24, 24), UDim2.fromOffset(34, 36))
-	end
-	local line = Style.label(toast, "Title", title, UDim2.new(1, -84, 0, 26), UDim2.fromOffset(64, 10), Style.GOOD)
+	local toast = Style.panel(parent, name, UDim2.fromOffset(564, 96), UDim2.new(), nil, false)
+	Style.disc(toast, "Check", "buy", "check", 60, UDim2.fromOffset(50, 48))
+	local line = Style.label(toast, "Title", title, UDim2.new(1, -112, 0, 30), UDim2.fromOffset(96, 17), Style.GOOD)
+	line.TextScaled = false
+	line.TextSize = UiKit.TITLE_SIZE
 	line.TextXAlignment = Enum.TextXAlignment.Left
 	local info = Style.label(
 		toast,
 		"Detail",
 		detail,
-		UDim2.new(1, -84, 0, 22),
-		UDim2.fromOffset(64, 38),
-		Style.MUTED,
+		UDim2.new(1, -112, 0, 24),
+		UDim2.fromOffset(96, 50),
+		Style.TEXT,
 		Style.BODY
 	)
 	info.TextScaled = false
-	info.TextSize = UiKit.MIN_TEXT
+	info.TextSize = UiKit.DETAIL_SIZE
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	return toast, line, info
 end
 
--- A progress bar of segments (the hype meter, the drop countdown). `set(fraction)` lights the first part
--- of them.
+-- A progress bar of segments (the hype meter, the drop countdown, the floor's progress). `set(fraction)` lights the
+-- first part of them: in the flat `colour`, or in the kit gradient `paint`.
 function Style.progressBar(
 	parent: Instance,
 	name: string,
 	segments: number,
 	size: UDim2,
 	position: UDim2,
-	colour: Color3?
+	colour: Color3?,
+	litPaint: string?
 ): (Frame, (fraction: number) -> ())
 	local bar = Instance.new("Frame")
 	bar.Name = name
@@ -961,36 +1242,53 @@ function Style.progressBar(
 	bar.BackgroundTransparency = 1
 	bar.Parent = parent
 	Style.graphic(bar)
+	local gap = 6
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 4)
+	layout.Padding = UDim.new(0, gap)
 	layout.Parent = bar
 	local cells: { Frame } = {}
+	local gradients: { UIGradient } = {}
 	for index = 1, segments do
 		local cell = Instance.new("Frame")
 		cell.Name = "Segment" .. index
-		cell.Size = UDim2.new(1 / segments, -4 * (segments - 1) / segments, 1, 0)
+		cell.Size = UDim2.new(1 / segments, -gap * (segments - 1) / segments, 1, 0)
 		cell.BackgroundColor3 = UiKit.WELL
 		cell.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
 		cell.BorderSizePixel = 0
 		cell.Parent = bar
-		Style.corner(cell, UDim.new(0.5, 0))
+		Style.corner(cell, UDim.new(0, 8))
+		if litPaint then
+			local gradient = Instance.new("UIGradient")
+			gradient.Color = ColorSequence.new(UiKit.PAINT[litPaint].top, UiKit.PAINT[litPaint].bottom)
+			gradient.Rotation = 90
+			gradient.Enabled = false
+			gradient.Parent = cell
+			gradients[index] = gradient
+		end
 		cells[index] = cell
 	end
 	local lit = colour or UiKit.PAINT.main.top
 	local function set(fraction: number)
 		local count = math.floor(math.clamp(fraction, 0, 1) * segments + 0.5)
 		for index, cell in cells do
-			cell.BackgroundColor3 = if index <= count then lit else UiKit.WELL
-			cell.BackgroundTransparency = if index <= count then 0 else UiKit.WELL_TRANSPARENCY
+			local on = index <= count
+			local gradient = gradients[index]
+			if gradient then
+				gradient.Enabled = on
+				cell.BackgroundColor3 = if on then Color3.new(1, 1, 1) else UiKit.WELL
+			else
+				cell.BackgroundColor3 = if on then lit else UiKit.WELL
+			end
+			cell.BackgroundTransparency = if on then 0 else UiKit.WELL_TRANSPARENCY
 		end
 	end
 	set(0)
 	return bar, set
 end
 
--- A slider: a dark track, a green fill and a round knob. `set(fraction)` moves it; dragging is the caller's.
--- Returns the track, the knob and `set`.
+-- A slider (07-settings.png): a thin dark track, a pink->orange fill and a big white knob. `set(fraction)` moves
+-- it; dragging is the caller's. Returns the track, the knob and `set`.
 function Style.slider(
 	parent: Instance,
 	name: string,
@@ -1016,20 +1314,23 @@ function Style.slider(
 	fill.Parent = track
 	Style.corner(fill, UDim.new(0.5, 0))
 	local fillGradient = Instance.new("UIGradient")
-	fillGradient.Color = ColorSequence.new(UiKit.PAINT.buy.top, UiKit.PAINT.buy.bottom)
-	fillGradient.Rotation = 90
+	fillGradient.Color = ColorSequence.new(UiKit.PAINT.main.top, UiKit.PAINT.main.bottom)
 	fillGradient.Parent = fill
 	local knob = Instance.new("Frame")
 	knob.Name = "Knob"
 	knob.AnchorPoint = Vector2.new(0.5, 0.5)
 	knob.Position = UDim2.fromScale(0, 0.5)
-	knob.Size = UDim2.fromOffset(32, 32)
+	knob.Size = UDim2.fromOffset(60, 60)
 	knob.BackgroundColor3 = Color3.new(1, 1, 1)
 	knob.BorderSizePixel = 0
 	knob.ZIndex = 2
 	knob.Parent = track
 	Style.corner(knob, UDim.new(0.5, 0))
 	Style.stroke(knob, Style.OUTLINE_COLOUR)
+	local knobShade = Instance.new("UIGradient")
+	knobShade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 212, 240))
+	knobShade.Rotation = 90
+	knobShade.Parent = knob
 	local function set(fraction: number)
 		local clamped = math.clamp(fraction, 0, 1)
 		fill.Size = UDim2.fromScale(clamped, 1)
@@ -1039,8 +1340,8 @@ function Style.slider(
 	return track, knob, set
 end
 
--- A segmented switch: dark glass pill with `labels` as options, the selected one pink->orange. Returns the
--- holder, the option buttons and `select(index)`.
+-- A segmented switch (07-settings.png): a dark pill holding `labels` as options, the selected one a pink->orange
+-- pill inside it, the others plain muted words. Returns the holder, the option buttons and `select(index)`.
 function Style.segmented(
 	parent: Instance,
 	name: string,
@@ -1052,27 +1353,48 @@ function Style.segmented(
 	holder.Name = name
 	holder.Size = size
 	holder.Position = position
-	holder.BackgroundTransparency = 1
+	holder.BackgroundColor3 = UiKit.WELL
+	holder.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
+	holder.BorderSizePixel = 0
 	holder.Parent = parent
+	Style.corner(holder, UDim.new(0.5, 0))
+	Style.stroke(holder, Style.OUTLINE_COLOUR)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 8)
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = holder
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
 	layout.Parent = holder
 	local options: { TextButton } = {}
 	for index, text in labels do
-		local option = Style.tab(
+		local option = Style.button(
 			holder,
 			"Option" .. index,
-			text,
-			UDim2.new(1 / #labels, -8 * (#labels - 1) / #labels, 1, -UiKit.BUTTON_SHADOW),
-			UDim2.new()
+			string.upper(text),
+			UDim2.new(1 / #labels, -4 * (#labels - 1) / #labels, 1, 0),
+			UDim2.new(),
+			"accent"
 		)
+		Style.buttonText(option, UiKit.TAB_TEXT)
+		makePill(option)
 		option.LayoutOrder = index
 		options[index] = option
 	end
 	local function choose(index: number)
 		for slot, option in options do
-			Style.setTab(option, slot == index)
+			local on = slot == index
+			local surface = option:FindFirstChild("Surface") :: Frame
+			surface.BackgroundTransparency = if on then 0 else 1
+			local stroke = surface:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Enabled = on
+			end
+			option.TextColor3 = if on then Style.TEXT else UiKit.TAB_MUTED
 		end
 	end
 	choose(1)

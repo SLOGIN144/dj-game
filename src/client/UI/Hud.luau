@@ -15,6 +15,7 @@ local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local Style = require(script.Parent.Style)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local WishConfig = require(ReplicatedStorage.Shared.Config.Wishes)
 
 local Hud = {}
@@ -22,10 +23,20 @@ local Hud = {}
 local FLOAT = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local REFRESH = 0.1 -- seconds between boost timer updates
 
+local COUNTER_WIDTH = 260 -- the money counter (coin and pill)
+local BADGE = 56 -- the floor badge
+local NOTICE_WIDTH = 400
+
+local NOTICE_TITLES: { [string]: string } = {
+	speaker = "Speaker blown!",
+	vip = "VIP at the door!",
+	photographer = "Photographer at the decks!",
+}
+-- The line under the heading, one line of up to about 40 letters.
 local NOTICES: { [string]: string } = {
-	speaker = "Your speaker blew! Hold Fix on it to repair it.",
-	vip = "A VIP is at the door! Go greet them.",
-	photographer = "A photographer is at the decks! Catch the next drop.",
+	speaker = "Hold Fix on it to repair it.",
+	vip = "Go greet them.",
+	photographer = "Catch the next drop.",
 }
 local MISSED: { [string]: string } = {
 	vip = "The VIP got tired of waiting.",
@@ -90,28 +101,39 @@ function Hud.start()
 
 	gui = Style.screen("Hud")
 
-	-- The money stays on screen all the time, so it has no panel: just numbers over the game.
+	-- The money stays on screen all the time, so it has no panel of its own: the kit's money counter (a coin
+	-- on a slim pill) and the floor badge beside it.
 	local money = Instance.new("Frame")
 	money.Name = "Money"
 	money.AnchorPoint = Vector2.new(0.5, 0)
 	money.Position = UDim2.new(0.5, 0, 0, 8)
-	money.Size = UDim2.fromOffset(240, 72)
+	money.Size = UDim2.fromOffset(COUNTER_WIDTH + BADGE + 12, UiKit.COIN_SIZE + 24)
 	money.BackgroundTransparency = 1
 	money.Parent = gui
-	local cash = Style.overGame(Style.label(money, "Cash", "$0", UDim2.new(1, 0, 0, 40), UDim2.new(), Style.GOLD))
-	-- Under the cash: the income, and beside it the guests in the room and how many it holds
-	-- (Services/Door), so buying equipment shows it makes room. One row, so nothing below moves down.
-	local income =
-		Style.overGame(Style.label(money, "Income", "", UDim2.new(0.5, -6, 0, 24), UDim2.fromOffset(0, 42), Style.GOOD))
-	income.TextXAlignment = Enum.TextXAlignment.Right
-	local guests = Style.overGame(
-		Style.label(money, "Guests", "", UDim2.new(0.5, -6, 0, 24), UDim2.new(0.5, 6, 0, 42), Style.TEXT)
+	local counter, cash, income = Style.moneyCounter(money, "Counter")
+	counter.Size = UDim2.fromOffset(COUNTER_WIDTH, UiKit.COIN_SIZE)
+	-- The floor the player's tower is on (the plot's "Floor" attribute, World/PlotView); hidden until known.
+	local badge, badgeNumber = Style.floorBadge(money, "Floor", "1", BADGE)
+	badge.Position = UDim2.fromOffset(COUNTER_WIDTH + 12, 16)
+	badge.Visible = false
+	-- Under the pill: the guests in the room and how many it holds (Services/Door), so buying equipment
+	-- shows it makes room.
+	local guests = Style.label(
+		money,
+		"Guests",
+		"",
+		UDim2.fromOffset(COUNTER_WIDTH - UiKit.COIN_SIZE / 2, 22),
+		UDim2.fromOffset(UiKit.COIN_SIZE / 2 + 16, UiKit.COIN_SIZE + 1),
+		Style.TEXT,
+		Style.BODY
 	)
+	guests.TextScaled = false
+	guests.TextSize = UiKit.MIN_TEXT
 	guests.TextXAlignment = Enum.TextXAlignment.Left
 
 	local function update()
 		cash.Text = Format.money(number(player:GetAttribute("Cash")))
-		income.Text = Format.rate(number(player:GetAttribute("Income")))
+		income.Text = (string.gsub(Format.rate(number(player:GetAttribute("Income"))), "/s$", " / s"))
 	end
 	player:GetAttributeChangedSignal("Cash"):Connect(update)
 	player:GetAttributeChangedSignal("Income"):Connect(update)
@@ -119,23 +141,23 @@ function Hud.start()
 
 	-- A star DJ's set (it takes the boost's place: the two never stack).
 	local starSet =
-		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 32), UDim2.new(0.5, 0, 0, 128), Vector2.new(0.5, 0))
+		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 40), UDim2.new(0.5, 0, 0, 170), Vector2.new(0.5, 0))
 	local starLimit = Instance.new("UISizeConstraint")
-	starLimit.MaxSize = Vector2.new(300, 32)
+	starLimit.MaxSize = Vector2.new(320, 40)
 	starLimit.Parent = starSet
 	local starStroke = Style.outline(starSet, Style.GOLD)
 	starSet.Visible = false
 	starSetPanel = starSet
-	local starText = Style.label(starSet, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
+	local starText = Style.label(starSet, "Text", "", UDim2.new(1, -24, 1, -12), UDim2.fromOffset(12, 6), Style.GOLD)
 	local noticeText: TextLabel
 	local noticeBase = ""
 	local noticeEndsAt: number? = nil
 
 	-- The hype and how long it has left.
-	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(170, 32), UDim2.new(0.5, 0, 0, 92), Vector2.new(0.5, 0))
+	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(190, 40), UDim2.new(0.5, 0, 0, 122), Vector2.new(0.5, 0))
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
-	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.GOLD)
+	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -24, 1, -12), UDim2.fromOffset(12, 6), Style.GOLD)
 	local sinceRefresh = 0
 	RunService.Heartbeat:Connect(function(dt)
 		sinceRefresh += dt
@@ -148,6 +170,11 @@ function Hud.start()
 		guests.Text = if room > 0
 			then string.format("Guests %d/%d", number(plot and plot:GetAttribute("Guests")), room)
 			else ""
+		local floorNumber = if plot then plot:GetAttribute("Floor") else nil
+		badge.Visible = typeof(floorNumber) == "number"
+		if typeof(floorNumber) == "number" then
+			badgeNumber.Text = tostring(floorNumber)
+		end
 		local multiplier = if plot then number(plot:GetAttribute("Boost")) else 0
 		local left = if plot then number(plot:GetAttribute("BoostEndsAt")) - workspace:GetServerTimeNow() else 0
 		boost.Visible = multiplier > 1 and left > 0
@@ -177,16 +204,32 @@ function Hud.start()
 	end)
 
 	-- A banner while an event needs the player, with how long is left for the VIP and the photographer.
-	local notice = Style.panel(gui, "Notice", UDim2.new(0.4, 0, 0, 36), UDim2.new(0.5, 0, 0, 164), Vector2.new(0.5, 0))
-	local noticeLimit = Instance.new("UISizeConstraint")
-	noticeLimit.MaxSize = Vector2.new(380, 36)
-	noticeLimit.Parent = notice
+	-- A kit toast: the heading on top, the instruction and the seconds left under it.
+	local notice, noticeTitle, detail = Style.toast(gui, "Notice", "", "")
+	notice.Size = UDim2.fromOffset(NOTICE_WIDTH, 72)
+	notice.Position = UDim2.new(0.5, 0, 0, 214)
+	notice.AnchorPoint = Vector2.new(0.5, 0)
+	local noticeFit = Instance.new("UISizeConstraint")
+	noticeFit.MaxSize = Vector2.new(NOTICE_WIDTH, 72)
+	noticeFit.Parent = notice
 	Style.outline(notice, Style.WARN)
+	noticeTitle.TextColor3 = Style.WARN
+	local disc = notice:FindFirstChild("Coin")
+	if disc and disc:IsA("Frame") then
+		-- A warning, not a tick: orange disc with an exclamation mark.
+		disc.BackgroundColor3 = Style.WARN
+		local mark = Style.label(disc, "Mark", "!", UDim2.fromScale(0.6, 0.7), UDim2.fromScale(0.2, 0.15), Style.TEXT)
+		mark.ZIndex = 2
+	end
+	local tick = notice:FindFirstChild("Check")
+	if tick then
+		tick:Destroy()
+	end
 	notice.Visible = false
 	noticePanel = notice
 	Hud.setHidden(held)
-	noticeText = Style.label(notice, "Text", "", UDim2.new(1, -16, 1, -8), UDim2.fromOffset(8, 4), Style.WARN)
-	noticeText.TextWrapped = true
+	noticeText = detail
+	noticeText.TextWrapped = false
 	Remotes.event("EventNotice").OnClientEvent
 		:Connect(function(kind: unknown, active: unknown, tip: unknown, seconds: unknown)
 			if typeof(kind) ~= "string" or not NOTICES[kind] then
@@ -194,6 +237,7 @@ function Hud.start()
 			end
 			if active == true then
 				noticeBase = NOTICES[kind]
+				noticeTitle.Text = NOTICE_TITLES[kind] or ""
 				noticeText.Text = noticeBase
 				noticeEndsAt = if typeof(seconds) == "number" and seconds > 0 then os.clock() + seconds else nil
 				noticeActive = true

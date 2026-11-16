@@ -1,9 +1,8 @@
 --!strict
--- The goal tracker (GDD: HUD): the host's portrait and their goals, top left, with a tick for each
--- one done and a count for the ones that count up ("Catch 3 Perfect drops 1/3"). Finished goals
--- and counts come from the "GoalsDone" and "GoalProgress" Player attributes, owned tracks from
--- "OwnedTracks". Once all are done the tracker says so and fades away; moving on brings up the
--- next host's goals.
+-- The goal tracker (GDD: HUD): the host's round portrait and the next goal still to do ("NEXT GOAL, Catch 3
+-- Perfect drops 1/3"), top left. Finished goals and counts come from the "GoalsDone" and "GoalProgress"
+-- Player attributes, owned tracks from "OwnedTracks". Once all are done the tracker says so and fades
+-- away; moving on brings up the next host's goals.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,8 +18,8 @@ local Style = require(script.Parent.Style)
 
 local GoalTracker = {}
 
-local ROW = 36
-local MAX_WIDTH = 280
+local PORTRAIT = 48 -- px, the round host portrait
+local MAX_WIDTH = 300
 local FADE_AFTER = 8 -- seconds the "all done" tracker stays before fading
 
 local player = Players.LocalPlayer
@@ -62,7 +61,6 @@ end
 
 local function fadeAway(panel: Frame)
 	local fade = TweenInfo.new(1)
-	TweenService:Create(panel, fade, { BackgroundTransparency = 1 }):Play()
 	for _, descendant in panel:GetDescendants() do
 		if descendant:IsA("TextLabel") then
 			TweenService:Create(descendant, fade, { TextTransparency = 1 }):Play()
@@ -79,62 +77,76 @@ local function fadeAway(panel: Frame)
 	end)
 end
 
--- Builds the tracker for a location's host. Returns its panel and how to refresh it.
+-- Builds the tracker for a location's host: the portrait and the first goal that isn't done yet, with its
+-- count and reward. It has no panel, being always on screen. Returns its holder and how to refresh it.
 local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 	local host = GoalsConfig[locationId]
 	if not host then
 		return nil, function() end
 	end
 
-	local panel = Style.panel(gui, "Tracker", UDim2.new(0.28, 0, 0, 58 + ROW * #host.goals), UDim2.fromOffset(12, 68))
+	local panel = Instance.new("Frame")
+	panel.Name = "Tracker"
+	panel.Size = UDim2.new(0.22, 0, 0, PORTRAIT + 24)
+	panel.Position = UDim2.fromOffset(12, 68)
+	panel.BackgroundTransparency = 1
+	panel.Parent = gui
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(MAX_WIDTH, math.huge)
 	limit.Parent = panel
-	Style.portrait(panel, 36, UDim2.fromOffset(12, 11), host.colour, string.sub(host.name, 1, 1))
-	local header =
-		Style.label(panel, "Header", host.name .. "'s goals", UDim2.new(1, -70, 0, 22), UDim2.fromOffset(58, 18))
+	Style.portrait(panel, PORTRAIT, UDim2.fromOffset(0, 0), host.colour, string.sub(host.name, 1, 1))
+	local textLeft = PORTRAIT + 8
+	local header = Style.label(
+		panel,
+		"Header",
+		"NEXT GOAL",
+		UDim2.new(1, -textLeft, 0, 18),
+		UDim2.fromOffset(textLeft, 0),
+		Style.GOLD,
+		Style.BODY
+	)
+	header.TextScaled = false
+	header.TextSize = 14
 	header.TextXAlignment = Enum.TextXAlignment.Left
-
-	local rows: { [string]: TextLabel } = {}
-	for index, goal in host.goals do
-		local row = Style.label(
-			panel,
-			goal.id,
-			"",
-			UDim2.new(1, -20, 0, ROW - 6),
-			UDim2.fromOffset(12, 54 + (index - 1) * ROW),
-			Style.TEXT,
-			Style.BODY
-		)
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.TextYAlignment = Enum.TextYAlignment.Top
-		row.TextScaled = false
-		row.TextSize = 14
-		row.TextWrapped = true
-		rows[goal.id] = row
-	end
+	local goalText = Style.label(
+		panel,
+		"Goal",
+		"",
+		UDim2.new(1, -textLeft, 0, 54),
+		UDim2.fromOffset(textLeft, 18),
+		Style.TEXT,
+		Style.BODY
+	)
+	goalText.TextScaled = false
+	goalText.TextSize = 14
+	goalText.TextWrapped = true
+	goalText.TextXAlignment = Enum.TextXAlignment.Left
+	goalText.TextYAlignment = Enum.TextYAlignment.Top
 
 	local faded = false
 	local function update()
 		local done, progress, owned = doneSet(), counts(), tracksOwned()
-		local all = true
+		local pending: typeof(host.goals[1])? = nil
 		for _, goal in host.goals do
-			local row = rows[goal.id]
-			if done[goal.id] then
-				row.Text = "✓  " .. goal.text
-				row.TextColor3 = Style.MUTED
-			else
-				all = false
-				local needed = GoalCheck.needed(goal)
-				local count = if needed > 1
-					then string.format("  %d/%d", GoalCheck.count(goal, progress, owned), needed)
-					else ""
-				row.Text = string.format("○  %s%s  (%s)", goal.text, count, Format.money(goal.reward))
-				row.TextColor3 = Style.TEXT
+			if not done[goal.id] then
+				pending = goal
+				break
 			end
 		end
-		header.Text = if all then "All done, nice!" else host.name .. "'s goals"
-		if all and not faded then
+		if pending then
+			local needed = GoalCheck.needed(pending)
+			local count = if needed > 1
+				then string.format("  %d/%d", GoalCheck.count(pending, progress, owned), needed)
+				else ""
+			header.Text = "NEXT GOAL"
+			goalText.Text = string.format("%s%s  (%s)", pending.text, count, Format.money(pending.reward))
+			goalText.TextColor3 = Style.TEXT
+			return
+		end
+		header.Text = "GOALS"
+		goalText.Text = "All done, nice!"
+		goalText.TextColor3 = Style.GOOD
+		if not faded then
 			faded = true
 			task.delay(FADE_AFTER, function()
 				if panel.Parent then

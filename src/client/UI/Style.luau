@@ -38,6 +38,7 @@ Style.BODY = Font.fromName(UiKit.BODY_FONT_NAME, Enum.FontWeight.SemiBold)
 local MAX_BUTTON_TEXT = 28
 -- A surface at most this transparent counts as solid: a shadow behind it is not seen through it.
 local OPAQUE_LIMIT = 0.2
+local SHADOWS = false -- drop shadows and the button's bottom lip, off (see addDepth)
 
 -- What a surface can be. "neutral" is the Glass button, "primary" Buy green, "accent" Main pink->orange,
 -- "danger" Cancel red; "confirm", "special" and "disabled" are the other kit colours.
@@ -197,7 +198,9 @@ local function addDepth(
 	gradient.Rotation = 90
 	gradient.Parent = surface
 
-	if shadowSize > 0 then
+	-- Filip (2026-11-16): no drop shadow and no darker bottom lip behind buttons, panels or rows; they read as a
+	-- stray line under a button and clip into what sits beside it. Set SHADOWS to true to bring them back.
+	if SHADOWS and shadowSize > 0 then
 		-- The surface's shape (outline included) pushed down by `shadowSize`. Its corners are set together
 		-- with the surface's (`makePill`), so it always has the same curve.
 		local shadow = Instance.new("Frame")
@@ -268,6 +271,10 @@ local function addDepth(
 		local function fitShade()
 			local height = surface.AbsoluteSize.Y
 			if height <= 0 then
+				return
+			end
+			if not SHADOWS then
+				shadeGradient.Transparency = NumberSequence.new(1)
 				return
 			end
 			local start = 1 - math.min(UiKit.BUTTON_LIP, height * 0.2) / height
@@ -495,7 +502,9 @@ function Style.roundButton(
 	local button = Style.button(parent, name, "", UDim2.fromOffset(size, size), position, kind or "neutral")
 	Style.round(button)
 	if hasIcon(icon) then
-		Style.icon(button, "Icon", icon, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5)).ZIndex = 2
+		-- The generated music note's artwork sits right of its image centre, so it is pulled back to look centred.
+		local nudge = if icon == "music" then -3 else 0
+		Style.icon(button, "Icon", icon, UDim2.fromScale(0.5, 0.5), UDim2.new(0.5, nudge, 0.5, 0)).ZIndex = 2
 	end
 	return button
 end

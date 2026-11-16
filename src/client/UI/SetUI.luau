@@ -728,7 +728,7 @@ local function buildHud()
 	dropSet = set
 
 	-- The right column under the money counter, which the HUD moves up here during a set.
-	local columnTop = if PHONE then 62 else 80
+	local columnTop = if PHONE then 76 else 90 -- the money counter ends at y 71 (phone 63); leave a gap
 	local playing = Style.panel(
 		top,
 		"NowPlaying",

@@ -88,7 +88,7 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 	local panel = Instance.new("Frame")
 	panel.Name = "Tracker"
 	panel.Size = UDim2.new(0.22, 0, 0, PORTRAIT + 24)
-	panel.Position = UDim2.fromOffset(12, 68)
+	panel.Position = UDim2.fromOffset(12, 80) -- the settings button ends at y 64; keep clear of it
 	panel.BackgroundTransparency = 1
 	panel.Parent = gui
 	local limit = Instance.new("UISizeConstraint")

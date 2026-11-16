@@ -64,3 +64,4 @@ The rules and their limits are in `src/shared/Util/UiLayout.luau`, tested in `te
 ## When something breaks
 
 Add the fix and its reason to the table above, in the same commit as the fix.
+| Now-playing panel and goal tracker clipped the money counter and the settings gear | The right column started at y 62/80 but the scaled money counter ends at y 71 (63 on a phone), and the tracker at y 68 sat under the gear's edge (ends y 64 plus its shadow) | Anything stacked under a fixed HUD element starts at that element's scaled bottom plus a gap; shadows and the button lip are off (`SHADOWS` in `Style.addDepth`), they read as a stray line under buttons |

@@ -22,9 +22,9 @@ local SLIDERS: { { key: string, label: string } } = {
 
 type Slider = { draw: (number) -> () }
 
-local SLIDER_ROW = 38 -- px per slider row
-local SWITCH_ROW = 52 -- px per switch row
-local FIRST_ROW = 34 -- px from the panel's top to the first row (the title plaque hangs over the edge)
+local SLIDER_ROW = 50 -- px per slider row
+local SWITCH_ROW = 64 -- px per switch row
+local FIRST_ROW = 46 -- px from the panel's top to the first row (the title plaque hangs over the edge)
 local CONTROL_X = 0.32 -- where the sliders and switches start, as a fraction of the panel's width
 
 local shownPanel: Frame? = nil
@@ -175,6 +175,13 @@ function SettingsPanel.start()
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(440, panelHeight)
 	limit.Parent = panel
+	-- A short screen (a phone on its side) shrinks the roomier panel to fit under the top edge.
+	local camera = workspace.CurrentCamera
+	if camera and camera.ViewportSize.Y < panelHeight + 90 then
+		local fit = Instance.new("UIScale")
+		fit.Scale = math.max(0.6, (camera.ViewportSize.Y - 90) / panelHeight)
+		fit.Parent = panel
+	end
 	panel.Visible = false
 	shownPanel = panel
 	Style.title(panel, "Settings", 200)

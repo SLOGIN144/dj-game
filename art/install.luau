@@ -96,7 +96,8 @@ local LOOKS: { [string]: { [string]: { number } } } = {
 	["street_truck"] = { ["Bumper"] = { 90.0, 90.0, 100.0, 0.5 }, ["Cab"] = { 236.0, 236.0, 244.0, 0.0 }, ["Cargo"] = { 236.0, 236.0, 244.0, 0.0 }, ["Chassis"] = { 30.0, 30.0, 38.0, 0.0 }, ["GlowHead"] = { 255.0, 240.0, 200.0, 0.0 }, ["GlowStripe"] = { 150.0, 90.0, 255.0, 0.0 }, ["GlowTail"] = { 255.0, 60.0, 60.0, 0.0 }, ["SideWindows"] = { 60.0, 90.0, 130.0, 0.0 }, ["Wheels"] = { 24.0, 24.0, 30.0, 0.0 }, ["Windscreen"] = { 60.0, 90.0, 130.0, 0.0 } },
 }
 
-local ROLES = { led = true, speaker = true, spot = true, disco = true, screen = true, neon = true }
+local ROLES =
+	{ led = true, speaker = true, spot = true, disco = true, screen = true, neon = true, string = true, fill = true }
 
 local art = ServerStorage:FindFirstChild("Art")
 if not art then

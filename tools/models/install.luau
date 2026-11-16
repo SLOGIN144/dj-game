@@ -15,7 +15,8 @@ local ServerStorage = game:GetService("ServerStorage")
 -- { red, green, blue, metallic }. Roblox drops a GLB's colours on import.
 local LOOKS: { [string]: { [string]: { number } } } = {} --[[LOOKS]]
 
-local ROLES = { led = true, speaker = true, spot = true, disco = true, screen = true, neon = true }
+local ROLES =
+	{ led = true, speaker = true, spot = true, disco = true, screen = true, neon = true, string = true, fill = true }
 
 local art = ServerStorage:FindFirstChild("Art")
 if not art then

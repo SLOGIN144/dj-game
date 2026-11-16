@@ -23,7 +23,6 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 local PlotView = {}
 
-local MOVE_ON_COLOUR = Color3.fromRGB(255, 196, 60)
 local REGISTER_TEXT = Color3.fromRGB(120, 255, 160)
 local REGISTER_FULL = Color3.fromRGB(255, 170, 60)
 local POP_IN = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -476,41 +475,10 @@ function PlotView.clear(plot: Model)
 	refreshDoor(plot)
 end
 
--- A glowing pad with a floating label, at a button slot of the plot's location.
-local function makePad(plot: Model, name: string, slot: Vector3, colour: Color3, size: number): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.Size = Vector3.new(size, 0.3, size)
-	part.CFrame = PlotSpace.origin(plot) * CFrame.new(slot + Vector3.new(0, 0.15, 0))
-	part.Color = colour
-	part.Material = Enum.Material.Neon
-	part.Transparency = 0.2
-	return part
-end
-
--- Takes the item buttons away: only the Move On pad ever stands on the floor now, the rest is bought
--- in the shop.
+-- The floor has no pads any more: items are bought in the shop and Move On is a screen button (UI/MoveOn).
+-- This only empties the "Pads" folder.
 function PlotView.clearPads(plot: Model)
 	child(plot, "Pads"):ClearAllChildren()
-end
-
--- Replaces the button pads with the Move On pad, once the location is finished: stepping on it
--- moves the plot on to `nextName`.
-function PlotView.setMoveOn(plot: Model, nextName: string, onTouched: (hit: BasePart) -> ())
-	local folder = child(plot, "Pads")
-	folder:ClearAllChildren()
-	local slots = PlotSpace.layout(PlotSpace.locationId(plot)).buttonSlots
-	local slot = slots[PlotLayout.moveOnSlot] or slots[1]
-	local part = makePad(plot, "Pad_MoveOn", slot, MOVE_ON_COLOUR, PlotLayout.padSize + 1)
-	part:SetAttribute("MoveOn", nextName)
-	local gui = billboard(part, Vector2.new(10, 3.6), 3.6)
-	gui.Name = "PadGui"
-	label("ItemName", gui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.5), MOVE_ON_COLOUR).Text = "MOVE ON"
-	label("Price", gui, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), Color3.new(1, 1, 1)).Text = "to " .. nextName
-	part.Touched:Connect(onTouched)
-	part.Parent = folder
 end
 
 function PlotView.setRegister(plot: Model, amount: number, full: boolean)

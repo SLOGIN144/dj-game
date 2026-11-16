@@ -31,7 +31,6 @@ return {
 	register = Vector3.new(-18, 0, -14), -- relative to the current floor's origin; each floor sets its own
 	buttonSlots = { Vector3.new(-8, 0, -12), Vector3.new(0, 0, -12), Vector3.new(8, 0, -12) },
 	padSize = 5, -- width and depth of a button pad
-	moveOnSlot = 2, -- the button slot the Move On pad takes once a floor is finished
 	-- The plaza: the plots stand on a ring around the fountain, facing it.
 	plaza = {
 		ringRadius = 110, -- from the fountain to a plot's centre

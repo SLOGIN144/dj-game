@@ -30,6 +30,7 @@ local NAMES = {
 	"BuyResult", -- server -> owner: whether a purchase went through, and if not why
 	"HireStaff", -- client -> server: hire the next level of a staff role on the current floor
 	"StaffResult", -- server -> owner: whether a hire went through, and if not why
+	"MoveOn", -- client -> server: the owner pressed the Move On button of a finished floor
 	"DevCheat", -- client -> server, Studio only: a testing shortcut (Services/DevTools)
 }
 

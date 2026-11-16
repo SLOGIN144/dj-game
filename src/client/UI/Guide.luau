@@ -2,7 +2,7 @@
 -- A bouncing arrow over the next thing to do on the player's own plot (GDD acceptance: a new
 -- player knows what to do within 30 seconds). It follows the host's goals: the free first
 -- button, the register to collect from, the button a goal asks for, the decks for a drop, the
--- booking board for a star DJ. Once a location is finished it points at Move On. Only the owner
+-- booking board for a star DJ. Once a location is finished it stops: the Move On button on screen (UI/MoveOn) asks for itself. Only the owner
 -- sees it; it's a hint, the server decides everything.
 
 local Players = game:GetService("Players")
@@ -81,9 +81,8 @@ local function target(plot: Model, position: Vector3?): (BasePart?, string?)
 	if position and not PlotSpace.contains(plot, position) then
 		return find(plot:FindFirstChild("Door"), "DoorPanel"), "Ride up"
 	end
-	local moveOn = find(plot:FindFirstChild("Pads"), "Pad_MoveOn")
-	if moveOn then
-		return moveOn, "Move on"
+	if player:GetAttribute("MoveOn") ~= nil then
+		return nil, nil -- the Move On button on screen asks for itself
 	end
 	local host = GoalsConfig[locationId]
 	if not host then

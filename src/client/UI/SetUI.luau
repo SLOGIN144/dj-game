@@ -43,31 +43,33 @@ export type Result = {
 }
 
 local LANES = 4
-local SPACING = 84 -- between pad centres, and between the lane lines at the hit line
-local PAD_WIDTH = 72 -- the pad's tap area
-local PAD_HEIGHT = 64 -- at least 64 px on the small phone (the plan)
-local PAD_SHADOW = 5
-local HEX = 54 -- a pad hexagon, flat side to flat side
+local SPACING = 92 -- between pad centres, and between the lane lines at the hit line
+local PAD_WIDTH = 80 -- the pad tap area
+local PAD_HEIGHT = 72 -- at least 64 px on the small phone (the plan)
+local HEX = 62 -- a pad hexagon, flat side to flat side
 local HIT_FROM_BOTTOM = PAD_HEIGHT / 2 + 8 -- the hit line, from the bottom of the stage
-local BOARD_WIDTH = 440 -- the stage: wide enough for the lane lines' run down to its bottom edge
+local BOARD_WIDTH = 480 -- the stage: wide enough for the lane lines run down to its bottom edge
 SetUI.LANES_WIDTH = 3 * SPACING + PAD_WIDTH -- the pad row
 SetUI.STAGE_WIDTH = BOARD_WIDTH
 -- What the stage's height was reserved for before perspective (a pad row and a gap under the lanes). The fall time
 -- is still worked out from this, so a note falls exactly as long as before.
-local FALL_RESERVE = PAD_HEIGHT + PAD_SHADOW + 10
-local STAGE_HEIGHT = 0.58 -- of the screen, under the HUD's hype line on a small phone
-local MAX_STAGE_HEIGHT = 520
+local FALL_RESERVE = 79 -- what the stage height was reduced by before the stage grew (pad row, shadow, gap)
+local FALL_SCREEN_SHARE = 0.58 -- the stage height the fall time is still worked out from, as a share of the screen
+local FALL_MAX_STAGE = 520 -- and its cap
+local STAGE_HEIGHT = 0.7 -- of the screen (0.62 on a phone width, to stay clear of the right column)
+local MAX_STAGE_HEIGHT = 640
 local FALL_PIXELS_PER_SECOND = 420 -- the fastest a note falls
 local MIN_LOOKAHEAD = 0.9 -- seconds a note is on screen at least: on a short phone screen notes fall slower
 local MAX_LOOKAHEAD = 1.6 -- and at most
 local POOL = 24 -- note frames; a dense peak shows about 10 at once
-local NOTE_WIDTH = 60 -- px on the hit line
+local NOTE_WIDTH = 68 -- px on the hit line
 local NOTE_HEIGHT = 18
-local DROP_WIDTH = 78
+local DROP_WIDTH = 88
 local DROP_HEIGHT = 28
-local MIN_SCALE = 0.07 -- a note far up the lanes is never smaller than this
-local LINE_WIDTH = 3
-local HOLD_WIDTH = 44 -- the held pad's long bar on the hit line
+local MIN_SCALE = 0.04 -- a note far up the lanes is never smaller than this
+local LINE_WIDTH = 4 -- the lane line core; glow lines around it are wider
+local HOLD_SLICES = 20 -- the long bar is this many thin pieces along its lane, each as wide as the lane is there
+local HOLD_WIDTH = 50 -- the held pad long bar on the hit line
 local GRADE_SECONDS = 0.6 -- a grade rises and fades this long
 local GRADE_RISE = 36 -- px
 local GRADE_POP = 0.12 -- seconds the grade takes to settle from its pop
@@ -107,14 +109,20 @@ local SQRT3 = math.sqrt(3)
 local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
 
-type Slot = { frame: Frame, stroke: UIStroke, gradient: UIGradient, kind: number }
+type Slot = { frame: Frame, stroke: UIStroke, gradient: UIGradient, glow: Frame, kind: number }
 
 local gui: ScreenGui
 local top: Frame -- everything that shows only while a set runs, except the stage
 local stage: Frame
 local lanes: Frame
-local lines: { Frame } = {}
+local lines: { { Frame } } = {} -- per lane line: its halo, glow and core
 local hitLine: Frame
+local hitGlows: { Frame } = {}
+local hitAt = -math.huge
+local padGlows: { { Frame } } = {}
+local padGlowShown: { number } = {}
+local holdSlices: { Frame } = {}
+local holdShownBase = -1
 local laneSize = Vector2.zero
 local hitY = 0
 local slots: { Slot } = {}
@@ -403,23 +411,36 @@ local function verticalBar(
 end
 
 -- A lane line from the vanishing point at the top to the bottom of the stage, as one thin rotated frame.
-local function buildLine(index: number): Frame
-	local line = Instance.new("Frame")
-	line.Name = "Line" .. index
-	line.AnchorPoint = Vector2.new(0.5, 0.5)
-	line.BorderSizePixel = 0
-	line.BackgroundColor3 = if index < 3 then CYAN elseif index == 3 then Style.TEXT else PINK
-	line.ZIndex = 1
-	line.Parent = lanes
-	-- Fades in from the vanishing point (the frame's own top end).
-	local fade = Instance.new("UIGradient")
-	fade.Rotation = 90
-	fade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.9),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	fade.Parent = line
-	return line
+local LINE_LAYERS = {
+	{ width = 26, transparency = 0.9 }, -- the halo
+	{ width = 11, transparency = 0.7 }, -- the glow
+	{ width = LINE_WIDTH, transparency = 0 }, -- the bright core
+}
+
+-- A lane line: three stacked frames, a wide faint halo, a glow and the neon core, all turned to the same angle.
+local function buildLine(index: number): { Frame }
+	local colour = if index < 3 then CYAN elseif index == 3 then Style.TEXT else PINK
+	local layers: { Frame } = {}
+	for layer, look in LINE_LAYERS do
+		local line = Instance.new("Frame")
+		line.Name = "Line" .. index .. "_" .. layer
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.BorderSizePixel = 0
+		line.BackgroundColor3 = colour
+		line.BackgroundTransparency = look.transparency
+		line.ZIndex = layer
+		line.Parent = lanes
+		-- Fades in from the vanishing point (the frame's own top end).
+		local fade = Instance.new("UIGradient")
+		fade.Rotation = 90
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.85),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		fade.Parent = line
+		layers[layer] = line
+	end
+	return layers
 end
 
 -- Lays the lane lines and the hit line out for the stage's size: only when it changes.
@@ -435,13 +456,17 @@ local function layout()
 	for index = 1, LANES + 1 do
 		local across = (index - (LANES + 2) / 2) * SPACING * deepest
 		local length = math.sqrt(across * across + size.Y * size.Y)
-		local line = lines[index]
-		line.Size = UDim2.fromOffset(LINE_WIDTH, length)
-		line.Position = UDim2.fromOffset(centre + across / 2, size.Y / 2)
-		-- A frame turned clockwise swings its bottom end left: a line whose bottom runs right turns the other way.
-		line.Rotation = -math.deg(math.atan2(across, size.Y))
+		for layer, line in lines[index] do
+			line.Size = UDim2.fromOffset(LINE_LAYERS[layer].width, length)
+			line.Position = UDim2.fromOffset(centre + across / 2, size.Y / 2)
+			-- A frame turned clockwise swings its bottom end left: a line whose bottom runs right turns the other way.
+			line.Rotation = -math.deg(math.atan2(across, size.Y))
+		end
 	end
 	hitLine.Position = UDim2.fromOffset(centre, hitY)
+	for _, glow in hitGlows do
+		glow.Position = UDim2.fromOffset(centre, hitY)
+	end
 	gradeBase = UDim2.new(0.5, 0, 0, math.floor(hitY * 0.42))
 	tipBase = gradeBase + UDim2.fromOffset(0, 34)
 end
@@ -459,10 +484,24 @@ local function buildLanes()
 		lines[index] = buildLine(index)
 	end
 
+	-- The hit line: a wide faint halo and a glow under the bright line.
+	for index, look in { { height = 30, transparency = 0.9 }, { height = 12, transparency = 0.6 } } do
+		local glow = Instance.new("Frame")
+		glow.Name = "HitGlow" .. index
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Size = UDim2.fromOffset(LANES * SPACING * 1.2, look.height)
+		glow.BorderSizePixel = 0
+		glow.BackgroundColor3 = Style.WARN
+		glow.BackgroundTransparency = look.transparency
+		glow.ZIndex = 1
+		glow.Parent = lanes
+		Style.corner(glow, UDim.new(0.5, 0))
+		hitGlows[index] = glow
+	end
 	hitLine = Instance.new("Frame")
 	hitLine.Name = "HitLine"
 	hitLine.AnchorPoint = Vector2.new(0.5, 0.5)
-	hitLine.Size = UDim2.fromOffset(LANES * SPACING * 1.14, 3)
+	hitLine.Size = UDim2.fromOffset(LANES * SPACING * 1.2, 4)
 	hitLine.BorderSizePixel = 0
 	hitLine.BackgroundColor3 = Style.WARN
 	hitLine.ZIndex = 2
@@ -479,32 +518,46 @@ local function buildLanes()
 		frame.ZIndex = 3
 		frame.Parent = lanes
 		Style.corner(frame, UDim.new(0.5, 0)) -- a pill
-		local stroke = Style.stroke(frame, Style.OUTLINE_COLOUR)
+		-- A bright rim in the lane's light colour, and a soft glow of the lane's colour behind the pill (a child
+		-- with a negative ZIndex draws under its parent).
+		local stroke = Style.stroke(frame, Style.TEXT)
+		local glow = Instance.new("Frame")
+		glow.Name = "Glow"
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.Size = UDim2.new(1, 16, 1, 16)
+		glow.BackgroundTransparency = 0.65
+		glow.BorderSizePixel = 0
+		glow.ZIndex = -1
+		glow.Parent = frame
+		Style.corner(glow, UDim.new(0.5, 0))
 		-- A gem: lighter on top, the lane's colour underneath.
 		local gradient = Instance.new("UIGradient")
 		gradient.Rotation = 90
 		gradient.Parent = frame
-		slots[index] = { frame = frame, stroke = stroke, gradient = gradient, kind = 0 }
+		slots[index] = { frame = frame, stroke = stroke, gradient = gradient, glow = glow, kind = 0 }
 	end
 
-	-- The held pad's long bar: orange, fading towards the drop note.
+	-- The held pad's long bar: a stack of thin pieces along the lane's centre line, each as wide as the lane is at
+	-- its depth, so the bar narrows to the vanishing point exactly as the lane does. Each piece is a plain frame
+	-- turned to the lane's angle.
 	holdBar = Instance.new("Frame")
 	holdBar.Name = "Hold"
-	holdBar.AnchorPoint = Vector2.new(0.5, 0.5)
-	holdBar.BackgroundColor3 = Style.WARN
-	holdBar.BackgroundTransparency = HOLD_IDLE
-	holdBar.BorderSizePixel = 0
+	holdBar.Size = UDim2.fromScale(1, 1)
+	holdBar.BackgroundTransparency = 1
 	holdBar.Visible = false
 	holdBar.ZIndex = 2
 	holdBar.Parent = lanes
-	Style.corner(holdBar, UDim.new(0, 8))
-	local holdFade = Instance.new("UIGradient")
-	holdFade.Rotation = 90
-	holdFade.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.85),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	holdFade.Parent = holdBar
+	Style.graphic(holdBar)
+	for index = 1, HOLD_SLICES do
+		local piece = Instance.new("Frame")
+		piece.Name = "Piece" .. index
+		piece.AnchorPoint = Vector2.new(0.5, 0.5)
+		piece.BackgroundColor3 = Style.WARN
+		piece.BorderSizePixel = 0
+		piece.Parent = holdBar
+		holdSlices[index] = piece
+	end
 
 	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(SPACING, 24), UDim2.new(), Style.GOLD)
 	holdHint.AnchorPoint = Vector2.new(0.5, 1)
@@ -602,6 +655,16 @@ local function buildPads(handlers: Handlers)
 		hex.BackgroundTransparency = 1
 		hex.Parent = pad
 		Style.graphic(hex)
+		-- A neon glow ring in the lane's colour round the pad: two soft hexagons under it. They brighten on a hit.
+		local glows = hexLayer(hex, "Halo", HEX + 34, LANE_COLOUR[lane], 0)
+		for _, part in hexLayer(hex, "Glow", HEX + 18, LANE_COLOUR[lane], 0) do
+			table.insert(glows, part)
+		end
+		for _, part in glows do
+			part.BackgroundTransparency = 0.8
+		end
+		padGlows[lane] = glows
+		padGlowShown[lane] = 0.8
 		hexLayer(hex, "Outline", HEX + 2 * Style.OUTLINE, Style.OUTLINE_COLOUR, 1)
 		hexLayer(hex, "Rim", HEX, LANE_COLOUR[lane], 2)
 		hexLayer(hex, "Fill", HEX - 8, PAD_FILL, 3)
@@ -615,7 +678,7 @@ local function buildPads(handlers: Handlers)
 			pad,
 			"Key",
 			handlers.keys[lane] or "",
-			UDim2.fromOffset(32, 28),
+			UDim2.fromOffset(38, 34),
 			UDim2.fromScale(0.5, 0.5),
 			Style.TEXT
 		)
@@ -629,7 +692,7 @@ local function buildPads(handlers: Handlers)
 	end
 
 	-- The held pad's ring: fills clockwise through the build-up. It is moved onto the held pad's button in `begin`.
-	holdRing, holdRingSet = arcRing(pads[1], "HoldRing", 90, 6, Style.GOLD)
+	holdRing, holdRingSet = arcRing(pads[1], "HoldRing", HEX + 40, 7, Style.GOLD)
 	holdRing.AnchorPoint = Vector2.new(0.5, 0.5)
 	holdRing.Position = UDim2.fromScale(0.5, 0.5)
 	holdRing.ZIndex = 0
@@ -664,7 +727,7 @@ local function buildHud()
 	dropSet = set
 
 	-- The right column under the money counter, which the HUD moves up here during a set.
-	local columnTop = if PHONE then 76 else 104
+	local columnTop = if PHONE then 62 else 80
 	local playing = Style.panel(
 		top,
 		"NowPlaying",
@@ -774,7 +837,7 @@ function SetUI.build(handlers: Handlers)
 	local camera = workspace.CurrentCamera
 	if camera and camera.ViewportSize.X < 800 then
 		CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
-		PHONE, DIAL, DIAL_RING, NOW_PLAYING_HEIGHT = true, 52, 4, 52
+		PHONE, DIAL, DIAL_RING, NOW_PLAYING_HEIGHT, STAGE_HEIGHT = true, 52, 4, 52, 0.62
 	end
 	gui = Style.screen("Set")
 	-- Above the decks screen (5) and under the panels the player opens (the shop is 7).
@@ -923,13 +986,26 @@ local function drawHold(current: SetChart.Chart, now: number, holding: boolean, 
 	-- How far down the lanes, 0 at the vanishing point and 1 on the hit line.
 	local bottom = math.min(1, 1 - (current.holdTime - now) / lookahead)
 	local upper = math.clamp(1 - (current.dropTime - now) / lookahead, 0, bottom)
-	local bottomX = centre + laneOffset(current.holdLane, math.max(bottom, MIN_SCALE))
-	local upperX = centre + laneOffset(current.holdLane, math.max(upper, MIN_SCALE))
-	local dx, dy = bottomX - upperX, hitY * (bottom - upper)
-	holdBar.Position = UDim2.fromOffset((bottomX + upperX) / 2, hitY * (bottom + upper) / 2)
-	holdBar.Size = UDim2.fromOffset(math.max(3, HOLD_WIDTH * (bottom + upper) / 2), math.sqrt(dx * dx + dy * dy))
-	holdBar.Rotation = -math.deg(math.atan2(dx, dy))
-	holdBar.BackgroundTransparency = if holding then HOLD_HELD else HOLD_IDLE
+	-- The lane's centre line runs straight from the vanishing point (centre, 0): a point at depth s is at
+	-- (centre + offset * s, hitY * s). The bar is cut along it into pieces, each as wide as the lane is at its depth.
+	local offset = laneOffset(current.holdLane, 1)
+	local dx, dy = offset * (bottom - upper), hitY * (bottom - upper)
+	local length = math.sqrt(dx * dx + dy * dy)
+	local rotation = -math.deg(math.atan2(dx, dy))
+	local base = if holding then HOLD_HELD else HOLD_IDLE
+	local repaint = base ~= holdShownBase
+	holdShownBase = base
+	for index, piece in holdSlices do
+		local along = (index - 0.5) / HOLD_SLICES -- 0 at the bar's far end, 1 at its near end
+		local depth = upper + (bottom - upper) * along
+		piece.Position = UDim2.fromOffset(centre + offset * depth, hitY * depth)
+		piece.Size = UDim2.fromOffset(HOLD_WIDTH * depth, length / HOLD_SLICES + 2)
+		piece.Rotation = rotation
+		if repaint then
+			-- Fades towards the far end, like the lane lines.
+			piece.BackgroundTransparency = 1 - (1 - base) * (0.15 + 0.85 * along)
+		end
+	end
 	holdHint.Position = UDim2.fromOffset(centre + laneOffset(current.holdLane, 1), hitY - PAD_HEIGHT / 2 - 4)
 end
 
@@ -942,8 +1018,12 @@ local function paintSlot(slot: Slot, kind: number)
 	slot.kind = kind
 	if kind == DROP_KIND then
 		slot.gradient.Color = ColorSequence.new(GOLD_TOP, GOLD_BOTTOM)
+		slot.stroke.Color = GOLD_TOP
+		slot.glow.BackgroundColor3 = Style.GOLD
 	else
 		slot.gradient.Color = ColorSequence.new(LANE_TOP[kind], LANE_COLOUR[kind])
+		slot.stroke.Color = LANE_TOP[kind]
+		slot.glow.BackgroundColor3 = LANE_COLOUR[kind]
 	end
 end
 
@@ -968,7 +1048,10 @@ function SetUI.update(now: number, holding: boolean)
 
 	-- The notes: each reaches the hit line at its time. The fall time comes from the stage's height as it always
 	-- did; only where on the screen the note is drawn is perspective.
-	local fallLength = math.max(1, lanes.AbsoluteSize.Y - FALL_RESERVE)
+	-- The fall time is still worked out from the stage as it was (0.58 of the screen, 520 px at most), not from
+	-- the bigger stage drawn now.
+	local fallStage = math.min(gui.AbsoluteSize.Y * FALL_SCREEN_SHARE, FALL_MAX_STAGE)
+	local fallLength = math.max(1, fallStage - FALL_RESERVE)
 	local lookahead = math.clamp(fallLength / FALL_PIXELS_PER_SECOND, MIN_LOOKAHEAD, MAX_LOOKAHEAD)
 	local speed = fallLength / lookahead
 	local centre = laneSize.X / 2
@@ -997,7 +1080,8 @@ function SetUI.update(now: number, holding: boolean)
 			local fall = 1 - ahead / lookahead
 			local scale = math.max(fall, MIN_SCALE)
 			local frame = slot.frame
-			frame.Position = UDim2.fromOffset(centre + laneOffset(note.lane, scale), hitY * fall)
+			-- Along the lane's centre line (which starts at the vanishing point); only the size has a minimum.
+			frame.Position = UDim2.fromOffset(centre + laneOffset(note.lane, fall), hitY * fall)
 			frame.Size = UDim2.fromOffset(
 				(if drop then DROP_WIDTH else NOTE_WIDTH) * scale,
 				math.max(4, (if drop then DROP_HEIGHT else NOTE_HEIGHT) * scale)
@@ -1041,7 +1125,19 @@ function SetUI.update(now: number, holding: boolean)
 		local flash = fade(flashAt[lane], clock, FLASH_SECONDS)
 		local idle = if holding and not dropDone and lane == current.holdLane then HELD_PAD else 1
 		setFlash(lane, 0.35 + (idle - 0.35) * flash)
+		-- The pad's neon glow flares on a hit and settles back.
+		local glow = 0.8 - 0.55 * (1 - flash)
+		if glow ~= padGlowShown[lane] then
+			padGlowShown[lane] = glow
+			for _, part in padGlows[lane] do
+				part.BackgroundTransparency = glow
+			end
+		end
 	end
+	-- The hit line's glow pulses on a hit too.
+	local hitT = fade(hitAt, clock, 0.25)
+	hitGlows[1].BackgroundTransparency = 0.9 - 0.35 * (1 - hitT)
+	hitGlows[2].BackgroundTransparency = 0.6 - 0.45 * (1 - hitT)
 	local pop = fade(popAt, clock, POP_SECONDS)
 	multiplierScale.Scale = 1 + POP_SCALE * (1 - pop) * (1 - pop)
 end
@@ -1050,6 +1146,7 @@ end
 -- grade is known (it is applied in order, SetUI.judged).
 function SetUI.hit(lane: number, index: number)
 	gone[index] = true
+	hitAt = os.clock()
 	flashAt[lane] = os.clock()
 	colourFlash(lane, Style.TEXT)
 end

@@ -2,13 +2,15 @@
 -- The decks screen (GDD: at the decks): a big round main button bottom centre (about 96 px) that starts a DJ set, a
 -- ring that closes in on it in time with the beat before each drop with a 4-3-2-1 count, the
 -- playing track's title and a small bar with its drops marked, "Perfect" / "Good" on a press, and
--- buttons for the track shop and leaving. Controllers/Decks feeds it every frame. While a set runs, only the
--- two side buttons stay, spread to the sides, and UI/SetUI's lanes take the bottom of the screen.
+-- buttons for the track shop and leaving. Controllers/Decks feeds it every frame. While a set runs, only two
+-- round buttons stay, Tracks and Leave in the bottom corners of the screen (docs/concept/ui-v2/09-dj-set.png),
+-- and UI/SetUI's lanes take the bottom middle.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local SetUI = require(script.Parent.SetUI)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local Style = require(script.Parent.Style)
 
 local DecksUI = {}
@@ -19,9 +21,9 @@ local RING_GROWTH = 0.5 -- the ring is this many button sizes bigger per beat be
 local BAR_WIDTH = 260
 local BOTTOM_WIDTH = 360
 local SIDE_BUTTON = 96 -- the Tracks and Leave buttons' width
-local SIDE_GAP = 8 -- between a side button and the DJ set's lanes
 local SIDE_HIGH = 72 -- px from the bottom of the screen's bottom frame to the top of the side buttons
-local SIDE_LOW = 48 -- the same during a DJ set: just above their shadow
+local ROUND = 56 -- the DJ set's round Tracks and Leave buttons
+local ROUND_CAPTION = UiKit.MIN_TEXT_PHONE -- the small word above each
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type View = {
@@ -40,6 +42,7 @@ local bottom: Frame
 local bar: Frame
 local tracksButton: TextButton
 local leaveButton: TextButton
+local corners: Frame -- the DJ set's round buttons, in the bottom corners
 local inSet = false
 local ring: Frame
 local ringStroke: UIStroke
@@ -152,6 +155,40 @@ function DecksUI.build(handlers: Handlers)
 	)
 	leaveButton.Activated:Connect(handlers.leave)
 
+	-- During a set: the same two actions as round buttons in the corners, with a small word above each. Until the
+	-- generated icons are uploaded (Config/UiKit ICONS) a character stands in.
+	corners = Instance.new("Frame")
+	corners.Name = "Corners"
+	corners.AnchorPoint = Vector2.new(0.5, 1)
+	corners.Position = UDim2.new(0.5, 0, 1, -6)
+	corners.Size = UDim2.new(1, -16, 0, ROUND + BUTTON_SHADOW + ROUND_CAPTION + 6)
+	corners.BackgroundTransparency = 1
+	corners.Visible = false
+	corners.Parent = gui
+	local function corner(name: string, word: string, icon: string, fallback: string, kind: Style.Kind, left: boolean)
+		local x = if left
+			then UDim2.new(0, 0, 1, -(ROUND + BUTTON_SHADOW))
+			else UDim2.new(1, -ROUND, 1, -(ROUND + BUTTON_SHADOW))
+		local button = Style.roundButton(corners, name, icon, ROUND, x, kind)
+		if ((UiKit.ICONS :: { [string]: string })[icon] or "") == "" then
+			button.Text = fallback
+		end
+		local small = Style.label(
+			corners,
+			name .. "Caption",
+			word,
+			UDim2.fromOffset(ROUND, ROUND_CAPTION),
+			UDim2.new(if left then 0 else 1, if left then 0 else -ROUND, 0, 0),
+			Style.MUTED,
+			Style.BODY
+		)
+		small.TextScaled = false
+		small.TextSize = ROUND_CAPTION
+		return button
+	end
+	corner("TracksRound", "TRACKS", "music", "♪", "neutral", true).Activated:Connect(handlers.tracks)
+	corner("LeaveRound", "LEAVE", "x", "X", "danger", false).Activated:Connect(handlers.leave)
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -159,8 +196,8 @@ function DecksUI.show(visible: boolean)
 	gui.Enabled = visible
 end
 
--- While a set runs: the main button, its ring and the track bar make room for the lanes, and the side
--- buttons move out beside them.
+-- While a set runs: the main button, its ring, the track bar and the two wide side buttons make room for the
+-- lanes, and the two round buttons show in the screen's bottom corners.
 function DecksUI.setPlaying(playing: boolean)
 	if playing == inSet then
 		return
@@ -171,16 +208,12 @@ function DecksUI.setPlaying(playing: boolean)
 	nextDrop.Visible = not playing
 	bar.Visible = not playing
 	gradeLabel.Visible = not playing
+	tracksButton.Visible = not playing
+	leaveButton.Visible = not playing
+	corners.Visible = playing
 	if playing then
 		ring.Visible = false
 	end
-	-- Just outside the lanes and down at the bottom edge: higher up, Leave met the shop's cart button on a
-	-- small phone (UI/UiChecker).
-	local width = SetUI.LANES_WIDTH + 2 * (SIDE_BUTTON + SIDE_GAP)
-	bottom.Size = UDim2.fromOffset(if playing then width else BOTTOM_WIDTH, BUTTON + 60)
-	local high = if playing then SIDE_LOW else SIDE_HIGH
-	tracksButton.Position = UDim2.new(0, 0, 1, -high)
-	leaveButton.Position = UDim2.new(1, -SIDE_BUTTON, 1, -high)
 end
 
 local function placeDrops(drops: { number })

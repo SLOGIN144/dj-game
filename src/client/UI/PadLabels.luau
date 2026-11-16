@@ -4,16 +4,18 @@
 -- club pops with a sound, and the camera takes a short look at it (Controllers/Camera.peek).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local Camera = require(script.Parent.Parent.Controllers.Camera)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
 local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 
 local PadLabels = {}
 
-local AFFORD = Color3.fromRGB(70, 255, 140)
+local AFFORD = UiKit.GOOD -- the kit's green: what the player can buy
 local LOOK_DELAY = 0.15 -- seconds after a new item appears before the camera looks at it
-local TOO_PRICEY = Color3.fromRGB(200, 120, 120)
+local TOO_PRICEY = UiKit.BAD -- and the kit's soft red: what they can't
 
 function PadLabels.start()
 	local player = Players.LocalPlayer

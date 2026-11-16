@@ -1,15 +1,18 @@
 --!strict
--- The DJ set screen (docs/superpowers/specs/2026-11-10-dj-set-design.md): four lanes over the decks where the
--- set's notes fall onto a hit line, four pads under them (keys D F J K, the touch buttons), the combo and the
--- multiplier beside the lanes with a bar to the next step, a grade at the pad on every judged note, and the
--- rating card at the end. Controllers/SetPlay feeds it. The drop note is wider and gold.
+-- The DJ set screen (docs/superpowers/specs/2026-11-10-dj-set-design.md), in the UI Kit v2 look
+-- (docs/concept/ui-v2/09-dj-set.png): four lanes in perspective that run from a vanishing point at the top to
+-- the hit line, hex pads on the line (keys D F J K, the touch buttons), a vertical hype meter on the left, the
+-- tips, the countdown to the drop and the playing track along the top, the multiplier and BPM as round dials on
+-- the right, a grade pop with the tip it earned, and the rating card at the end. Controllers/SetPlay feeds it.
 --
 -- The build-up (docs/superpowers/specs/2026-11-13-build-up-hold-design.md) stays on the lanes: a long bar falls
 -- in the hold lane from the pad's press to the drop, lit while the pad is down, with the gold drop note on its
 -- top end; the roll falls in the other lanes. Nothing is dragged and no control replaces the lanes.
 --
--- Nothing is created per frame or per note: the notes come from a pool, and the pops and flashes are animated
--- in `update` from the time they started, not with a tween per hit.
+-- Perspective changes only where a note is drawn, never when: a note's fall is still its time to the hit
+-- divided by the look-ahead, and `fall` (0 at the vanishing point, 1 on the hit line) scales its position,
+-- width and height. Nothing is created per frame or per note: the notes come from a pool, and the pops and
+-- flashes are animated in `update` from the time they started, not with a tween per hit.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local SetChart = require(ReplicatedStorage.Shared.Music.SetChart)
 local SetScore = require(ReplicatedStorage.Shared.Music.SetScore)
@@ -39,58 +43,95 @@ export type Result = {
 }
 
 local LANES = 4
-local PAD_WIDTH = 72
+local SPACING = 84 -- between pad centres, and between the lane lines at the hit line
+local PAD_WIDTH = 72 -- the pad's tap area
 local PAD_HEIGHT = 64 -- at least 64 px on the small phone (the plan)
-local PAD_SHADOW = 5 -- room under the pads for their shadow
-local GAP = 10 -- between lanes and between pads
-local LANES_WIDTH = LANES * PAD_WIDTH + (LANES - 1) * GAP
-local SIDE_WIDTH = 140 -- the combo column left of the lanes
-local SIDE_HEIGHT = 100 -- short enough to stay clear of the decks' Tracks button on a small phone
-SetUI.STAGE_WIDTH = LANES_WIDTH + 2 * (SIDE_WIDTH + GAP)
-SetUI.LANES_WIDTH = LANES_WIDTH -- the decks screen puts its side buttons just outside the lanes
+local PAD_SHADOW = 5
+local HEX = 54 -- a pad hexagon, flat side to flat side
+local HIT_FROM_BOTTOM = PAD_HEIGHT / 2 + 8 -- the hit line, from the bottom of the stage
+local BOARD_WIDTH = 440 -- the stage: wide enough for the lane lines' run down to its bottom edge
+SetUI.LANES_WIDTH = 3 * SPACING + PAD_WIDTH -- the pad row
+SetUI.STAGE_WIDTH = BOARD_WIDTH
+-- What the stage's height was reserved for before perspective (a pad row and a gap under the lanes). The fall time
+-- is still worked out from this, so a note falls exactly as long as before.
+local FALL_RESERVE = PAD_HEIGHT + PAD_SHADOW + 10
 local STAGE_HEIGHT = 0.58 -- of the screen, under the HUD's hype line on a small phone
 local MAX_STAGE_HEIGHT = 520
 local FALL_PIXELS_PER_SECOND = 420 -- the fastest a note falls
 local MIN_LOOKAHEAD = 0.9 -- seconds a note is on screen at least: on a short phone screen notes fall slower
 local MAX_LOOKAHEAD = 1.6 -- and at most
 local POOL = 24 -- note frames; a dense peak shows about 10 at once
+local NOTE_WIDTH = 60 -- px on the hit line
 local NOTE_HEIGHT = 18
+local DROP_WIDTH = 78
 local DROP_HEIGHT = 28
-local DROP_EXTRA = 14 -- px the drop note is wider than a lane
-local LANE_INSET = 6 -- px a note is narrower than its lane on each side
+local MIN_SCALE = 0.07 -- a note far up the lanes is never smaller than this
+local LINE_WIDTH = 3
+local HOLD_WIDTH = 44 -- the held pad's long bar on the hit line
 local GRADE_SECONDS = 0.6 -- a grade rises and fades this long
-local GRADE_RISE = 46 -- px
+local GRADE_RISE = 36 -- px
+local GRADE_POP = 0.12 -- seconds the grade takes to settle from its pop
+local GRADE_POP_SCALE = 0.35
+local TIP_WINDOW = 0.35 -- seconds after a grade in which the tips total's step is shown as its "+$"
 local FLASH_SECONDS = 0.18 -- a pad flash
 local POP_SECONDS = 0.35 -- the multiplier pop
 local POP_SCALE = 0.45 -- how much bigger the multiplier gets when it steps up
 local RESULT_SECONDS = 6
 local NOTICE_SECONDS = 2
 local STAR_SIZE = 46
-local HOLD_INSET = 16 -- px the held pad's long bar is narrower than its lane on each side
-local HOLD_HELD = 0.1 -- the bar's transparency while the pad is down
-local HOLD_IDLE = 0.65 -- and while it is up
+local HOLD_IDLE = 0.65 -- the long bar's transparency while the pad is up
+local HOLD_HELD = 0.1 -- and while it is down
 local HELD_PAD = 0.5 -- the held pad's own glow
+local HYPE_SEGMENTS = 12
+local DROP_SEGMENTS = 4
+local DIAL = 84
+local DIAL_RING = 5
+local CAPTION = UiKit.MIN_TEXT_PHONE -- small captions: the phone's smallest text
+
+-- Sampled from docs/concept/ui-v2/09-dj-set.png: the left two lanes are cyan, the right two the kit's pink.
+local CYAN = Color3.fromRGB(47, 211, 237)
+local CYAN_TOP = Color3.fromRGB(138, 235, 249)
+local PINK = UiKit.PAINT.main.top
+local PINK_TOP = Color3.fromRGB(255, 118, 172)
+local GOLD_TOP = Color3.fromRGB(252, 218, 125)
+local GOLD_BOTTOM = Color3.fromRGB(223, 154, 29)
+local LANE_COLOUR = { CYAN, CYAN, PINK, PINK }
+local LANE_TOP = { CYAN_TOP, CYAN_TOP, PINK_TOP, PINK_TOP }
+local DROP_KIND = LANES + 1 -- a note slot's colour key: the lane, or this for the drop
+local PAD_FILL = UiKit.PAINT.row.bottom
+
+local SQRT3 = math.sqrt(3)
 
 local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
 
-type Slot = { frame: Frame, look: string }
+type Slot = { frame: Frame, stroke: UIStroke, gradient: UIGradient, kind: number }
 
 local gui: ScreenGui
+local top: Frame -- everything that shows only while a set runs, except the stage
 local stage: Frame
 local lanes: Frame
+local lines: { Frame } = {}
+local hitLine: Frame
+local laneSize = Vector2.zero
+local hitY = 0
 local slots: { Slot } = {}
 local shown = 0 -- slots in use last frame
 local pads: { TextButton } = {}
-local flashes: { Frame } = {}
+local flashes: { { Frame } } = {}
 local flashAt: { number } = {}
-local grades: { TextLabel } = {} -- one per lane
-local gradeAt: { number } = {}
-local gradeBase: { UDim2 } = {}
+local flashShown: { number } = {}
+local gradeLabel: TextLabel
+local gradeScale: UIScale
+local tipLabel: TextLabel
+local gradeAt = -math.huge
+local gradeBase: UDim2
+local tipBase: UDim2
 local multiplierLabel: TextLabel
 local multiplierScale: UIScale
-local comboLabel: TextLabel
-local stepFill: Frame
+local comboCaption: TextLabel
+local comboSet: (fraction: number) -> ()
+local hypeSet: (fraction: number) -> ()
 local popAt = -math.huge
 local notice: TextLabel
 local noticeToken = 0
@@ -102,6 +143,19 @@ local cardNoStars: TextLabel
 local cardLines: { TextLabel } = {}
 local cardToken = 0
 
+-- The strip along the top and the sides.
+local tipsLabel: TextLabel
+local tipsTotal = 0
+local trackLabel: TextLabel
+local bpmDial: Frame
+local bpmLabel: TextLabel
+local bpmSet: (fraction: number) -> ()
+local dropPanel: Frame
+local dropNumber: TextLabel
+local dropSet: (fraction: number) -> ()
+local dropShown = -1
+local dropCount = -1
+
 local chart: SetChart.Chart? = nil
 local first = 1 -- the first note that may still be on screen
 local gone: { [number]: boolean } = {} -- notes hit: they leave the lane at once
@@ -109,13 +163,24 @@ local gone: { [number]: boolean } = {} -- notes hit: they leave the lane at once
 -- The build-up.
 local holdBar: Frame
 local holdHint: TextLabel
+local holdRing: Frame
+local holdRingSet: (fraction: number) -> ()
 local hintShown = false
 local padInputs: { [number]: InputObject } = {} -- the mouse button or finger holding each on-screen pad
 local onPadUp: (lane: number) -> () = function(_: number) end
 local dropDone = false
 
-local function laneX(lane: number): number
-	return (lane - 1) * (PAD_WIDTH + GAP) + PAD_WIDTH / 2
+-- Where a lane's centre is across the stage, on the hit line (`scale` 1) or nearer the vanishing point.
+local function laneOffset(lane: number, scale: number): number
+	return (lane - (LANES + 1) / 2) * SPACING * scale
+end
+
+-- A thin-text line (the kit's captions, 12 px) that doesn't scale.
+local function caption(parent: Instance, name: string, text: string, size: UDim2, position: UDim2, colour: Color3?)
+	local label = Style.label(parent, name, text, size, position, colour or Style.MUTED, Style.BODY)
+	label.TextScaled = false
+	label.TextSize = CAPTION
+	return label
 end
 
 -- An eight-pointed star from two rotated squares, until there are generated icons.
@@ -152,89 +217,298 @@ local function paintStar(holder: Frame, lit: boolean)
 	end
 end
 
+-- A regular hexagon (point up once its holder is turned 30 degrees) from three rotated rectangles.
+-- `flat` is the distance between two parallel sides.
+local function hexLayer(parent: Instance, name: string, flat: number, colour: Color3, z: number): { Frame }
+	local parts: { Frame } = {}
+	for index, rotation in { 0, 60, 120 } do
+		local part = Instance.new("Frame")
+		part.Name = name .. index
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Position = UDim2.fromScale(0.5, 0.5)
+		part.Size = UDim2.fromOffset(flat / SQRT3, flat)
+		part.Rotation = rotation
+		part.BackgroundColor3 = colour
+		part.BorderSizePixel = 0
+		part.ZIndex = z
+		part.Parent = parent
+		Style.corner(part, UDim.new(0, 4))
+		parts[index] = part
+	end
+	return parts
+end
+
+-- A ring of `thickness` px that fills clockwise from the top. `set(fraction)` moves it. Two half-circle
+-- clippers each show half of a stroke with a hard-edged gradient, and the gradients are turned: the right half
+-- takes the first 180 degrees, the left half the rest.
+local function arcRing(
+	parent: Instance,
+	name: string,
+	diameter: number,
+	thickness: number,
+	colour: Color3
+): (Frame, (fraction: number) -> ())
+	local holder = Instance.new("Frame")
+	holder.Name = name
+	holder.Size = UDim2.fromOffset(diameter, diameter)
+	holder.BackgroundTransparency = 1
+	holder.Parent = parent
+	Style.graphic(holder)
+	local inner = diameter - 2 * thickness -- the stroke is drawn outside the circle it outlines
+	local gradients: { UIGradient } = {}
+	for index = 1, 2 do
+		local right = index == 2
+		local clip = Instance.new("Frame")
+		clip.Name = if right then "Right" else "Left"
+		clip.Size = UDim2.fromOffset(diameter / 2, diameter)
+		clip.Position = UDim2.fromOffset(if right then diameter / 2 else 0, 0)
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		clip.Parent = holder
+		local circle = Instance.new("Frame")
+		circle.Name = "Circle"
+		circle.Size = UDim2.fromOffset(inner, inner)
+		circle.Position = UDim2.fromOffset(thickness - (if right then diameter / 2 else 0), thickness)
+		circle.BackgroundTransparency = 1
+		circle.Parent = clip
+		Style.corner(circle, UDim.new(0.5, 0))
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = colour
+		stroke.Thickness = thickness
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = circle
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(0.501, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		gradient.Rotation = if right then 0 else 180
+		gradient.Parent = stroke
+		gradients[index] = gradient
+	end
+	local shownRight, shownLeft = 0, 180
+	local function set(fraction: number)
+		local degrees = math.clamp(fraction, 0, 1) * 360
+		local right = math.clamp(degrees, 0, 180)
+		local left = math.clamp(degrees, 180, 360)
+		if right ~= shownRight then
+			shownRight = right
+			gradients[2].Rotation = right
+		end
+		if left ~= shownLeft then
+			shownLeft = left
+			gradients[1].Rotation = left
+		end
+	end
+	return holder, set
+end
+
+-- A round dial: dark glass, an empty track and a ring that fills, the value in the middle and a caption under it.
+local function dial(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	colour: Color3
+): (Frame, TextLabel, TextLabel, (fraction: number) -> ())
+	local holder = Instance.new("Frame")
+	holder.Name = name
+	holder.AnchorPoint = Vector2.new(1, 0)
+	holder.Position = position
+	holder.Size = UDim2.fromOffset(DIAL, DIAL)
+	holder.BackgroundColor3 = UiKit.WELL
+	holder.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
+	holder.BorderSizePixel = 0
+	holder.Parent = parent
+	Style.graphic(holder)
+	Style.corner(holder, UDim.new(0.5, 0))
+	Style.stroke(holder, Style.OUTLINE_COLOUR)
+	local inset = 4
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	local trackInner = DIAL - 2 * (inset + DIAL_RING)
+	track.Size = UDim2.fromOffset(trackInner, trackInner)
+	track.Position = UDim2.fromOffset(inset + DIAL_RING, inset + DIAL_RING)
+	track.BackgroundTransparency = 1
+	track.Parent = holder
+	Style.corner(track, UDim.new(0.5, 0))
+	local trackStroke = Instance.new("UIStroke")
+	trackStroke.Color = UiKit.TAB_OFF
+	trackStroke.Thickness = DIAL_RING
+	trackStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	trackStroke.Parent = track
+	local ring, set = arcRing(holder, "Fill", DIAL - 2 * inset, DIAL_RING, colour)
+	ring.Position = UDim2.fromOffset(inset, inset)
+	local value = Style.label(holder, "Value", "", UDim2.new(0.66, 0, 0, 26), UDim2.new(0.17, 0, 0.5, -24), Style.TEXT)
+	local small = Style.label(
+		holder,
+		"Caption",
+		"",
+		UDim2.new(0.66, 0, 0, 14),
+		UDim2.new(0.17, 0, 0.5, 4),
+		Style.MUTED,
+		Style.BODY
+	)
+	return holder, value, small, set
+end
+
+-- A vertical segmented meter, the first segments from the bottom lit. `set(fraction)` lights them.
+local function verticalBar(
+	parent: Instance,
+	name: string,
+	segments: number,
+	size: UDim2,
+	position: UDim2
+): (Frame, (fraction: number) -> ())
+	local bar = Instance.new("Frame")
+	bar.Name = name
+	bar.Size = size
+	bar.Position = position
+	bar.BackgroundTransparency = 1
+	bar.Parent = parent
+	Style.graphic(bar)
+	local cells: { Frame } = {}
+	local colours: { Color3 } = {}
+	for index = 1, segments do
+		local cell = Instance.new("Frame")
+		cell.Name = "Segment" .. index
+		cell.Size = UDim2.new(1, 0, 1 / segments, -3)
+		cell.Position = UDim2.fromScale(0, (segments - index) / segments)
+		cell.BackgroundColor3 = UiKit.WELL
+		cell.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
+		cell.BorderSizePixel = 0
+		cell.Parent = bar
+		Style.corner(cell, UDim.new(0, 5))
+		cells[index] = cell
+		-- Pink at the bottom up to the kit's orange.
+		colours[index] = UiKit.PAINT.main.top:Lerp(UiKit.PAINT.main.bottom, (index - 1) / math.max(1, segments - 1))
+	end
+	local lit = -1
+	local function set(fraction: number)
+		local count = math.floor(math.clamp(fraction, 0, 1) * segments + 0.5)
+		if count == lit then
+			return
+		end
+		lit = count
+		for index, cell in cells do
+			cell.BackgroundColor3 = if index <= count then colours[index] else UiKit.WELL
+			cell.BackgroundTransparency = if index <= count then 0 else UiKit.WELL_TRANSPARENCY
+		end
+	end
+	set(0)
+	return bar, set
+end
+
+-- A lane line from the vanishing point at the top to the bottom of the stage, as one thin rotated frame.
+local function buildLine(index: number): Frame
+	local line = Instance.new("Frame")
+	line.Name = "Line" .. index
+	line.AnchorPoint = Vector2.new(0.5, 0.5)
+	line.BorderSizePixel = 0
+	line.BackgroundColor3 = if index < 3 then CYAN elseif index == 3 then Style.TEXT else PINK
+	line.ZIndex = 1
+	line.Parent = lanes
+	-- Fades in from the vanishing point (the frame's own top end).
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = 90
+	fade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	fade.Parent = line
+	return line
+end
+
+-- Lays the lane lines and the hit line out for the stage's size: only when it changes.
+local function layout()
+	local size = lanes.AbsoluteSize
+	if size == laneSize or size.Y <= HIT_FROM_BOTTOM + 8 then
+		return
+	end
+	laneSize = size
+	hitY = size.Y - HIT_FROM_BOTTOM
+	local centre = size.X / 2
+	local deepest = size.Y / hitY -- the scale at the bottom edge
+	for index = 1, LANES + 1 do
+		local across = (index - (LANES + 2) / 2) * SPACING * deepest
+		local length = math.sqrt(across * across + size.Y * size.Y)
+		local line = lines[index]
+		line.Size = UDim2.fromOffset(LINE_WIDTH, length)
+		line.Position = UDim2.fromOffset(centre + across / 2, size.Y / 2)
+		-- A frame turned clockwise swings its bottom end left: a line whose bottom runs right turns the other way.
+		line.Rotation = -math.deg(math.atan2(across, size.Y))
+	end
+	hitLine.Position = UDim2.fromOffset(centre, hitY)
+	gradeBase = UDim2.new(0.5, 0, 0, math.floor(hitY * 0.42))
+	tipBase = gradeBase + UDim2.fromOffset(0, 34)
+end
+
 local function buildLanes()
 	lanes = Instance.new("Frame")
 	lanes.Name = "Lanes"
-	lanes.AnchorPoint = Vector2.new(0.5, 0)
-	lanes.Position = UDim2.fromScale(0.5, 0)
-	lanes.Size = UDim2.new(0, LANES_WIDTH, 1, -(PAD_HEIGHT + PAD_SHADOW + GAP))
+	lanes.Size = UDim2.fromScale(1, 1)
 	lanes.BackgroundTransparency = 1
-	lanes.ClipsDescendants = true -- a note leaves at the hit line
+	lanes.ClipsDescendants = true -- the lines and notes end at the stage's edge
 	lanes.Parent = stage
 	Style.graphic(lanes)
 
-	for lane = 1, LANES do
-		local strip = Instance.new("Frame")
-		strip.Name = "Lane" .. lane
-		strip.AnchorPoint = Vector2.new(0.5, 0)
-		strip.Position = UDim2.fromOffset(laneX(lane), 0)
-		strip.Size = UDim2.new(0, PAD_WIDTH, 1, 0)
-		strip.BackgroundColor3 = Style.WELL
-		strip.BackgroundTransparency = 0.45
-		strip.BorderSizePixel = 0
-		strip.Parent = lanes
-		Style.corner(strip)
+	for index = 1, LANES + 1 do
+		lines[index] = buildLine(index)
 	end
 
-	local line = Instance.new("Frame")
-	line.Name = "HitLine"
-	line.AnchorPoint = Vector2.new(0, 1)
-	line.Position = UDim2.fromScale(0, 1)
-	line.Size = UDim2.new(1, 0, 0, 4)
-	line.BorderSizePixel = 0
-	line.ZIndex = 2
-	line.Parent = lanes
-	Style.follow(line, "BackgroundColor3")
+	hitLine = Instance.new("Frame")
+	hitLine.Name = "HitLine"
+	hitLine.AnchorPoint = Vector2.new(0.5, 0.5)
+	hitLine.Size = UDim2.fromOffset(LANES * SPACING * 1.14, 3)
+	hitLine.BorderSizePixel = 0
+	hitLine.BackgroundColor3 = Style.WARN
+	hitLine.ZIndex = 2
+	hitLine.Parent = lanes
 
 	for index = 1, POOL do
 		local frame = Instance.new("Frame")
 		frame.Name = "Note" .. index
 		frame.AnchorPoint = Vector2.new(0.5, 0.5)
-		frame.Size = UDim2.fromOffset(PAD_WIDTH - 2 * LANE_INSET, NOTE_HEIGHT)
-		frame.BackgroundColor3 = Style.TEXT
+		frame.Size = UDim2.fromOffset(NOTE_WIDTH, NOTE_HEIGHT)
+		frame.BackgroundColor3 = Color3.new(1, 1, 1)
 		frame.BorderSizePixel = 0
 		frame.Visible = false
 		frame.ZIndex = 3
 		frame.Parent = lanes
-		Style.corner(frame, UDim.new(0, 6))
-		Style.stroke(frame, Style.OUTLINE_COLOUR)
-		slots[index] = { frame = frame, look = "pad" }
+		Style.corner(frame, UDim.new(0.5, 0)) -- a pill
+		local stroke = Style.stroke(frame, Style.OUTLINE_COLOUR)
+		-- A gem: lighter on top, the lane's colour underneath.
+		local gradient = Instance.new("UIGradient")
+		gradient.Rotation = 90
+		gradient.Parent = frame
+		slots[index] = { frame = frame, stroke = stroke, gradient = gradient, kind = 0 }
 	end
 
+	-- The held pad's long bar: orange, fading towards the drop note.
 	holdBar = Instance.new("Frame")
 	holdBar.Name = "Hold"
-	holdBar.AnchorPoint = Vector2.new(0.5, 0)
+	holdBar.AnchorPoint = Vector2.new(0.5, 0.5)
+	holdBar.BackgroundColor3 = Style.WARN
 	holdBar.BackgroundTransparency = HOLD_IDLE
 	holdBar.BorderSizePixel = 0
 	holdBar.Visible = false
 	holdBar.ZIndex = 2
 	holdBar.Parent = lanes
-	Style.follow(holdBar, "BackgroundColor3")
-	Style.corner(holdBar, UDim.new(0, 6))
+	Style.corner(holdBar, UDim.new(0, 8))
+	local holdFade = Instance.new("UIGradient")
+	holdFade.Rotation = 90
+	holdFade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	holdFade.Parent = holdBar
 
-	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(PAD_WIDTH + GAP, 24), UDim2.new(), Style.WARN)
+	holdHint = Style.label(lanes, "HoldHint", "HOLD", UDim2.fromOffset(SPACING, 24), UDim2.new(), Style.GOLD)
 	holdHint.AnchorPoint = Vector2.new(0.5, 1)
 	holdHint.ZIndex = 4
 	holdHint.Visible = false
 	Style.overGame(holdHint)
-
-	for lane = 1, LANES do
-		local grade = Style.label(
-			lanes,
-			"Grade" .. lane,
-			"",
-			UDim2.fromOffset(PAD_WIDTH + GAP, 24), -- no wider than a lane and its gap: side by side they overlapped
-			UDim2.new(0, laneX(lane), 1, -20),
-			Style.GOLD
-		)
-		grade.AnchorPoint = Vector2.new(0.5, 1)
-		grade.ZIndex = 4
-		grade.TextTransparency = 1
-		Style.overGame(grade)
-		grades[lane] = grade
-		gradeAt[lane] = -math.huge
-		gradeBase[lane] = grade.Position
-	end
 end
 
 -- Whether `input` ending releases the pad held by `held`. A finger is only released by its own InputObject
@@ -271,25 +545,42 @@ local function watchPads()
 	end)
 end
 
+local function setFlash(lane: number, transparency: number)
+	if flashShown[lane] ~= transparency then
+		flashShown[lane] = transparency
+		for _, part in flashes[lane] do
+			part.BackgroundTransparency = transparency
+		end
+	end
+end
+
+local function colourFlash(lane: number, colour: Color3)
+	for _, part in flashes[lane] do
+		part.BackgroundColor3 = colour
+	end
+end
+
 local function buildPads(handlers: Handlers)
 	local row = Instance.new("Frame")
 	row.Name = "Pads"
-	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.fromScale(0.5, 1)
-	row.Size = UDim2.fromOffset(LANES_WIDTH, PAD_HEIGHT + PAD_SHADOW)
+	row.AnchorPoint = Vector2.new(0.5, 0.5)
+	row.Position = UDim2.new(0.5, 0, 1, -HIT_FROM_BOTTOM)
+	row.Size = UDim2.fromOffset(SetUI.LANES_WIDTH, PAD_HEIGHT)
 	row.BackgroundTransparency = 1
+	row.ZIndex = 3
 	row.Parent = stage
 	for lane = 1, LANES do
-		local pad = Style.button(
-			row,
-			"Pad" .. lane,
-			handlers.keys[lane] or "",
-			UDim2.fromOffset(PAD_WIDTH, PAD_HEIGHT),
-			UDim2.fromOffset((lane - 1) * (PAD_WIDTH + GAP), 0),
-			"accent"
-		)
-		-- A deliberate exception to "buttons use Activated": that fires on release, and a rhythm pad has to
-		-- react (and be judged) on the press. The pad is a TextButton, so it is Active and gets InputBegan.
+		-- A TextButton for the press, with the hexagon drawn in it. Not a Style.button: that one is a rounded
+		-- rectangle, and a rhythm pad has to react (and be judged) on the press, which `Activated` (on release) can't.
+		local pad = Instance.new("TextButton")
+		pad.Name = "Pad" .. lane
+		pad.AnchorPoint = Vector2.new(0.5, 0.5)
+		pad.Position = UDim2.fromOffset((lane - 1) * SPACING + PAD_WIDTH / 2, PAD_HEIGHT / 2)
+		pad.Size = UDim2.fromOffset(PAD_WIDTH, PAD_HEIGHT)
+		pad.BackgroundTransparency = 1
+		pad.Text = ""
+		pad.AutoButtonColor = false
+		pad.Parent = row
 		pad.InputBegan:Connect(function(input)
 			if
 				input.UserInputType == Enum.UserInputType.MouseButton1
@@ -299,53 +590,110 @@ local function buildPads(handlers: Handlers)
 				handlers.pad(lane)
 			end
 		end)
-		local flash = Instance.new("Frame")
-		flash.Name = "Flash"
-		flash.Size = UDim2.fromScale(1, 1)
-		flash.BackgroundColor3 = Style.TEXT
-		flash.BackgroundTransparency = 1
-		flash.BorderSizePixel = 0
-		-- Part of the pad's look, so it sinks with the press and stays under the key letter; as the label's
-		-- sibling it counted as a box touching the letter (UI/UiChecker).
-		flash.Parent = pad:FindFirstChild("Surface")
-		Style.corner(flash)
+
+		local hex = Instance.new("Frame")
+		hex.Name = "Hex"
+		hex.AnchorPoint = Vector2.new(0.5, 0.5)
+		hex.Position = UDim2.fromScale(0.5, 0.5)
+		hex.Size = UDim2.fromOffset(HEX, HEX)
+		hex.Rotation = 30 -- a point up
+		hex.BackgroundTransparency = 1
+		hex.Parent = pad
+		Style.graphic(hex)
+		hexLayer(hex, "Outline", HEX + 2 * Style.OUTLINE, Style.OUTLINE_COLOUR, 1)
+		hexLayer(hex, "Rim", HEX, LANE_COLOUR[lane], 2)
+		hexLayer(hex, "Fill", HEX - 8, PAD_FILL, 3)
+		-- The press: a lit hexagon over the dark one.
+		local flash = hexLayer(hex, "Flash", HEX - 8, Style.TEXT, 4)
+		for _, part in flash do
+			part.BackgroundTransparency = 1
+		end
+
+		local key = Style.label(
+			pad,
+			"Key",
+			handlers.keys[lane] or "",
+			UDim2.fromOffset(32, 28),
+			UDim2.fromScale(0.5, 0.5),
+			Style.TEXT
+		)
+		key.AnchorPoint = Vector2.new(0.5, 0.5)
+		key.ZIndex = 5
+
 		pads[lane] = pad
 		flashes[lane] = flash
 		flashAt[lane] = -math.huge
+		flashShown[lane] = 1
 	end
+
+	-- The held pad's ring: fills clockwise through the build-up. It is moved onto the held pad's button in `begin`.
+	holdRing, holdRingSet = arcRing(pads[1], "HoldRing", 90, 6, Style.GOLD)
+	holdRing.AnchorPoint = Vector2.new(0.5, 0.5)
+	holdRing.Position = UDim2.fromScale(0.5, 0.5)
+	holdRing.ZIndex = 0
+	holdRing.Visible = false
 end
 
-local function buildSide()
-	local side = Instance.new("Frame")
-	side.Name = "Combo"
-	side.Size = UDim2.fromOffset(SIDE_WIDTH, SIDE_HEIGHT)
-	side.BackgroundTransparency = 1
-	side.Parent = stage
+-- Tips top left, the countdown to the drop top centre, the playing track top right, the BPM and multiplier dials
+-- under it, and the hype meter down the left.
+local function buildHud()
+	top = Instance.new("Frame")
+	top.Name = "Hud"
+	top.Size = UDim2.fromScale(1, 1)
+	top.BackgroundTransparency = 1
+	top.Visible = false
+	top.Parent = gui
 
-	multiplierLabel = Style.label(side, "Multiplier", "x1", UDim2.fromOffset(SIDE_WIDTH, 52), UDim2.new(), Style.GOLD)
-	Style.overGame(multiplierLabel)
+	local tips = Style.panel(top, "Tips", UDim2.fromOffset(132, 56), UDim2.fromOffset(8, 8))
+	caption(tips, "Caption", "TIPS THIS SET", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(12, 6))
+	tipsLabel = Style.label(tips, "Amount", "$0", UDim2.new(1, -16, 0, 26), UDim2.fromOffset(12, 22), Style.GOLD)
+	tipsLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	dropPanel = Style.panel(top, "DropIn", UDim2.fromOffset(240, 56), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
+	dropPanel.Visible = false
+	local dropText = Style.label(dropPanel, "Text", "DROP IN", UDim2.fromOffset(140, 26), UDim2.fromOffset(16, 6))
+	dropText.TextXAlignment = Enum.TextXAlignment.Right
+	dropNumber = Style.label(dropPanel, "Number", "", UDim2.fromOffset(60, 26), UDim2.fromOffset(164, 6), Style.GOLD)
+	dropNumber.TextXAlignment = Enum.TextXAlignment.Left
+	local _, set =
+		Style.progressBar(dropPanel, "Bar", DROP_SEGMENTS, UDim2.fromOffset(208, 10), UDim2.fromOffset(16, 38))
+	dropSet = set
+
+	local playing = Style.panel(top, "NowPlaying", UDim2.fromOffset(180, 48), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0))
+	caption(playing, "Caption", "NOW PLAYING", UDim2.new(1, -24, 0, 16), UDim2.fromOffset(12, 5))
+	trackLabel =
+		Style.label(playing, "Track", "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(12, 21), Style.TEXT, Style.BODY)
+	trackLabel.TextScaled = false
+	trackLabel.TextSize = UiKit.MIN_TEXT
+	trackLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	trackLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	local dialLeft = UDim2.new(1, -8, 0, 64)
+	local bpmCaption: TextLabel
+	bpmDial, bpmLabel, bpmCaption, bpmSet = dial(top, "Bpm", dialLeft, CYAN)
+	bpmDial.Visible = false
+	bpmCaption.Text = "BPM"
+	local comboDial, value, small, ring = dial(top, "ComboDial", UDim2.new(1, -8, 0, 64 + DIAL + 8), Style.WARN)
+	multiplierLabel, comboCaption, comboSet = value, small, ring
+	multiplierLabel.Text = "x1"
+	comboCaption.Text = "COMBO 0"
 	multiplierScale = Instance.new("UIScale")
 	multiplierScale.Parent = multiplierLabel
-	comboLabel = Style.label(side, "Count", "COMBO 0", UDim2.fromOffset(SIDE_WIDTH, 22), UDim2.fromOffset(0, 56))
-	Style.overGame(comboLabel)
+	Style.graphic(comboDial)
 
-	local bar = Instance.new("Frame")
-	bar.Name = "Step"
-	bar.Position = UDim2.fromOffset(8, 86)
-	bar.Size = UDim2.fromOffset(SIDE_WIDTH - 16, 10)
-	bar.BackgroundColor3 = Style.WELL
-	bar.BorderSizePixel = 0
-	bar.Parent = side
-	Style.graphic(bar)
-	Style.corner(bar, UDim.new(1, 0))
-	Style.stroke(bar, Style.OUTLINE_COLOUR)
-	stepFill = Instance.new("Frame")
-	stepFill.Name = "Fill"
-	stepFill.Size = UDim2.fromScale(0, 1)
-	stepFill.BorderSizePixel = 0
-	stepFill.Parent = bar
-	Style.follow(stepFill, "BackgroundColor3")
-	Style.corner(stepFill, UDim.new(1, 0))
+	-- The hype meter: the multiplier's steps, filling as the combo climbs.
+	local hype = Instance.new("Frame")
+	hype.Name = "HypeMeter"
+	hype.Position = UDim2.fromOffset(8, 70)
+	hype.Size = UDim2.new(0, 44, 1, -170)
+	hype.BackgroundTransparency = 1
+	hype.Parent = top
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(44, 380)
+	limit.Parent = hype
+	caption(hype, "Caption", "HYPE", UDim2.fromOffset(44, 16), UDim2.new(), Style.WARN)
+	local _bar, setHype = verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(0, 30, 1, -22), UDim2.fromOffset(4, 22))
+	hypeSet = setHype
 end
 
 local function buildCard()
@@ -406,28 +754,47 @@ function SetUI.build(handlers: Handlers)
 	-- Above the decks screen (5) and under the panels the player opens (the shop is 7).
 	gui.DisplayOrder = 6
 
+	buildHud()
+
 	stage = Instance.new("Frame")
 	stage.Name = "Stage"
 	stage.AnchorPoint = Vector2.new(0.5, 1)
 	stage.Position = UDim2.new(0.5, 0, 1, -6)
-	stage.Size = UDim2.new(0, SetUI.STAGE_WIDTH, STAGE_HEIGHT, 0)
+	stage.Size = UDim2.new(0, BOARD_WIDTH, STAGE_HEIGHT, 0)
 	stage.BackgroundTransparency = 1
 	stage.Visible = false
 	stage.Parent = gui
+	Style.graphic(stage) -- the pads sit on the lanes on purpose
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(SetUI.STAGE_WIDTH, MAX_STAGE_HEIGHT)
+	limit.MaxSize = Vector2.new(BOARD_WIDTH, MAX_STAGE_HEIGHT)
 	limit.Parent = stage
 
 	buildLanes()
 	buildPads(handlers)
-	buildSide()
+
+	-- The grade pop and the tip it earned, over the lanes.
+	gradeLabel = Style.label(stage, "Grade", "", UDim2.fromOffset(300, 48), UDim2.new(0.5, 0, 0, 60), Style.GOLD)
+	gradeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	gradeLabel.ZIndex = 6
+	gradeLabel.TextTransparency = 1
+	Style.overGame(gradeLabel)
+	gradeScale = Instance.new("UIScale")
+	gradeScale.Parent = gradeLabel
+	tipLabel = Style.label(stage, "Tip", "", UDim2.fromOffset(200, 28), UDim2.new(0.5, 0, 0, 94), Style.GOLD)
+	tipLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	tipLabel.ZIndex = 6
+	tipLabel.TextTransparency = 1
+	Style.overGame(tipLabel)
+	gradeBase = gradeLabel.Position
+	tipBase = tipLabel.Position
+
 	buildCard()
 	onPadUp = handlers.padUp
 	watchPads()
 
-	-- One line above the decks button (the decks screen's main button is 96 px with its shadow).
-	notice = Style.label(gui, "Notice", "", UDim2.fromOffset(360, 26), UDim2.new(0.5, 0, 1, -118), Style.WARN)
-	notice.AnchorPoint = Vector2.new(0.5, 1)
+	-- One line under the countdown.
+	notice = Style.label(gui, "Notice", "", UDim2.fromOffset(360, 26), UDim2.new(0.5, 0, 0, 68), Style.WARN)
+	notice.AnchorPoint = Vector2.new(0.5, 0)
 	Style.overGame(notice)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -435,12 +802,14 @@ end
 
 local function drawScore(score: SetScore.State)
 	multiplierLabel.Text = "x" .. score.multiplier
-	comboLabel.Text = "COMBO " .. score.combo
+	comboCaption.Text = "COMBO " .. score.combo
 	local from = SetScore.threshold(score.multiplier)
 	local share = if score.multiplier >= score.maxMultiplier
 		then 1
 		else (score.combo - from) / math.max(1, SetScore.threshold(score.multiplier + 1) - from)
-	stepFill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+	share = math.clamp(share, 0, 1)
+	comboSet(share)
+	hypeSet((score.multiplier - 1 + share) / math.max(1, score.maxMultiplier))
 end
 
 function SetUI.begin(newChart: SetChart.Chart)
@@ -451,14 +820,49 @@ function SetUI.begin(newChart: SetChart.Chart)
 	end
 	shown = 0
 	popAt = -math.huge
+	gradeAt = -math.huge
 	drawScore(SetScore.new(1))
+	comboSet(0) -- nothing earned yet, whatever the empty score's single step says
+	hypeSet(0)
+	tipsTotal = 0
+	tipsLabel.Text = Format.money(0)
+	dropShown, dropCount = -1, -1
 	card.Visible = false
 	lanes.Visible = true
+	top.Visible = true
 	stage.Visible = true
 	gui.Enabled = true
+	laneSize = Vector2.zero
+	layout()
+	-- The held pad's ring goes round whichever pad this set holds.
+	holdRing.Parent = pads[newChart.holdLane]
+	holdRing.Visible = false
 
 	dropDone = false
 	table.clear(padInputs)
+end
+
+-- The track the set plays over, shown top right as NOW PLAYING; `bpm` (if known) fills the BPM dial.
+function SetUI.setTrack(title: string, bpm: number?)
+	trackLabel.Text = title
+	if bpm and bpm > 0 then
+		bpmLabel.Text = tostring(math.floor(bpm + 0.5))
+		bpmSet(math.clamp((bpm - 60) / 120, 0, 1)) -- a gauge from 60 to 180 BPM
+		bpmDial.Visible = true
+	else
+		bpmDial.Visible = false
+	end
+end
+
+-- The tips earned so far this set (the total, not a step). Its step since the last call shows as "+$" under a
+-- grade that was just given.
+function SetUI.setTips(total: number)
+	local step = total - tipsTotal
+	tipsTotal = total
+	tipsLabel.Text = Format.money(total)
+	if step > 0 and os.clock() - gradeAt <= TIP_WINDOW then
+		tipLabel.Text = "+" .. Format.money(step)
+	end
 end
 
 local function show(frame: GuiObject, visible: boolean)
@@ -467,31 +871,51 @@ local function show(frame: GuiObject, visible: boolean)
 	end
 end
 
--- The held pad's long bar: from where its press falls (the hit line, once it is due) up to the drop's note.
-local function drawHold(current: SetChart.Chart, now: number, holding: boolean, travel: number, speed: number)
+-- The held pad's long bar: from where its press falls (the hit line, once it is due) up to the drop's note, in
+-- perspective along the pad's lane. `lookahead` is the seconds a note takes to fall.
+local function drawHold(current: SetChart.Chart, now: number, holding: boolean, lookahead: number)
 	local S = Balance.Set
-	local visible = not dropDone
-		and (current.holdTime - now) * speed <= travel
-		and now <= current.dropTime + S.goodWindow
+	local visible = not dropDone and (current.holdTime - now) <= lookahead and now <= current.dropTime + S.goodWindow
 	show(holdBar, visible)
 	local hint = visible and not holding and now >= current.holdTime - S.goodWindow and now < current.dropTime
 	if hint ~= hintShown then
 		hintShown = hint
 		holdHint.Visible = hint
 	end
+	local ringShown = visible and holding
+	show(holdRing, ringShown)
+	if ringShown then
+		holdRingSet((now - current.holdTime) / math.max(0.001, current.dropTime - current.holdTime))
+	end
 	if not visible then
 		return
 	end
-	local bottom = math.min(travel, travel - (current.holdTime - now) * speed)
-	local top = math.clamp(travel - (current.dropTime - now) * speed, 0, bottom)
-	holdBar.Position = UDim2.fromOffset(laneX(current.holdLane), top)
-	holdBar.Size = UDim2.fromOffset(PAD_WIDTH - 2 * HOLD_INSET, bottom - top)
+	local centre = laneSize.X / 2
+	-- How far down the lanes, 0 at the vanishing point and 1 on the hit line.
+	local bottom = math.min(1, 1 - (current.holdTime - now) / lookahead)
+	local upper = math.clamp(1 - (current.dropTime - now) / lookahead, 0, bottom)
+	local bottomX = centre + laneOffset(current.holdLane, math.max(bottom, MIN_SCALE))
+	local upperX = centre + laneOffset(current.holdLane, math.max(upper, MIN_SCALE))
+	local dx, dy = bottomX - upperX, hitY * (bottom - upper)
+	holdBar.Position = UDim2.fromOffset((bottomX + upperX) / 2, hitY * (bottom + upper) / 2)
+	holdBar.Size = UDim2.fromOffset(math.max(3, HOLD_WIDTH * (bottom + upper) / 2), math.sqrt(dx * dx + dy * dy))
+	holdBar.Rotation = -math.deg(math.atan2(dx, dy))
 	holdBar.BackgroundTransparency = if holding then HOLD_HELD else HOLD_IDLE
-	holdHint.Position = UDim2.new(0, laneX(current.holdLane), 0.5, 0)
+	holdHint.Position = UDim2.fromOffset(centre + laneOffset(current.holdLane, 1), hitY - PAD_HEIGHT / 2 - 4)
 end
 
 local function fade(started: number, now: number, seconds: number): number
 	return math.clamp((now - started) / seconds, 0, 1)
+end
+
+-- Colours a pooled note for its lane (or the drop) once, when its look changes.
+local function paintSlot(slot: Slot, kind: number)
+	slot.kind = kind
+	if kind == DROP_KIND then
+		slot.gradient.Color = ColorSequence.new(GOLD_TOP, GOLD_BOTTOM)
+	else
+		slot.gradient.Color = ColorSequence.new(LANE_TOP[kind], LANE_COLOUR[kind])
+	end
 end
 
 -- `holding`: whether the build-up's held pad is down.
@@ -501,6 +925,7 @@ function SetUI.update(now: number, holding: boolean)
 		return
 	end
 	local clock = os.clock()
+	layout()
 	-- A held finger can end without an InputEnded (a cancelled touch).
 	for lane = 1, LANES do
 		local held = padInputs[lane]
@@ -512,11 +937,13 @@ function SetUI.update(now: number, holding: boolean)
 		end
 	end
 
-	-- The notes: each reaches the hit line at its time.
-	local travel = lanes.AbsoluteSize.Y
-	local lookahead = math.clamp(travel / FALL_PIXELS_PER_SECOND, MIN_LOOKAHEAD, MAX_LOOKAHEAD)
-	local speed = travel / lookahead
-	drawHold(current, now, holding, travel, speed)
+	-- The notes: each reaches the hit line at its time. The fall time comes from the stage's height as it always
+	-- did; only where on the screen the note is drawn is perspective.
+	local fallLength = math.max(1, lanes.AbsoluteSize.Y - FALL_RESERVE)
+	local lookahead = math.clamp(fallLength / FALL_PIXELS_PER_SECOND, MIN_LOOKAHEAD, MAX_LOOKAHEAD)
+	local speed = fallLength / lookahead
+	local centre = laneSize.X / 2
+	drawHold(current, now, holding, lookahead)
 	local notes = current.notes
 	while first <= #notes and (now - notes[first].time) * speed > DROP_HEIGHT do
 		first += 1
@@ -532,17 +959,22 @@ function SetUI.update(now: number, holding: boolean)
 		if not gone[index] and note.kind ~= "tick" then
 			used += 1
 			local slot = slots[used]
-			local look = if note.kind == "drop" then "drop" else "pad"
-			if slot.look ~= look then
-				slot.look = look
-				local drop = look == "drop"
-				slot.frame.Size = if drop
-					then UDim2.fromOffset(PAD_WIDTH + DROP_EXTRA, DROP_HEIGHT)
-					else UDim2.fromOffset(PAD_WIDTH - 2 * LANE_INSET, NOTE_HEIGHT)
-				slot.frame.BackgroundColor3 = if drop then Style.GOLD else Style.TEXT
+			local drop = note.kind == "drop"
+			local kind = if drop then DROP_KIND else note.lane
+			if slot.kind ~= kind then
+				paintSlot(slot, kind)
 			end
-			slot.frame.Position = UDim2.fromOffset(laneX(note.lane), travel - ahead * speed)
-			slot.frame.Visible = true
+			-- 0 at the vanishing point, 1 on the hit line, a little over once past it.
+			local fall = 1 - ahead / lookahead
+			local scale = math.max(fall, MIN_SCALE)
+			local frame = slot.frame
+			frame.Position = UDim2.fromOffset(centre + laneOffset(note.lane, scale), hitY * fall)
+			frame.Size = UDim2.fromOffset(
+				(if drop then DROP_WIDTH else NOTE_WIDTH) * scale,
+				math.max(4, (if drop then DROP_HEIGHT else NOTE_HEIGHT) * scale)
+			)
+			slot.stroke.Thickness = Style.OUTLINE * math.clamp(scale, 0.4, 1)
+			frame.Visible = true
 		end
 	end
 	for index = used + 1, shown do
@@ -550,16 +982,36 @@ function SetUI.update(now: number, holding: boolean)
 	end
 	shown = used
 
-	-- Grades rise and fade, pads flash, the multiplier pops.
-	for key, grade in grades do
-		local t = fade(gradeAt[key], clock, GRADE_SECONDS)
-		grade.Position = gradeBase[key] - UDim2.fromOffset(0, GRADE_RISE * t)
-		grade.TextTransparency = t * t
+	-- The drop's countdown: seconds, and the bar runs down through the build-up.
+	local untilDrop = current.dropTime - now
+	local counting = not dropDone and untilDrop > 0
+	show(dropPanel, counting)
+	if counting then
+		local seconds = math.ceil(untilDrop)
+		if seconds ~= dropShown then
+			dropShown = seconds
+			dropNumber.Text = tostring(seconds)
+		end
+		local left = math.clamp(untilDrop / math.max(0.001, current.dropTime - current.buildTime), 0, 1)
+		local count = math.floor(left * DROP_SEGMENTS + 0.5)
+		if count ~= dropCount then
+			dropCount = count
+			dropSet(left)
+		end
 	end
+
+	-- The grade rises and fades, pads flash, the multiplier pops.
+	local gradeT = fade(gradeAt, clock, GRADE_SECONDS)
+	local rise = UDim2.fromOffset(0, -GRADE_RISE * gradeT)
+	gradeLabel.Position = gradeBase + rise
+	gradeLabel.TextTransparency = gradeT * gradeT
+	tipLabel.Position = tipBase + rise
+	tipLabel.TextTransparency = gradeT * gradeT
+	gradeScale.Scale = 1 + GRADE_POP_SCALE * (1 - fade(gradeAt, clock, GRADE_POP))
 	for lane = 1, LANES do
 		local flash = fade(flashAt[lane], clock, FLASH_SECONDS)
 		local idle = if holding and not dropDone and lane == current.holdLane then HELD_PAD else 1
-		flashes[lane].BackgroundTransparency = 0.35 + (idle - 0.35) * flash
+		setFlash(lane, 0.35 + (idle - 0.35) * flash)
 	end
 	local pop = fade(popAt, clock, POP_SECONDS)
 	multiplierScale.Scale = 1 + POP_SCALE * (1 - pop) * (1 - pop)
@@ -570,14 +1022,14 @@ end
 function SetUI.hit(lane: number, index: number)
 	gone[index] = true
 	flashAt[lane] = os.clock()
-	flashes[lane].BackgroundColor3 = Style.TEXT
+	colourFlash(lane, Style.TEXT)
 end
 
 -- A press on nothing: a small, dim pad flash, and no penalty.
 function SetUI.stray(lane: number)
 	if flashes[lane] then
 		flashAt[lane] = os.clock()
-		flashes[lane].BackgroundColor3 = Style.MUTED
+		colourFlash(lane, Style.MUTED)
 	end
 end
 
@@ -589,10 +1041,10 @@ function SetUI.judged(index: number, grade: SetScore.Grade, score: SetScore.Stat
 	end
 	-- A tick of the held pad pops only when it was missed: the lit bar already says it is held.
 	if note.kind ~= "tick" or grade == "miss" then
-		local label = grades[note.lane]
-		label.Text = if note.kind == "drop" and grade ~= "miss" then "DROP!" else GRADE_TEXT[grade]
-		label.TextColor3 = GRADE_COLOUR[grade]
-		gradeAt[note.lane] = os.clock()
+		gradeLabel.Text = if note.kind == "drop" and grade ~= "miss" then "DROP!" else GRADE_TEXT[grade]
+		gradeLabel.TextColor3 = GRADE_COLOUR[grade]
+		tipLabel.Text = "" -- SetUI.setTips fills it if this note earned a tip
+		gradeAt = os.clock()
 	end
 	if note.kind == "drop" then
 		dropDone = true
@@ -608,7 +1060,10 @@ function SetUI.stop()
 	table.clear(padInputs)
 	holdBar.Visible = false
 	holdHint.Visible = false
+	holdRing.Visible = false
 	hintShown = false
+	dropPanel.Visible = false
+	top.Visible = false
 	stage.Visible = false
 	for _, slot in slots do
 		slot.frame.Visible = false

@@ -239,6 +239,7 @@ local function begin(text: string): boolean
 	SetPlay.releaseAll()
 	setSweep(0)
 	SetUI.begin(chart :: SetChart.Chart)
+	SetUI.setTrack(bTrack.title, bTrack.bpm)
 	clearScreen(true)
 	return true
 end

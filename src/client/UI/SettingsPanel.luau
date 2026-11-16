@@ -22,9 +22,9 @@ local SLIDERS: { { key: string, label: string } } = {
 
 type Slider = { draw: (number) -> () }
 
-local SLIDER_ROW = 40 -- px per slider row
-local SWITCH_ROW = 54 -- px per switch row
-local FIRST_ROW = 38 -- px from the panel's top to the first row (the title plaque hangs over the edge)
+local SLIDER_ROW = 38 -- px per slider row
+local SWITCH_ROW = 52 -- px per switch row
+local FIRST_ROW = 34 -- px from the panel's top to the first row (the title plaque hangs over the edge)
 local CONTROL_X = 0.32 -- where the sliders and switches start, as a fraction of the panel's width
 
 local shownPanel: Frame? = nil
@@ -38,14 +38,14 @@ local function slider(parent: Instance, key: string, text: string, y: number): S
 		key .. "Value",
 		"",
 		UDim2.fromOffset(52, 24),
-		UDim2.new(1, -72, 0, y + 8),
+		UDim2.new(1, -124, 0, y + 7),
 		Style.GOLD,
 		Style.BODY
 	)
 	value.TextXAlignment = Enum.TextXAlignment.Right
 
 	local bar, _, set =
-		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -96, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 6))
+		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -136, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 5))
 	bar.Active = true
 	-- The kit's sliders are pink to orange (Style's default fill is green).
 	local fill = bar:FindFirstChild("Fill") :: Frame
@@ -107,11 +107,18 @@ local function switch(
 	choose: (index: number) -> ()
 ): (index: number) -> ()
 	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 12))
+		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 11))
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local _, buttons, show =
-		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -40, 0, 50), UDim2.new(CONTROL_X, 0, 0, y))
+		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -56, 0, 48), UDim2.new(CONTROL_X, 0, 0, y))
 	for index, button in buttons do
+		local optionLabel = button:FindFirstChild("Label")
+		if optionLabel then
+			local cap = optionLabel:FindFirstChildOfClass("UITextSizeConstraint")
+				or Instance.new("UITextSizeConstraint")
+			cap.MaxTextSize = 18 -- keeps room round the text, also for "Cinematic"
+			cap.Parent = optionLabel
+		end
 		button.Activated:Connect(function()
 			choose(index)
 			show(index)
@@ -135,12 +142,12 @@ function SettingsPanel.start()
 		open.Text = "S" -- until the gear icon is uploaded
 	end
 
-	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 14
+	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 10
 	local panel = Style.panel(
 		gui,
 		"Panel",
 		UDim2.new(0.92, 0, 0, panelHeight),
-		UDim2.new(0.5, 0, 0, 84),
+		UDim2.new(0.5, 0, 0, 76),
 		Vector2.new(0.5, 0),
 		true
 	)

@@ -23,7 +23,7 @@ local BOTTOM_WIDTH = 360
 local SIDE_BUTTON = 96 -- the Tracks and Leave buttons' width
 local SIDE_HIGH = 72 -- px from the bottom of the screen's bottom frame to the top of the side buttons
 local ROUND = 56 -- the DJ set's round Tracks and Leave buttons
-local ROUND_CAPTION = UiKit.MIN_TEXT_PHONE -- the small word above each
+local ROUND_CAPTION = UiKit.MIN_TEXT -- the word above each; 12 on a phone width (set in build)
 local POP = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type View = {
@@ -60,6 +60,10 @@ local GRADE_TEXT = { perfect = "PERFECT!", good = "GOOD", miss = "MISS" }
 local GRADE_COLOUR = { perfect = Style.GOLD, good = Style.GOOD, miss = Style.MUTED }
 
 function DecksUI.build(handlers: Handlers)
+	local camera = workspace.CurrentCamera
+	if camera and camera.ViewportSize.X < 800 then
+		ROUND_CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
+	end
 	local accent = Style.accent()
 	gui = Style.screen("Decks")
 	gui.Enabled = false
@@ -161,9 +165,10 @@ function DecksUI.build(handlers: Handlers)
 	corners.Name = "Corners"
 	corners.AnchorPoint = Vector2.new(0.5, 1)
 	corners.Position = UDim2.new(0.5, 0, 1, -6)
-	corners.Size = UDim2.new(1, -16, 0, ROUND + BUTTON_SHADOW + ROUND_CAPTION + 6)
+	corners.Size = UDim2.new(1, -16, 0, ROUND + BUTTON_SHADOW + ROUND_CAPTION + 10)
 	corners.BackgroundTransparency = 1
 	corners.Visible = false
+	Style.hold(corners, true)
 	corners.Parent = gui
 	local function corner(name: string, word: string, icon: string, fallback: string, kind: Style.Kind, left: boolean)
 		local x = if left
@@ -177,13 +182,14 @@ function DecksUI.build(handlers: Handlers)
 			corners,
 			name .. "Caption",
 			word,
-			UDim2.fromOffset(ROUND, ROUND_CAPTION),
-			UDim2.new(if left then 0 else 1, if left then 0 else -ROUND, 0, 0),
+			UDim2.fromOffset(ROUND + 16, ROUND_CAPTION + 4),
+			UDim2.new(if left then 0 else 1, if left then 0 else -(ROUND + 16), 0, 0),
 			Style.MUTED,
 			Style.BODY
 		)
 		small.TextScaled = false
 		small.TextSize = ROUND_CAPTION
+		small.TextXAlignment = if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
 		return button
 	end
 	corner("TracksRound", "TRACKS", "music", "♪", "neutral", true).Activated:Connect(handlers.tracks)
@@ -211,6 +217,7 @@ function DecksUI.setPlaying(playing: boolean)
 	tracksButton.Visible = not playing
 	leaveButton.Visible = not playing
 	corners.Visible = playing
+	Style.hold(corners, not playing) -- the UI checker leaves it out outside a set
 	if playing then
 		ring.Visible = false
 	end

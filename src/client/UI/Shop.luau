@@ -301,6 +301,17 @@ function Shop.close()
 	panel.Visible = false
 end
 
+-- Hides the shop button (and the panel) while the owner plays a DJ set; it would sit over the lanes on a phone.
+function Shop.setHidden(hide: boolean)
+	if iconButton then
+		iconButton.Visible = not hide
+		Style.hold(iconButton, hide)
+	end
+	if hide and panel then
+		panel.Visible = false
+	end
+end
+
 function Shop.isOpen(): boolean
 	return panel ~= nil and panel.Visible
 end

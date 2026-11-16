@@ -86,7 +86,7 @@ local HYPE_SEGMENTS = 12
 local DROP_SEGMENTS = 4
 local DIAL = 84
 local DIAL_RING = 5
-local CAPTION = UiKit.MIN_TEXT_PHONE -- small captions: the phone's smallest text
+local CAPTION = UiKit.MIN_TEXT -- small captions: 16 px, or 12 on a phone width (set in build)
 
 -- Sampled from docs/concept/ui-v2/09-dj-set.png: the left two lanes are cyan, the right two the kit's pink.
 local CYAN = Color3.fromRGB(47, 211, 237)
@@ -642,11 +642,13 @@ local function buildHud()
 	top.Size = UDim2.fromScale(1, 1)
 	top.BackgroundTransparency = 1
 	top.Visible = false
+	Style.hold(top, true) -- only while a set runs: the UI checker leaves it out otherwise
 	top.Parent = gui
 
-	local tips = Style.panel(top, "Tips", UDim2.fromOffset(132, 56), UDim2.fromOffset(8, 8))
-	caption(tips, "Caption", "TIPS THIS SET", UDim2.new(1, -16, 0, 16), UDim2.fromOffset(12, 6))
-	tipsLabel = Style.label(tips, "Amount", "$0", UDim2.new(1, -16, 0, 26), UDim2.fromOffset(12, 22), Style.GOLD)
+	local tips = Style.panel(top, "Tips", UDim2.fromOffset(152, 60), UDim2.fromOffset(8, 8))
+	caption(tips, "Caption", "TIPS THIS SET", UDim2.new(1, -16, 0, CAPTION + 2), UDim2.fromOffset(12, 4))
+	tipsLabel =
+		Style.label(tips, "Amount", "$0", UDim2.new(1, -16, 0, 26), UDim2.fromOffset(12, CAPTION + 8), Style.GOLD)
 	tipsLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	dropPanel = Style.panel(top, "DropIn", UDim2.fromOffset(240, 56), UDim2.new(0.5, 0, 0, 8), Vector2.new(0.5, 0))
@@ -659,10 +661,17 @@ local function buildHud()
 		Style.progressBar(dropPanel, "Bar", DROP_SEGMENTS, UDim2.fromOffset(208, 10), UDim2.fromOffset(16, 38))
 	dropSet = set
 
-	local playing = Style.panel(top, "NowPlaying", UDim2.fromOffset(180, 48), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0))
-	caption(playing, "Caption", "NOW PLAYING", UDim2.new(1, -24, 0, 16), UDim2.fromOffset(12, 5))
-	trackLabel =
-		Style.label(playing, "Track", "", UDim2.new(1, -24, 0, 20), UDim2.fromOffset(12, 21), Style.TEXT, Style.BODY)
+	local playing = Style.panel(top, "NowPlaying", UDim2.fromOffset(190, 60), UDim2.new(1, -8, 0, 8), Vector2.new(1, 0))
+	caption(playing, "Caption", "NOW PLAYING", UDim2.new(1, -24, 0, CAPTION + 2), UDim2.fromOffset(12, 4))
+	trackLabel = Style.label(
+		playing,
+		"Track",
+		"",
+		UDim2.new(1, -24, 0, 22),
+		UDim2.fromOffset(12, CAPTION + 8),
+		Style.TEXT,
+		Style.BODY
+	)
 	trackLabel.TextScaled = false
 	trackLabel.TextSize = UiKit.MIN_TEXT
 	trackLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -691,8 +700,9 @@ local function buildHud()
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(44, 380)
 	limit.Parent = hype
-	caption(hype, "Caption", "HYPE", UDim2.fromOffset(44, 16), UDim2.new(), Style.WARN)
-	local _bar, setHype = verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(0, 30, 1, -22), UDim2.fromOffset(4, 22))
+	caption(hype, "Caption", "HYPE", UDim2.fromOffset(44, CAPTION + 2), UDim2.new(), Style.WARN)
+	local _bar, setHype =
+		verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(0, 30, 1, -(CAPTION + 10)), UDim2.fromOffset(4, CAPTION + 8))
 	hypeSet = setHype
 end
 
@@ -750,6 +760,10 @@ local function buildCard()
 end
 
 function SetUI.build(handlers: Handlers)
+	local camera = workspace.CurrentCamera
+	if camera and camera.ViewportSize.X < 800 then
+		CAPTION = UiKit.MIN_TEXT_PHONE -- a phone width: the smaller caption
+	end
 	gui = Style.screen("Set")
 	-- Above the decks screen (5) and under the panels the player opens (the shop is 7).
 	gui.DisplayOrder = 6
@@ -765,6 +779,7 @@ function SetUI.build(handlers: Handlers)
 	stage.Visible = false
 	stage.Parent = gui
 	Style.graphic(stage) -- the pads sit on the lanes on purpose
+	Style.hold(stage, true)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(BOARD_WIDTH, MAX_STAGE_HEIGHT)
 	limit.Parent = stage
@@ -829,7 +844,9 @@ function SetUI.begin(newChart: SetChart.Chart)
 	dropShown, dropCount = -1, -1
 	card.Visible = false
 	lanes.Visible = true
+	Style.hold(top, false)
 	top.Visible = true
+	Style.hold(stage, false)
 	stage.Visible = true
 	gui.Enabled = true
 	laneSize = Vector2.zero
@@ -1064,7 +1081,9 @@ function SetUI.stop()
 	hintShown = false
 	dropPanel.Visible = false
 	top.Visible = false
+	Style.hold(top, true) -- only while a set runs: the UI checker leaves it out otherwise
 	stage.Visible = false
+	Style.hold(stage, true)
 	for _, slot in slots do
 		slot.frame.Visible = false
 	end

@@ -252,19 +252,30 @@ function Dialogue.start()
 		skip = true
 	end)
 
-	-- The chip: a small glass pill at the left edge, clear of the lanes and the bottom corners.
+	-- The chip: a small glass pill in the right column, just under the COMBO dial (it follows SetUI's right
+	-- column: NowPlaying, then the BPM and COMBO dials; mirror its numbers if they change). Clear of the lanes
+	-- (centre), the hype meter (left) and the bottom corners.
+	local camera = workspace.CurrentCamera
+	local phone = camera ~= nil and camera.ViewportSize.X < 800
+	local columnTop = if phone then 62 else 80
+	local nowPlaying = if phone then 52 else 60
+	local dialSize = if phone then 52 else 84
+	local chipTop = columnTop + nowPlaying + 8 + dialSize + 8 + dialSize + (if phone then 8 else 12)
+	local chipWidth = if phone then 140 else CHIP_WIDTH
+	local chipHeight = if phone then 44 else CHIP_HEIGHT
 	chip = Style.panel(
 		gui,
 		"Chip",
-		UDim2.fromOffset(CHIP_WIDTH, CHIP_HEIGHT),
-		UDim2.new(0, 12, 0.5, 0),
-		Vector2.new(0, 0.5)
+		UDim2.fromOffset(chipWidth, chipHeight),
+		UDim2.new(1, -8, 0, chipTop),
+		Vector2.new(1, 0)
 	)
 	chip.Visible = false
 	Style.hold(chip, true)
 	chipSurface = chip:FindFirstChild("Surface") :: Frame
 	chipGradient = chipSurface:FindFirstChildOfClass("UIGradient") :: UIGradient
-	local chipPortrait, chipInitial = Style.portrait(chip, 36, UDim2.fromOffset(8, 6), Style.accent(), "M")
+	local chipPortrait, chipInitial =
+		Style.portrait(chip, 36, UDim2.fromOffset(8, (chipHeight - 36) / 2), Style.accent(), "M")
 	chipPortrait.ZIndex = 2
 	chipInitial.ZIndex = 3
 	chipText = Style.label(

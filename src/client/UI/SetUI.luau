@@ -68,8 +68,9 @@ local DROP_WIDTH = 88
 local DROP_HEIGHT = 28
 local MIN_SCALE = 0.04 -- a note far up the lanes is never smaller than this
 local LINE_WIDTH = 4 -- the lane line core; glow lines around it are wider
-local HOLD_SLICES = 20 -- the long bar is this many thin pieces along its lane, each as wide as the lane is there
-local HOLD_WIDTH = 50 -- the held pad long bar on the hit line
+-- The long bar is one straight neon line along its lane's centre: two glow frames and the bright core, widest first.
+-- `lit` is how much of the pad-down brightness each layer keeps (transparency = 1 - brightness * lit).
+local HOLD_LAYERS = { { width = 28, lit = 0.3 }, { width = 18, lit = 0.55 }, { width = 10, lit = 1 } }
 local GRADE_SECONDS = 0.6 -- a grade rises and fades this long
 local GRADE_RISE = 36 -- px
 local GRADE_POP = 0.12 -- seconds the grade takes to settle from its pop
@@ -538,9 +539,8 @@ local function buildLanes()
 		slots[index] = { frame = frame, stroke = stroke, gradient = gradient, glow = glow, kind = 0 }
 	end
 
-	-- The held pad's long bar: a stack of thin pieces along the lane's centre line, each as wide as the lane is at
-	-- its depth, so the bar narrows to the vanishing point exactly as the lane does. Each piece is a plain frame
-	-- turned to the lane's angle.
+	-- The held pad's long bar: one straight neon line (three frames: two glows and a core) along the lane's centre
+	-- line, turned to the lane's angle.
 	holdBar = Instance.new("Frame")
 	holdBar.Name = "Hold"
 	holdBar.Size = UDim2.fromScale(1, 1)
@@ -549,13 +549,14 @@ local function buildLanes()
 	holdBar.ZIndex = 2
 	holdBar.Parent = lanes
 	Style.graphic(holdBar)
-	for index = 1, HOLD_SLICES do
+	for index in HOLD_LAYERS do
 		local piece = Instance.new("Frame")
-		piece.Name = "Piece" .. index
+		piece.Name = "Line" .. index
 		piece.AnchorPoint = Vector2.new(0.5, 0.5)
 		piece.BackgroundColor3 = Style.WARN
 		piece.BorderSizePixel = 0
 		piece.Parent = holdBar
+		Style.corner(piece, UDim.new(0.5, 0))
 		holdSlices[index] = piece
 	end
 
@@ -767,7 +768,8 @@ local function buildHud()
 	-- The hype meter: the multiplier's steps, filling as the combo climbs.
 	local hype = Instance.new("Frame")
 	hype.Name = "HypeMeter"
-	hype.Position = UDim2.fromOffset(8, 70)
+	-- Tips panel ends at y 68; the meter starts 14 px under it (y 82) and ends 88 px above the screen's bottom.
+	hype.Position = UDim2.fromOffset(8, 82)
 	hype.Size = UDim2.new(0, 44, 1, -170)
 	hype.BackgroundTransparency = 1
 	hype.Parent = top
@@ -987,23 +989,21 @@ local function drawHold(current: SetChart.Chart, now: number, holding: boolean, 
 	local bottom = math.min(1, 1 - (current.holdTime - now) / lookahead)
 	local upper = math.clamp(1 - (current.dropTime - now) / lookahead, 0, bottom)
 	-- The lane's centre line runs straight from the vanishing point (centre, 0): a point at depth s is at
-	-- (centre + offset * s, hitY * s). The bar is cut along it into pieces, each as wide as the lane is at its depth.
+	-- (centre + offset * s, hitY * s). The bar is one straight line along it, the same width all the way.
 	local offset = laneOffset(current.holdLane, 1)
 	local dx, dy = offset * (bottom - upper), hitY * (bottom - upper)
 	local length = math.sqrt(dx * dx + dy * dy)
 	local rotation = -math.deg(math.atan2(dx, dy))
+	local middle = (upper + bottom) / 2
 	local base = if holding then HOLD_HELD else HOLD_IDLE
 	local repaint = base ~= holdShownBase
 	holdShownBase = base
 	for index, piece in holdSlices do
-		local along = (index - 0.5) / HOLD_SLICES -- 0 at the bar's far end, 1 at its near end
-		local depth = upper + (bottom - upper) * along
-		piece.Position = UDim2.fromOffset(centre + offset * depth, hitY * depth)
-		piece.Size = UDim2.fromOffset(HOLD_WIDTH * depth, length / HOLD_SLICES + 2)
+		piece.Position = UDim2.fromOffset(centre + offset * middle, hitY * middle)
+		piece.Size = UDim2.fromOffset(HOLD_LAYERS[index].width, length)
 		piece.Rotation = rotation
 		if repaint then
-			-- Fades towards the far end, like the lane lines.
-			piece.BackgroundTransparency = 1 - (1 - base) * (0.15 + 0.85 * along)
+			piece.BackgroundTransparency = 1 - (1 - base) * HOLD_LAYERS[index].lit
 		end
 	end
 	holdHint.Position = UDim2.fromOffset(centre + laneOffset(current.holdLane, 1), hitY - PAD_HEIGHT / 2 - 4)

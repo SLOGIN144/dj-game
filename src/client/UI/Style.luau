@@ -5,11 +5,14 @@
 --
 -- Roblox draws a child above its parent, so a shadow can't be a child of a frame that shows its own
 -- background. The frame a builder returns is therefore invisible, and its look sits in children with
--- negative ZIndex: "Shadow", then "Surface" (gradient, outline, rim, gloss, lip). Everything a panel adds
+-- negative ZIndex: "Shadow", then "Surface" (gradient, outline, rim, gloss, "Shade"). Everything a panel adds
 -- has a higher ZIndex, and visibility, scale and size follow the returned frame by themselves.
 --
--- The shadow is only a strip along the bottom edge (a hard drop, no blur): a full-size shadow would show
--- through the glass.
+-- The shadow is the surface's rounded shape pushed down, a hard drop with no blur. Behind an opaque surface it
+-- is kept whole (only its bottom crescent peeks out, with the exact curve of a pill or circle). Behind glass
+-- it would show through, so there only its bottom strip shows and fades out upwards (see `addDepth`).
+-- The darker lip at the bottom of a button is "Shade": a full-size black overlay with the surface's own
+-- corners, clear except for its bottom few px, so it follows the curve instead of being a bar.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,6 +36,8 @@ Style.FONT = Font.fromEnum(UiKit.TITLE_FONT) -- FontFace, not the legacy Font pr
 Style.BODY = Font.fromName(UiKit.BODY_FONT_NAME, Enum.FontWeight.SemiBold)
 
 local MAX_BUTTON_TEXT = 28
+-- A surface at most this transparent counts as solid: a shadow behind it is not seen through it.
+local OPAQUE_LIMIT = 0.2
 
 -- What a surface can be. "neutral" is the Glass button, "primary" Buy green, "accent" Main pink->orange,
 -- "danger" Cancel red; "confirm", "special" and "disabled" are the other kit colours.
@@ -51,7 +56,7 @@ export type Kind =
 local LOOK: { [Kind]: { paint: string, transparency: number, horizontal: boolean? } } = {
 	panel = { paint = "panel", transparency = UiKit.PANEL_TRANSPARENCY },
 	row = { paint = "row", transparency = UiKit.ROW_TRANSPARENCY },
-	neutral = { paint = "glass", transparency = UiKit.GLASS_BUTTON_TRANSPARENCY },
+	neutral = { paint = "glass", transparency = 0 }, -- solid: the shadow behind it must not show through
 	primary = { paint = "buy", transparency = 0 },
 	danger = { paint = "cancel", transparency = 0 },
 	well = { paint = "well", transparency = 0 },
@@ -128,6 +133,27 @@ local function gradientOf(look: { paint: string, transparency: number, horizonta
 	return ColorSequence.new(colours.top, colours.bottom)
 end
 
+-- A NumberSequence from {time, value} points. Roblox wants strictly rising times from 0 to 1; points that
+-- collide (a tiny button, a ramp longer than the height) are dropped instead of throwing.
+local function steps(points: { { number } }): NumberSequence
+	local keys: { NumberSequenceKeypoint } = {}
+	local last = -1
+	for index, point in points do
+		local time = if index == 1 then 0 elseif index == #points then 1 else math.clamp(point[1], 0, 1)
+		if time <= last + 0.0005 then
+			if index == #points and #keys > 1 then
+				table.remove(keys) -- the final point wins over one that sits almost at 1
+				time = 1
+			else
+				continue
+			end
+		end
+		table.insert(keys, NumberSequenceKeypoint.new(time, point[2]))
+		last = time
+	end
+	return NumberSequence.new(keys)
+end
+
 local function paint(surface: Frame, kind: Kind)
 	local look = LOOK[kind]
 	local gradient = surface:FindFirstChildOfClass("UIGradient") :: UIGradient
@@ -140,9 +166,9 @@ local function paint(surface: Frame, kind: Kind)
 	if lift then
 		lift.BackgroundTransparency = if kind == "well" then 1 else UiKit.GLOSS_TRANSPARENCY
 	end
-	local lip = surface:FindFirstChild("Lip") :: Frame?
-	if lip then
-		lip.BackgroundTransparency = if kind == "well" then 1 else UiKit.LIP_TRANSPARENCY
+	local shade = surface:FindFirstChild("Shade") :: Frame?
+	if shade then
+		shade.Visible = kind ~= "well"
 	end
 end
 
@@ -159,9 +185,21 @@ local function addDepth(
 	owner.BackgroundTransparency = 1
 	owner.BorderSizePixel = 0
 
+	local surface = Instance.new("Frame")
+	surface.Name = "Surface"
+	surface.ZIndex = -1
+	surface.Size = UDim2.fromScale(1, 1)
+	surface.BorderSizePixel = 0
+	surface.Parent = owner
+	Style.corner(surface, UDim.new(0, radius))
+	Style.stroke(surface, Style.OUTLINE_COLOUR)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Parent = surface
+
 	if shadowSize > 0 then
-		-- The same rounded shape as the surface, pushed down; a gradient hides all of it but the bottom
-		-- `shadowSize` px, so only the hard drop shows, also through glass (the gradient follows the height).
+		-- The surface's shape (outline included) pushed down by `shadowSize`. Its corners are set together
+		-- with the surface's (`makePill`), so it always has the same curve.
 		local shadow = Instance.new("Frame")
 		shadow.Name = "Shadow"
 		shadow.ZIndex = -2
@@ -175,30 +213,26 @@ local function addDepth(
 		fade.Rotation = 90
 		fade.Parent = shadow
 		local function fit()
-			local height = owner.AbsoluteSize.Y + Style.OUTLINE * 2
-			local hidden = math.clamp((height - shadowSize) / math.max(height, 1), 0, 0.998)
-			fade.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(hidden, 1),
-				NumberSequenceKeypoint.new(math.min(hidden + 0.001, 0.999), UiKit.SHADOW_TRANSPARENCY),
-				NumberSequenceKeypoint.new(1, UiKit.SHADOW_TRANSPARENCY),
+			if surface.BackgroundTransparency <= OPAQUE_LIMIT then
+				-- Solid surface: the whole shape stays, hidden behind it, and only the crescent shows.
+				fade.Transparency = NumberSequence.new(UiKit.SHADOW_TRANSPARENCY)
+				return
+			end
+			-- Glass: only the bottom `shadowSize` px at full strength, fading out over the `ramp` px above, so the
+			-- crescent thins out at the sides and the glass shows only a soft dark foot.
+			local height = math.max(owner.AbsoluteSize.Y + Style.OUTLINE * 2, 1)
+			local ramp = math.max(radius, 8)
+			fade.Transparency = steps({
+				{ 0, 1 },
+				{ (height - shadowSize - ramp) / height, 1 },
+				{ (height - shadowSize) / height, UiKit.SHADOW_TRANSPARENCY },
+				{ 1, UiKit.SHADOW_TRANSPARENCY },
 			})
 		end
 		owner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		surface:GetPropertyChangedSignal("BackgroundTransparency"):Connect(fit)
 		fit()
 	end
-
-	local surface = Instance.new("Frame")
-	surface.Name = "Surface"
-	surface.ZIndex = -1
-	surface.Size = UDim2.fromScale(1, 1)
-	surface.BorderSizePixel = 0
-	surface.Parent = owner
-	Style.corner(surface, UDim.new(0, radius))
-	Style.stroke(surface, Style.OUTLINE_COLOUR)
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Parent = surface
 
 	if rim then
 		local inset = Style.OUTLINE
@@ -219,7 +253,34 @@ local function addDepth(
 	end
 
 	if buttonLike then
-		-- The glossy line along the top edge.
+		-- The darker lip along the bottom edge: a black overlay with the surface's corners, clear except for
+		-- its last few px.
+		local shade = Instance.new("Frame")
+		shade.Name = "Shade"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.new(0, 0, 0)
+		shade.BorderSizePixel = 0
+		shade.Parent = surface
+		Style.corner(shade, UDim.new(0, radius))
+		local shadeGradient = Instance.new("UIGradient")
+		shadeGradient.Rotation = 90
+		shadeGradient.Parent = shade
+		local function fitShade()
+			local height = surface.AbsoluteSize.Y
+			if height <= 0 then
+				return
+			end
+			local start = 1 - math.min(UiKit.BUTTON_LIP, height * 0.2) / height
+			shadeGradient.Transparency = steps({
+				{ 0, 1 },
+				{ start, 1 },
+				{ start + 2 / height, UiKit.LIP_TRANSPARENCY },
+				{ 1, UiKit.LIP_TRANSPARENCY },
+			})
+		end
+		surface:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitShade)
+		fitShade()
+		-- The glossy line along the top edge (created after the shade, so it draws above it).
 		local lift = Instance.new("Frame")
 		lift.Name = "Lift"
 		lift.Position = UDim2.fromOffset(radius, 2)
@@ -228,16 +289,6 @@ local function addDepth(
 		lift.BorderSizePixel = 0
 		lift.Parent = surface
 		Style.corner(lift, UDim.new(0.5, 0))
-		-- The darker lip along the bottom edge.
-		local lip = Instance.new("Frame")
-		lip.Name = "Lip"
-		lip.AnchorPoint = Vector2.new(0, 1)
-		lip.Position = UDim2.new(0, radius * 0.6, 1, -2)
-		lip.Size = UDim2.new(1, -radius * 1.2, 0, math.min(UiKit.BUTTON_LIP, radius))
-		lip.BackgroundColor3 = Color3.new(0, 0, 0)
-		lip.BorderSizePixel = 0
-		lip.Parent = surface
-		Style.corner(lip, UDim.new(0.5, 0))
 	end
 
 	paint(surface, kind)
@@ -562,21 +613,32 @@ function Style.outline(frame: GuiObject, colour: Color3): UIStroke
 	return stroke
 end
 
--- Makes a panel or button a circle (the main button at the decks).
-function Style.round(frame: GuiObject)
-	for _, child in frame:GetChildren() do
-		local corner = child:FindFirstChildOfClass("UICorner")
+-- Gives a button pill or circle corners (half its short side) on the surface, the shadow, the lip and the
+-- rim together, so the shadow keeps the exact shape of the surface. The gloss line becomes a short one
+-- that stays inside the curve.
+local function makePill(frame: GuiObject)
+	local surface = frame:FindFirstChild("Surface") :: Frame
+	local function half(target: Instance?)
+		local corner = if target then target:FindFirstChildOfClass("UICorner") else nil
 		if corner then
 			corner.CornerRadius = UDim.new(0.5, 0)
 		end
 	end
-	local surface = frame:FindFirstChild("Surface") :: Frame
-	for _, name in { "Lift", "Lip" } do
-		local part = surface:FindFirstChild(name)
-		if part then
-			part:Destroy() -- a straight line would stick out of the circle
-		end
+	half(surface)
+	half(frame:FindFirstChild("Shadow"))
+	half(surface:FindFirstChild("Shade"))
+	half(surface:FindFirstChild("Rim"))
+	half(frame:FindFirstChild("Ring"))
+	local lift = surface:FindFirstChild("Lift") :: Frame?
+	if lift then
+		lift.Position = UDim2.new(0.25, 0, 0, 4)
+		lift.Size = UDim2.new(0.5, 0, 0, 3)
 	end
+end
+
+-- Makes a panel or button a circle (the main button at the decks).
+function Style.round(frame: GuiObject)
+	makePill(frame)
 end
 
 -- A tab: a 56 px pill, pink->orange when selected, dark glass with muted text when not.
@@ -590,13 +652,13 @@ function Style.setTab(tab: TextButton, selected: boolean)
 	local surface = tab:FindFirstChild("Surface") :: Frame
 	Style.setKind(tab, if selected then "accent" else "neutral")
 	if not selected then
+		-- Solid, so the shadow stays behind the pill; the lip comes from "Shade" as on any button.
 		local gradient = surface:FindFirstChildOfClass("UIGradient") :: UIGradient
 		gradient.Color = ColorSequence.new(UiKit.TAB_OFF, UiKit.PAINT.row.bottom)
-		surface.BackgroundTransparency = UiKit.ROW_TRANSPARENCY
+		surface.BackgroundTransparency = 0
 	end
 	tab.TextColor3 = if selected then Style.TEXT else UiKit.TAB_MUTED
-	local corner = surface:FindFirstChildOfClass("UICorner") :: UICorner
-	corner.CornerRadius = UDim.new(0.5, 0)
+	makePill(tab)
 end
 
 -- The price pill: a dark pill with a gold coin and the amount, gold if the player can afford it, soft red

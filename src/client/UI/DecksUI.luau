@@ -183,13 +183,16 @@ function DecksUI.build(handlers: Handlers)
 			name .. "Caption",
 			word,
 			UDim2.fromOffset(ROUND + 16, ROUND_CAPTION + 4),
-			UDim2.new(if left then 0 else 1, if left then 0 else -(ROUND + 16), 0, 0),
+			UDim2.new(if left then 0 else 1, if left then ROUND / 2 else -ROUND / 2, 0, 0),
 			Style.MUTED,
 			Style.BODY
 		)
+		-- Centred on the round button's own centre line; the 16 px of extra width spills 8 px past the button, which
+		-- stays on screen because the corners frame is inset 8 px from each screen edge.
+		small.AnchorPoint = Vector2.new(0.5, 0)
 		small.TextScaled = false
 		small.TextSize = ROUND_CAPTION
-		small.TextXAlignment = if left then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+		small.TextXAlignment = Enum.TextXAlignment.Center
 		return button
 	end
 	corner("TracksRound", "TRACKS", "music", "♪", "neutral", true).Activated:Connect(handlers.tracks)

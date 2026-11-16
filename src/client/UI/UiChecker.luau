@@ -49,6 +49,7 @@ local function snapshot(object: GuiObject, isRoot: boolean): UiLayout.Node
 		rounded = object:FindFirstChildOfClass("UICorner") ~= nil,
 		hasDepth = surface ~= nil,
 		graphic = object:GetAttribute("UiGraphic") == true,
+		overhang = object:GetAttribute("UiOverhang") == true,
 	}
 	if object:IsA("TextLabel") then
 		node.text = object.Text

@@ -36,6 +36,7 @@ export type Node = {
 	modal: boolean?, -- a panel that covers the screen on purpose: other roots may be under it
 	tapZone: boolean?, -- an invisible button over its siblings
 	graphic: boolean?, -- its children are one drawing (a slider, an icon): they may overlap
+	overhang: boolean?, -- it sits over its parent's edge on purpose (a title plaque, a corner close button)
 	opaque: boolean?, -- it draws its own background
 	rounded: boolean?, -- it has a UICorner
 	hasDepth: boolean?, -- it has Style's shadow and surface
@@ -222,7 +223,7 @@ local function walk(placed: Placed, issues: { Issue })
 		checkSiblings(placed.children, issues)
 	end
 	for _, child in placed.children do
-		if not node.scrolls then
+		if not node.scrolls and not child.node.overhang then
 			checkOutside(child.rect, placed.rect, child.path, issues)
 		end
 		walk(child, issues)

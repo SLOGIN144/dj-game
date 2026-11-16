@@ -371,6 +371,7 @@ function Shop.start()
 		local badge = Instance.new("Frame")
 		badge.Name = "KeyBadge"
 		badge.Position = UDim2.fromOffset(-8, -10)
+		badge:SetAttribute("UiOverhang", true)
 		badge.Size = UDim2.fromOffset(26, 26)
 		badge.BackgroundColor3 = Style.TEXT
 		badge.BorderSizePixel = 0

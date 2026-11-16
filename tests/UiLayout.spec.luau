@@ -89,6 +89,14 @@ return {
 		T.equal(rules({ panel })["outside"], 1)
 	end,
 
+	["a child that overhangs on purpose may stick out of its parent"] = function()
+		local panel = node("Panel", "frame", offset(100, 100))
+		local plaque = node("Title", "frame", offset(50, 50), offset(60, 0))
+		plaque.overhang = true
+		panel.children = { plaque }
+		T.equal(rules({ panel })["outside"], nil)
+	end,
+
 	["a root past the screen's edge fails"] = function()
 		T.equal(rules({ node("Wide", "frame", offset(500, 50)) }, 400)["outside"], 1)
 	end,

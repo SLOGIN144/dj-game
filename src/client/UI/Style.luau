@@ -418,7 +418,7 @@ function Style.button(
 
 	-- The lock of a disabled button, shown by `setKind`.
 	if hasIcon("lock") then
-		local lock = Style.icon(button, "Lock", "lock", UDim2.fromOffset(22, 22), UDim2.new(0, 24, 0.5, 0))
+		local lock = Style.icon(label, "Lock", "lock", UDim2.fromOffset(22, 22), UDim2.new(0, 12, 0.5, 0))
 		lock.Visible = chosen == "disabled"
 		lock.ZIndex = 2
 	end
@@ -469,6 +469,7 @@ function Style.title(panel: Instance, text: string, width: number?): Frame
 	plaque.Position = UDim2.fromScale(0.5, 0)
 	plaque.Size = UDim2.fromOffset(width or 220, UiKit.PLAQUE_HEIGHT)
 	plaque.ZIndex = 5
+	plaque:SetAttribute("UiOverhang", true)
 	plaque.Parent = panel
 	addDepth(plaque, "accent", UiKit.PLAQUE_HEIGHT / 2, 4, false, true)
 	local label = Style.label(plaque, "Text", text, UDim2.new(1, -32, 1, -16), UDim2.fromOffset(16, 6))
@@ -502,6 +503,7 @@ function Style.closeButton(panel: Instance): TextButton
 	)
 	Style.round(button)
 	button.ZIndex = 5
+	button:SetAttribute("UiOverhang", true)
 	if hasIcon("x") then
 		Style.icon(button, "Icon", "x", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.5)).ZIndex = 6
 	end
@@ -513,7 +515,7 @@ function Style.setKind(button: TextButton, kind: Kind)
 	if button:GetAttribute("Kind") ~= kind then
 		button:SetAttribute("Kind", kind)
 		paint(button:FindFirstChild("Surface") :: Frame, kind)
-		local lock = button:FindFirstChild("Lock") :: ImageLabel?
+		local lock = button:FindFirstChild("Lock", true) :: ImageLabel?
 		if lock then
 			lock.Visible = kind == "disabled"
 		end
@@ -679,7 +681,7 @@ function Style.listRow(
 
 	local textLeft = UiKit.THUMB + 28
 	local nameLabel =
-		Style.label(row, "Title", title, UDim2.new(0.45, -textLeft, 0, 32), UDim2.fromOffset(textLeft, 16), Style.TEXT)
+		Style.label(row, "Title", title, UDim2.new(0.45, -textLeft, 0, 30), UDim2.fromOffset(textLeft, 12), Style.TEXT)
 	nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = UiKit.TITLE_SIZE
@@ -689,7 +691,7 @@ function Style.listRow(
 		"Detail",
 		detail,
 		UDim2.new(0.45, -textLeft, 0, 32),
-		UDim2.fromOffset(textLeft, 48),
+		UDim2.fromOffset(textLeft, 46),
 		Style.MUTED,
 		Style.BODY
 	)
@@ -750,6 +752,7 @@ function Style.moneyCounter(parent: Instance, name: string): (Frame, TextLabel, 
 	holder.Name = name
 	holder.Size = UDim2.fromOffset(300, UiKit.COIN_SIZE)
 	holder.BackgroundTransparency = 1
+	Style.graphic(holder)
 	holder.Parent = parent
 	local pill = Instance.new("Frame")
 	pill.Name = "Pill"

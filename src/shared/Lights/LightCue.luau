@@ -165,7 +165,7 @@ local function look(moment: Moment, light: Light): Cue
 	local role = light.role
 	local cue: Cue = { amount = 1, colour = light.colour, width = 1, sweep = Config.sweep.normal, cage = false }
 	if role == "led" then
-		cue.amount = 0.35 + 0.65 * level * (0.6 + 0.4 * kick)
+		cue.amount = 0.15 + 0.85 * level * (0.4 + 0.6 * kick) -- dim between kicks, so the floor pulses
 		cue.colour = washOf(moment)
 	elseif role == "speaker" then
 		cue.amount = 0.2 + 0.8 * kick * math.sqrt(level)

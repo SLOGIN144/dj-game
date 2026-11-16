@@ -153,3 +153,7 @@ so this is safe before the textures are uploaded). The texture ids must be **Ima
 `World/NightLook` (server) and `Controllers/Ambience` (client, per room) write the bloom, grade, haze and
 tonemapper from `Config/Look` and `Config/Skies` on every start and room change. Tune by eye on the effects in
 Lighting, then copy the numbers into the config, or the next Play puts the old ones back.
+
+## Lighting a show room by its levels alone (2026-11-16)
+
+The Frat Club's show looked "too light" because the room itself stayed lit (ambient grey 106, exposure 0.3, fill lights at 1) and the spots sat at 0.1-0.15 between chase steps. Dimming the show lights makes it worse: the fix is a darker room *while music plays* (`Skies.<sky>.show`, blended by Controllers/Ambience on whether the room's mix has a main layer) and low fill levels in `Config/LightCues`. The plain look stays for a silent room. Also: a post-effect pulse must be its own `BloomEffect` ("KickBloom", Controllers/BloomPulse); writing Intensity on Ambience's "NeonBloom" fights its tween. And in Studio tests, never teleport the character onto the Move On pad (z about -18 in the room): it moves the plot up a floor mid-test; hold the camera with `BindToRenderStep` instead.

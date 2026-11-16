@@ -34,12 +34,65 @@ local PANEL_HEIGHT = 124
 local PORTRAIT = 88 -- px
 local TEXT_LEFT = PORTRAIT + 24
 local PLATE_WIDTH = 110
+local CHIP_WIDTH = 168
+local CHIP_HEIGHT = 48
 
 local SHOWN = UDim2.new(0.5, 0, 0, 220) -- under the HUD's money, boost and notice
 local HIDDEN = UDim2.new(0.5, 0, 0, 190)
 
+-- Quiet (a DJ set is playing): lines are held and only a small chip shows. When the set ends the chip waits
+-- for a tap (`waiting`) before the lines open as usual.
+local quiet = false
+local waiting = false
+local token = 0 -- changes when the line on screen is taken back, so its timer stops
+local current: Line? = nil
+local chip: Frame
+local chipText: TextLabel
+local chipSurface: Frame
+local chipGradient: UIGradient
+local chipPulse: Tween? = nil
+
+local function refreshChip()
+	if not chip then
+		return
+	end
+	local visible = #queue > 0 and (quiet or waiting)
+	chip.Visible = visible
+	Style.hold(chip, not visible)
+	if chipPulse then
+		chipPulse:Cancel()
+		chipPulse = nil
+	end
+	if not visible then
+		return
+	end
+	local ready = waiting and not quiet
+	chipText.Text = if ready then "Tap to read" else "New message"
+	local top, bottom = UiKit.PAINT.glass.top, UiKit.PAINT.glass.bottom
+	if ready then
+		top, bottom = UiKit.PAINT.main.top, UiKit.PAINT.main.bottom
+	end
+	chipGradient.Color = ColorSequence.new(top, bottom)
+	chipGradient.Rotation = if ready then 0 else 90
+	chipSurface.BackgroundTransparency = if ready then 0 else UiKit.GLASS_BUTTON_TRANSPARENCY
+	if ready then
+		chipSurface.BackgroundTransparency = 0
+		local pulse = TweenService:Create(
+			chipSurface,
+			TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+			{ BackgroundTransparency = 0.45 }
+		)
+		chipPulse = pulse
+		pulse:Play()
+	end
+end
+
 local function showNext()
+	if quiet or waiting then
+		return
+	end
 	local line = table.remove(queue, 1)
+	current = line
 	if not line then
 		showing = false
 		TweenService:Create(panel, SLIDE, { Position = HIDDEN }):Play()
@@ -67,19 +120,49 @@ local function showNext()
 
 	skip = false
 	local untilTime = os.clock() + BASE_SECONDS + #line.text * PER_CHARACTER
+	local mine = token
 	task.spawn(function()
-		while os.clock() < untilTime and not skip do
+		while os.clock() < untilTime and not skip and token == mine do
 			task.wait(0.1)
 		end
-		showNext()
+		if token == mine then
+			showNext()
+		end
 	end)
 end
 
 function Dialogue.say(locationId: string, text: string)
 	table.insert(queue, { locationId = locationId, text = text })
-	if not showing then
+	if quiet or waiting then
+		refreshChip()
+	elseif not showing then
 		showNext()
 	end
+end
+
+-- A DJ set is playing (true): no popup over the lanes, only the chip. Back to false: the chip turns
+-- coloured and the lines open when the player taps it. Nothing is lost, order stays.
+function Dialogue.setQuiet(value: boolean)
+	if quiet == value then
+		return
+	end
+	quiet = value
+	if value then
+		if showing then
+			token += 1 -- stop the line's timer and put the line back in front of the queue
+			if current then
+				table.insert(queue, 1, current)
+				current = nil
+			end
+			showing = false
+			if panel then
+				panel.Visible = false
+			end
+		end
+	else
+		waiting = #queue > 0
+	end
+	refreshChip()
 end
 
 function Dialogue.start()
@@ -167,6 +250,50 @@ function Dialogue.start()
 	tap.Parent = panel
 	tap.Activated:Connect(function()
 		skip = true
+	end)
+
+	-- The chip: a small glass pill at the left edge, clear of the lanes and the bottom corners.
+	chip = Style.panel(
+		gui,
+		"Chip",
+		UDim2.fromOffset(CHIP_WIDTH, CHIP_HEIGHT),
+		UDim2.new(0, 12, 0.5, 0),
+		Vector2.new(0, 0.5)
+	)
+	chip.Visible = false
+	Style.hold(chip, true)
+	chipSurface = chip:FindFirstChild("Surface") :: Frame
+	chipGradient = chipSurface:FindFirstChildOfClass("UIGradient") :: UIGradient
+	local chipPortrait, chipInitial = Style.portrait(chip, 36, UDim2.fromOffset(8, 6), Style.accent(), "M")
+	chipPortrait.ZIndex = 2
+	chipInitial.ZIndex = 3
+	chipText = Style.label(
+		chip,
+		"Text",
+		"New message",
+		UDim2.new(1, -60, 1, -16),
+		UDim2.fromOffset(52, 8),
+		Style.TEXT,
+		Style.BODY
+	)
+	chipText.TextXAlignment = Enum.TextXAlignment.Left
+	local chipLimit = Instance.new("UITextSizeConstraint")
+	chipLimit.MaxTextSize = UiKit.MIN_TEXT
+	chipLimit.Parent = chipText
+	local chipTap = Instance.new("TextButton")
+	chipTap.Name = "Open"
+	chipTap.Size = UDim2.fromScale(1, 1)
+	chipTap.BackgroundTransparency = 1
+	chipTap.Text = ""
+	chipTap.Parent = chip
+	chipTap.Activated:Connect(function()
+		if waiting and not quiet then
+			waiting = false
+			refreshChip()
+			if not showing then
+				showNext()
+			end
+		end
 	end)
 
 	Remotes.event("Say").OnClientEvent:Connect(function(locationId: unknown, text: unknown)

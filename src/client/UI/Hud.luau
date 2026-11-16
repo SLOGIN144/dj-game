@@ -26,6 +26,7 @@ local REFRESH = 0.1 -- seconds between boost timer updates
 local COUNTER_WIDTH = 260 -- the money counter (coin and pill)
 local BADGE = 56 -- the floor badge
 local NOTICE_WIDTH = 400
+local MONEY_SCALE = 0.8 -- the money group is drawn at this scale, top at y=1 (counter ends at y=71)
 
 local NOTICE_TITLES: { [string]: string } = {
 	speaker = "Speaker blown!",
@@ -61,7 +62,7 @@ end
 
 -- Floating text that rises from `position` and fades out. Several at once stack.
 function Hud.float(text: string, colour: Color3, position: UDim2?)
-	local start = (position or UDim2.new(0.5, -100, 0, 104)) + UDim2.fromOffset(0, floating * 30)
+	local start = (position or UDim2.new(0.5, -100, 0, 96)) + UDim2.fromOffset(0, floating * 30)
 	floating += 1
 	local popup = Style.label(gui, "Float", text, UDim2.fromOffset(200, 32), start, colour)
 	popup.TextStrokeTransparency = 0.5
@@ -99,7 +100,7 @@ function Hud.setHidden(hide: boolean)
 		local camera = workspace.CurrentCamera
 		local phone = camera ~= nil and camera.ViewportSize.X < 800
 		money.AnchorPoint = if hide then Vector2.new(1, 0) else Vector2.new(0.5, 0)
-		money.Position = if hide then UDim2.new(1, -16, 0, 8) else UDim2.new(0.5, 0, 0, 8)
+		money.Position = if hide then UDim2.new(1, -16, 0, 1) else UDim2.new(0.5, 0, 0, 1)
 		money.Size = UDim2.fromOffset(
 			if hide then COUNTER_WIDTH else COUNTER_WIDTH + BADGE + 12,
 			if hide then UiKit.COIN_SIZE else UiKit.COIN_SIZE + 24
@@ -109,7 +110,7 @@ function Hud.setHidden(hide: boolean)
 			scale = Instance.new("UIScale")
 			scale.Parent = money
 		end
-		(scale :: UIScale).Scale = if hide and phone then 0.7 else 1
+		(scale :: UIScale).Scale = if hide and phone then 0.7 else MONEY_SCALE
 	end
 	if guestsLabel then
 		guestsLabel.Visible = not hide
@@ -134,7 +135,7 @@ function Hud.start()
 	local money = Instance.new("Frame")
 	money.Name = "Money"
 	money.AnchorPoint = Vector2.new(0.5, 0)
-	money.Position = UDim2.new(0.5, 0, 0, 8)
+	money.Position = UDim2.new(0.5, 0, 0, 1)
 	money.Size = UDim2.fromOffset(COUNTER_WIDTH + BADGE + 12, UiKit.COIN_SIZE + 24)
 	money.BackgroundTransparency = 1
 	money.Parent = gui
@@ -173,7 +174,7 @@ function Hud.start()
 
 	-- A star DJ's set (it takes the boost's place: the two never stack).
 	local starSet =
-		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 40), UDim2.new(0.5, 0, 0, 170), Vector2.new(0.5, 0))
+		Style.panel(gui, "StarSet", UDim2.new(0.4, 0, 0, 40), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
 	local starLimit = Instance.new("UISizeConstraint")
 	starLimit.MaxSize = Vector2.new(320, 40)
 	starLimit.Parent = starSet
@@ -186,7 +187,7 @@ function Hud.start()
 	local noticeEndsAt: number? = nil
 
 	-- The hype and how long it has left.
-	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(190, 40), UDim2.new(0.5, 0, 0, 122), Vector2.new(0.5, 0))
+	local boost = Style.panel(gui, "Boost", UDim2.fromOffset(190, 40), UDim2.new(0.5, 0, 0, 96), Vector2.new(0.5, 0))
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
 	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -24, 1, -12), UDim2.fromOffset(12, 6), Style.GOLD)
@@ -239,7 +240,7 @@ function Hud.start()
 	-- A kit toast: the heading on top, the instruction and the seconds left under it.
 	local notice, noticeTitle, detail = Style.toast(gui, "Notice", "", "")
 	notice.Size = UDim2.fromOffset(NOTICE_WIDTH, 72)
-	notice.Position = UDim2.new(0.5, 0, 0, 214)
+	notice.Position = UDim2.new(0.5, 0, 0, 184)
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	local noticeFit = Instance.new("UISizeConstraint")
 	noticeFit.MaxSize = Vector2.new(NOTICE_WIDTH, 72)

@@ -160,29 +160,32 @@ local function addDepth(
 	owner.BorderSizePixel = 0
 
 	if shadowSize > 0 then
-		-- A strip along the bottom edge: its upper part (under the surface) has no colour, so only the hard
-		-- drop shows, also through glass. As wide as the outline, so it joins it.
-		local height = 2 * (radius + Style.OUTLINE) + shadowSize
-		local hidden = (height - shadowSize) / height
+		-- The same rounded shape as the surface, pushed down; a gradient hides all of it but the bottom
+		-- `shadowSize` px, so only the hard drop shows, also through glass (the gradient follows the height).
 		local shadow = Instance.new("Frame")
 		shadow.Name = "Shadow"
 		shadow.ZIndex = -2
-		shadow.AnchorPoint = Vector2.new(0, 1)
-		shadow.Position = UDim2.new(0, -Style.OUTLINE, 1, shadowSize + Style.OUTLINE)
-		shadow.Size = UDim2.new(1, Style.OUTLINE * 2, 0, height)
+		shadow.Position = UDim2.fromOffset(-Style.OUTLINE, shadowSize - Style.OUTLINE)
+		shadow.Size = UDim2.new(1, Style.OUTLINE * 2, 1, Style.OUTLINE * 2)
 		shadow.BackgroundColor3 = Style.OUTLINE_COLOUR
 		shadow.BorderSizePixel = 0
 		shadow.Parent = owner
 		Style.corner(shadow, UDim.new(0, radius + Style.OUTLINE))
 		local fade = Instance.new("UIGradient")
 		fade.Rotation = 90
-		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(hidden, 1),
-			NumberSequenceKeypoint.new(math.min(hidden + 0.001, 0.999), UiKit.SHADOW_TRANSPARENCY),
-			NumberSequenceKeypoint.new(1, UiKit.SHADOW_TRANSPARENCY),
-		})
 		fade.Parent = shadow
+		local function fit()
+			local height = owner.AbsoluteSize.Y + Style.OUTLINE * 2
+			local hidden = math.clamp((height - shadowSize) / math.max(height, 1), 0, 0.998)
+			fade.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(hidden, 1),
+				NumberSequenceKeypoint.new(math.min(hidden + 0.001, 0.999), UiKit.SHADOW_TRANSPARENCY),
+				NumberSequenceKeypoint.new(1, UiKit.SHADOW_TRANSPARENCY),
+			})
+		end
+		owner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
 	end
 
 	local surface = Instance.new("Frame")
@@ -303,6 +306,10 @@ local function outlineText(label: TextLabel)
 	stroke.Thickness = UiKit.TEXT_OUTLINE
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	stroke.Parent = label
+	-- The outline fades with the letters: a faded label must not leave its outline behind.
+	label:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		stroke.Transparency = label.TextTransparency
+	end)
 end
 
 function Style.label(

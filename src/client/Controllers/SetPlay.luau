@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local Dialogue = require(script.Parent.Parent.UI.Dialogue)
 local GoalTracker = require(script.Parent.Parent.UI.GoalTracker)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local OwnPlot = require(script.Parent.OwnPlot)
@@ -209,6 +210,7 @@ local function clearScreen(clear: boolean)
 	GoalTracker.setHidden(clear)
 	Shop.setHidden(clear)
 	SettingsPanel.setHidden(clear)
+	Dialogue.setQuiet(clear)
 end
 
 -- Every way a set ends comes here: its last note, walking away, dying (the server clears "Set").

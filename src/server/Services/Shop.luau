@@ -42,7 +42,13 @@ function Shop.refresh(state: PlayerState.State)
 		table.insert(ids, item.id)
 	end
 	state.player:SetAttribute("Shelf", table.concat(ids, ","))
-	state.player:SetAttribute("MoveOn", offeredMoveOn(state))
+	-- What UI/MoveOn's panel shows; "MoveOn" goes last, the client opens the panel when it changes.
+	local offer = offeredMoveOn(state)
+	local current = PlotSpace.location(state.locationId)
+	state.player:SetAttribute("MoveOnFrom", if offer and current then current.name else nil)
+	state.player:SetAttribute("MoveOnFloor", if offer then (PlotSpace.floorNumber(state.locationId) or 0) + 1 else nil)
+	state.player:SetAttribute("MoveOnEarns", if offer then state.baseIncome else nil)
+	state.player:SetAttribute("MoveOn", offer)
 	PlotView.clearPads(state.plot)
 end
 

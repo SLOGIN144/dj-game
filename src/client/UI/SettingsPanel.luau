@@ -22,31 +22,31 @@ local SLIDERS: { { key: string, label: string } } = {
 
 type Slider = { draw: (number) -> () }
 
-local SLIDER_ROW = 50 -- px per slider row
-local SWITCH_ROW = 64 -- px per switch row
-local FIRST_ROW = 46 -- px from the panel's top to the first row (the title plaque hangs over the edge)
-local CONTROL_X = 0.32 -- where the sliders and switches start, as a fraction of the panel's width
+local SLIDER_ROW = 68 -- px per slider row
+local SWITCH_ROW = 84 -- px per switch row
+local FIRST_ROW = 68 -- px from the panel's top to the first row (the title plaque hangs over the edge)
+local CONTROL_X = 0.38 -- where the sliders and switches start, as a fraction of the panel's width
 
 local shownPanel: Frame? = nil
 local gearButton: TextButton? = nil
 
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 8))
+		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 32), UDim2.fromOffset(28, y + 8))
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local value = Style.label(
 		parent,
 		key .. "Value",
 		"",
-		UDim2.fromOffset(52, 24),
-		UDim2.new(1, -124, 0, y + 7),
+		UDim2.fromOffset(64, 32),
+		UDim2.new(1, -152, 0, y + 8),
 		Style.GOLD,
 		Style.BODY
 	)
 	value.TextXAlignment = Enum.TextXAlignment.Right
 
 	local bar, _, set =
-		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -160, 0, 28), UDim2.new(CONTROL_X, 0, 0, y + 5))
+		Style.slider(parent, key .. "Bar", UDim2.new(1 - CONTROL_X, -192, 0, 36), UDim2.new(CONTROL_X, 0, 0, y + 6))
 	bar.Active = true
 	-- The kit's sliders are pink to orange (Style's default fill is green).
 	local fill = bar:FindFirstChild("Fill") :: Frame
@@ -108,16 +108,16 @@ local function switch(
 	choose: (index: number) -> ()
 ): (index: number) -> ()
 	local name =
-		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 24), UDim2.fromOffset(20, y + 11))
+		Style.label(parent, key .. "Label", text, UDim2.new(CONTROL_X, -24, 0, 32), UDim2.fromOffset(28, y + 14))
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local _, buttons, show =
-		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -56, 0, 48), UDim2.new(CONTROL_X, 0, 0, y))
+		Style.segmented(parent, key, options, UDim2.new(1 - CONTROL_X, -64, 0, 60), UDim2.new(CONTROL_X, 0, 0, y))
 	for index, button in buttons do
 		local optionLabel = button:FindFirstChild("Label")
 		if optionLabel then
 			local cap = optionLabel:FindFirstChildOfClass("UITextSizeConstraint")
 				or Instance.new("UITextSizeConstraint")
-			cap.MaxTextSize = 18 -- keeps room round the text, also for "Cinematic"
+			cap.MaxTextSize = 24 -- keeps room round the text, also for "Cinematic"
 			cap.Parent = optionLabel
 		end
 		button.Activated:Connect(function()
@@ -157,31 +157,30 @@ function SettingsPanel.start()
 		open.Text = "S" -- until the gear icon is uploaded
 	end
 
-	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 10
+	local panelHeight = FIRST_ROW + SLIDER_ROW * #SLIDERS + SWITCH_ROW * 2 + 16
 	local panel = Style.panel(
 		gui,
 		"Panel",
 		UDim2.new(0.92, 0, 0, panelHeight),
-		-- Below the money counter and the title plaque's overhang; a short phone screen has no room for that.
-		UDim2.new(
-			0.5,
-			0,
-			0,
-			if (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.Y or 0) >= 500 then 120 else 76
-		),
-		Vector2.new(0.5, 0),
+		-- In the middle of the screen, clear of the money counter at the top.
+		UDim2.fromScale(0.5, 0.5),
+		Vector2.new(0.5, 0.5),
 		true
 	)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(440, panelHeight)
+	limit.MaxSize = Vector2.new(640, panelHeight)
 	limit.Parent = panel
-	-- A short screen (a phone on its side) shrinks the roomier panel to fit under the top edge.
-	local camera = workspace.CurrentCamera
-	if camera and camera.ViewportSize.Y < panelHeight + 90 then
-		local fit = Instance.new("UIScale")
-		fit.Scale = math.max(0.6, (camera.ViewportSize.Y - 90) / panelHeight)
-		fit.Parent = panel
+	-- A short screen (a phone on its side) shrinks the panel to fit; a big one leaves it at full size. Worked
+	-- out from the ScreenGui's real size, which is only known once it is in PlayerGui and changes with the window.
+	local fit = Instance.new("UIScale")
+	fit.Parent = panel
+	local function resize()
+		local height = gui.AbsoluteSize.Y
+		if height > 0 then
+			fit.Scale = math.clamp((height - 140) / panelHeight, 0.5, 1)
+		end
 	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	panel.Visible = false
 	shownPanel = panel
 	Style.title(panel, "Settings", 200)
@@ -235,6 +234,7 @@ function SettingsPanel.start()
 	end)
 	drawAll()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	resize()
 end
 
 return SettingsPanel

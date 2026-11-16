@@ -100,7 +100,7 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 		panel,
 		"Header",
 		"NEXT GOAL",
-		UDim2.new(1, -textLeft, 0, 18),
+		UDim2.new(1, -textLeft, 0, 16),
 		UDim2.fromOffset(textLeft, 0),
 		Style.GOLD,
 		Style.BODY
@@ -112,8 +112,8 @@ local function build(gui: ScreenGui, locationId: string): (Frame?, () -> ())
 		panel,
 		"Goal",
 		"",
-		UDim2.new(1, -textLeft, 0, 54),
-		UDim2.fromOffset(textLeft, 18),
+		UDim2.new(1, -textLeft, 0, 51),
+		UDim2.fromOffset(textLeft, 21),
 		Style.TEXT,
 		Style.BODY
 	)

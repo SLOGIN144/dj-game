@@ -27,11 +27,12 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local DjBoard = {}
 
 local REFRESH = 0.5
-local ROW_HEIGHT = 64
+local ROW_HEIGHT = 76
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
-local rows: { [string]: { button: TextButton, status: TextLabel } } = {}
+type RowParts = { button: TextButton, pill: Frame, amount: TextLabel, status: TextLabel, fire: boolean }
+local rows: { [string]: RowParts } = {}
 local crateButtons: { [string]: TextButton } = {}
 local reveal: Frame
 local revealToken = 0
@@ -114,19 +115,29 @@ local function refresh()
 		situation.owned = CrateRules.isOwned(dj, owned)
 		local refusal: Booking.Refusal? = Booking.refusal(dj, situation)
 		local playingNow = plot:GetAttribute("StarDj") == dj.id
-		row.button.Visible = refusal == nil or refusal == "cash"
-		row.button.Text = "Book " .. Format.money(dj.price)
-		Style.setKind(row.button, if refusal == "cash" then "neutral" else "primary")
-		row.button.TextColor3 = if refusal == "cash" then Style.MUTED else Style.TEXT
-		row.status.Visible = not row.button.Visible
-		if playingNow then
+		-- Bookable: price pill and a BOOK button (grey and locked when the cash isn't there; a press
+		-- still goes to the server, which answers). Anything else: a locked button and a line why.
+		local bookable = refusal == nil or refusal == "cash"
+		row.fire = bookable
+		row.pill.Visible = bookable
+		row.status.Visible = not bookable
+		row.button.TextColor3 = Style.TEXT
+		Style.setKind(row.button, if refusal == nil then "special" else "disabled")
+		row.amount.Text = Format.money(dj.price)
+		Style.setAffordable(row.amount, refusal == nil)
+		if bookable then
+			row.button.Text = "BOOK"
+		elseif playingNow then
+			row.button.Text = "ON AIR"
 			row.status.Text = "On the decks now!"
 			row.status.TextColor3 = Style.GOOD
 		elseif refusal == "resting" then
 			local left = math.max(0, (resting[dj.id] or 0) - now)
-			row.status.Text = string.format("Resting %d:%02d", math.floor(left / 60), math.floor(left) % 60)
+			row.button.Text = "RESTING"
+			row.status.Text = string.format("Back in %d:%02d", math.floor(left / 60), math.floor(left) % 60)
 			row.status.TextColor3 = Style.MUTED
 		elseif refusal then
+			row.button.Text = "LOCKED"
 			row.status.Text = if refusal == "notOwned" then "Find in crates" else Booking.explain(refusal, dj)
 			row.status.TextColor3 = Style.MUTED
 		end
@@ -145,34 +156,50 @@ end
 
 local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
 	local row = Style.row(list, dj.id, ROW_HEIGHT, order)
-	Style.outline(row, RARITY_COLOUR[dj.rarity])
-	Style.portrait(row, 44, UDim2.fromOffset(10, 11), dj.colour, string.sub(dj.name, 1, 1))
+	-- The DJ's tile: a rounded square in their colour, outlined in their rarity colour.
+	local tile = Style.portrait(row, 52, UDim2.fromOffset(12, 12), dj.colour, string.sub(dj.name, 1, 1))
+	local tileCorner = tile:FindFirstChildOfClass("UICorner")
+	if tileCorner then
+		tileCorner.CornerRadius = UDim.new(0, 14)
+	end
+	local tileStroke = tile:FindFirstChildOfClass("UIStroke")
+	if tileStroke then
+		tileStroke.Color = RARITY_COLOUR[dj.rarity]
+	end
 
-	local name = Style.label(row, "Name", dj.name, UDim2.new(0.5, -64, 0, 22), UDim2.fromOffset(64, 8), dj.colour)
+	local name = Style.label(row, "Name", dj.name, UDim2.new(1, -352, 0, 24), UDim2.fromOffset(76, 8), Style.TEXT)
 	name.TextXAlignment = Enum.TextXAlignment.Left
 	local details = Style.label(
 		row,
 		"Details",
 		string.format("%s · x%s income", dj.style, tostring(dj.multiplier)),
-		UDim2.new(0.62, -64, 0, 26),
-		UDim2.fromOffset(64, 32),
+		UDim2.new(1, -352, 0, 36),
+		UDim2.fromOffset(76, 34),
 		Style.MUTED,
 		Style.BODY
 	)
 	details.TextXAlignment = Enum.TextXAlignment.Left
 	details.TextScaled = false
-	details.TextSize = 13
+	details.TextSize = 16
 	details.TextWrapped = true
 	details.TextYAlignment = Enum.TextYAlignment.Top
 
-	local button = Style.button(row, "Book", "Book", UDim2.new(0.36, 0, 0, 44), UDim2.new(0.64, -8, 0, 10))
+	local pill, amount =
+		Style.pricePill(row, "Price", Format.money(dj.price), UDim2.fromOffset(128, 40), UDim2.new(1, -272, 0.5, -22))
+	local status =
+		Style.label(row, "Status", "", UDim2.fromOffset(128, 40), UDim2.new(1, -272, 0.5, -22), Style.MUTED, Style.BODY)
+	status.TextXAlignment = Enum.TextXAlignment.Right
+	status.Visible = false
+	local button = Style.button(row, "Book", "BOOK", UDim2.fromOffset(124, 52), UDim2.new(1, -136, 0.5, -28), "special")
+	local parts: RowParts = { button = button, pill = pill, amount = amount, status = status, fire = true }
 	button.Activated:Connect(function()
+		if not parts.fire then
+			return
+		end
 		Sfx.play("click")
 		Remotes.event("BookDj"):FireServer(dj.id)
 	end)
-	local status = Style.label(row, "Status", "", UDim2.new(0.36, 0, 0, 22), UDim2.new(0.64, -8, 0, 21), Style.MUTED)
-	status.Visible = false
-	rows[dj.id] = { button = button, status = status }
+	rows[dj.id] = parts
 end
 
 function DjBoard.open()
@@ -194,13 +221,12 @@ function DjBoard.start()
 	gui.DisplayOrder = 10
 
 	local panel =
-		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
+		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.54), Vector2.new(0.5, 0.5), true)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(480, 500)
+	limit.MaxSize = Vector2.new(640, 580)
 	limit.Parent = panel
 
-	Style.label(panel, "Title", "DJ Board", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
-		Enum.TextXAlignment.Left
+	Style.title(panel, "DJ BOARD", 220)
 	Style.subtitle(
 		panel,
 		string.format(
@@ -210,7 +236,7 @@ function DjBoard.start()
 	)
 	Style.closeButton(panel).Activated:Connect(DjBoard.close)
 
-	local list = Style.list(panel, "List", UDim2.fromOffset(12, 174), UDim2.new(1, -24, 1, -186))
+	local list = Style.list(panel, "List", UDim2.fromOffset(12, 176), UDim2.new(1, -24, 1, -188))
 	for order, dj in StarDjs do
 		buildRow(list, order, dj)
 	end
@@ -218,7 +244,7 @@ function DjBoard.start()
 	-- The crates: two buttons above the list, with the odds under each (they are shown, not hidden).
 	local crateBar = Instance.new("Frame")
 	crateBar.Name = "Crates"
-	crateBar.Position = UDim2.fromOffset(12, 84)
+	crateBar.Position = UDim2.fromOffset(12, 86)
 	crateBar.Size = UDim2.new(1, -24, 0, 84)
 	crateBar.BackgroundTransparency = 1
 	crateBar.Parent = panel
@@ -258,7 +284,7 @@ function DjBoard.start()
 		)
 		odds.TextWrapped = true
 		odds.TextScaled = false
-		odds.TextSize = 13
+		odds.TextSize = 14
 		odds.TextYAlignment = Enum.TextYAlignment.Top
 	end
 

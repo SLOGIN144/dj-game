@@ -25,7 +25,7 @@ local NAMES = {
 	"OpenCrate", -- client -> server: open a DJ crate at the booking board
 	"CrateResult", -- server -> owner: the DJ a crate gave (or why it could not be opened)
 	"DjNotice", -- server -> owner: a booking was refused, or a guest set started or ended
-	"SetSettings", -- client -> server: the player's settings changed (volumes, low graphics)
+	"SetSettings", -- client -> server: the player's settings changed (volumes, low graphics, cinematic camera)
 	"BuyItem", -- client -> server: buy one item of the shop's list
 	"BuyResult", -- server -> owner: whether a purchase went through, and if not why
 	"HireStaff", -- client -> server: hire the next level of a staff role on the current floor

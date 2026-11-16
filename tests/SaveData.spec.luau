@@ -97,6 +97,21 @@ return {
 		T.equal(data.settings.lowGraphics, false, "only true turns low graphics on")
 	end,
 
+	["the cinematic camera is on unless a save turned it off"] = function()
+		T.equal(SaveSchema.default().settings.cinematic, true, "a new player")
+		local before = SaveSchema.migrate({
+			version = SaveSchema.VERSION,
+			settings = { masterVolume = 0.5, musicVolume = 1, sfxVolume = 1, lowGraphics = true },
+		})
+		T.equal(before.version, SaveSchema.VERSION, "no new version for an optional setting")
+		T.equal(before.settings.cinematic, true, "a save from before the switch")
+		T.near(before.settings.masterVolume, 0.5, nil, "the other settings stay")
+		T.equal(before.settings.lowGraphics, true)
+		local off = SaveSchema.migrate({ version = SaveSchema.VERSION, settings = { cinematic = false } })
+		T.equal(off.settings.cinematic, false, "switched off stays off")
+		T.equal(SaveSchema.cleanSettings({ cinematic = "no" }).cinematic, true, "only false turns it off")
+	end,
+
 	["anything that isn't a table loads as a new player"] = function()
 		T.equal(SaveSchema.migrate("oops").cash, Balance.Start.cash)
 		T.equal(SaveSchema.migrate(5).location, Balance.Start.locationId)

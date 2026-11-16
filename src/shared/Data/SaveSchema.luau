@@ -11,6 +11,8 @@
 --   theirs).
 --   Version 4 (approved by Filip on 2026-11-07): the staff hired on the current floor (role id ->
 --   level; docs/superpowers/specs/2026-11-07-guests-and-staff-design.md). Older saves load with none.
+-- A setting is not a new field of the save: `cleanSettings` fills every missing one with its default,
+-- so `settings.cinematic` (2026-11-14, the DJ set's camera director; on when missing) needed no version.
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Goals = require(script.Parent.Parent.Config.Goals)
@@ -44,8 +46,15 @@ export type SaveData = {
 	staff: { [string]: number }, -- role id -> level, hired on the current floor
 }
 
--- Volumes are 0..1; low graphics draws fewer guests, no beams and fewer particles.
-export type Settings = { masterVolume: number, musicVolume: number, sfxVolume: number, lowGraphics: boolean }
+-- Volumes are 0..1; low graphics draws fewer guests, no beams and fewer particles; cinematic lets the
+-- camera cut round the club during a DJ set (off: the fixed shot).
+export type Settings = {
+	masterVolume: number,
+	musicVolume: number,
+	sfxVolume: number,
+	lowGraphics: boolean,
+	cinematic: boolean,
+}
 
 function SaveSchema.default(): SaveData
 	return {
@@ -61,7 +70,7 @@ function SaveSchema.default(): SaveData
 		goalProgress = {},
 		djRestUntil = {},
 		ownedDjs = {},
-		settings = { masterVolume = 1, musicVolume = 1, sfxVolume = 1, lowGraphics = false },
+		settings = { masterVolume = 1, musicVolume = 1, sfxVolume = 1, lowGraphics = false, cinematic = true },
 		staff = {},
 	}
 end
@@ -129,7 +138,8 @@ local function isTrack(id: string): boolean
 	return false
 end
 
--- Volume settings from anything (a save, a client's request): numbers 0..1, full volume when broken.
+-- Settings from anything (a save, a client's request): volumes 0..1, full volume when broken; low
+-- graphics only when true; the cinematic camera on unless false (missing in saves from before it).
 function SaveSchema.cleanSettings(raw: any): Settings
 	local settings = if typeof(raw) == "table" then raw else {}
 	return {
@@ -137,6 +147,7 @@ function SaveSchema.cleanSettings(raw: any): Settings
 		musicVolume = math.min(1, number(settings.musicVolume, 1)),
 		sfxVolume = math.min(1, number(settings.sfxVolume, 1)),
 		lowGraphics = settings.lowGraphics == true,
+		cinematic = settings.cinematic ~= false,
 	}
 end
 

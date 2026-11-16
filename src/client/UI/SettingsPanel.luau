@@ -1,8 +1,8 @@
 --!strict
 -- The settings panel (GDD: master volume, plus separate music and SFX sliders, and a
--- graphics-quality setting). A small button at the top left opens it; the sliders and the
--- graphics switch apply at once (Controllers/Preferences), and the server saves them with the
--- player's club.
+-- graphics-quality setting; and the DJ set's cinematic camera). A small button at the top left
+-- opens it; the sliders and the switches apply at once (Controllers/Preferences), and the server
+-- saves them with the player's club.
 
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -19,6 +19,8 @@ local SLIDERS: { { key: string, label: string } } = {
 }
 
 type Slider = { draw: (number) -> () }
+
+local SWITCH_ROW = 52 -- px per switch row (a 44 px button and the gap under it)
 
 local shownPanel: Frame? = nil
 
@@ -113,7 +115,7 @@ function SettingsPanel.start()
 	local panel = Style.panel(
 		gui,
 		"Panel",
-		UDim2.fromOffset(360, 130 + 40 * #SLIDERS),
+		UDim2.fromOffset(360, 130 + 40 * #SLIDERS + SWITCH_ROW),
 		UDim2.fromOffset(12, 68),
 		Vector2.zero,
 		true
@@ -147,12 +149,28 @@ function SettingsPanel.start()
 		graphics.Text = if levels.low then "Low" else "High"
 	end)
 
+	-- The camera switch: cinematic (the camera cuts round the club during a DJ set) or fixed (one shot behind
+	-- the DJ, for players who get sick from cuts).
+	local cameraY = graphicsY + SWITCH_ROW
+	local cameraLabel =
+		Style.label(panel, "CameraLabel", "Camera", UDim2.new(0.36, -24, 0, 22), UDim2.fromOffset(16, cameraY + 11))
+	cameraLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local cameraSwitch =
+		Style.button(panel, "Camera", "Cinematic", UDim2.fromOffset(120, 44), UDim2.new(0.36, 0, 0, cameraY))
+	cameraSwitch.Activated:Connect(function()
+		local levels = Preferences.get()
+		levels.cinematic = not levels.cinematic
+		Preferences.set(levels)
+		cameraSwitch.Text = if levels.cinematic then "Cinematic" else "Fixed"
+	end)
+
 	local function drawAll()
 		local levels = Preferences.get() :: any
 		for key, entry in sliders do
 			entry.draw(levels[key])
 		end
 		graphics.Text = if levels.low then "Low" else "High"
+		cameraSwitch.Text = if levels.cinematic then "Cinematic" else "Fixed"
 	end
 
 	open.Activated:Connect(function()

@@ -17,13 +17,16 @@ local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local Style = require(script.Parent.Style)
 local Tracks = require(ReplicatedStorage.Shared.Config.Tracks)
 local Types = require(ReplicatedStorage.Shared.Types)
+local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
 local TrackShop = {}
 
-local ROW_HEIGHT = 62
 local REFRESH = 0.5
 
-type Row = { button: TextButton, status: TextLabel }
+-- Thumbnail tile colours, taken in turn from the kit's own paints (red, blue, orange, green, purple).
+local TILE_PAINTS = { "cancel", "confirm", "main", "buy", "special" }
+
+type Row = Style.ListRow
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
@@ -63,46 +66,43 @@ local function refresh()
 			continue
 		end
 		if mine[track.id] then
-			row.button.Visible = false
-			row.status.Visible = true
-			row.status.Text = if track.id == playing then "Playing" else "Owned"
-			row.status.TextColor3 = if track.id == playing then Style.GOLD else Style.MUTED
+			local isPlaying = track.id == playing
+			Style.setRowState(row, "owned")
+			local text = row.owned:FindFirstChild("Text") :: TextLabel
+			text.Text = if isPlaying then "PLAYING" else "OWNED"
+			text.TextColor3 = if isPlaying then Style.GOLD else Style.GOOD
 		else
-			row.button.Visible = true
-			row.status.Visible = false
-			row.button.Text = "Buy " .. Format.money(track.price)
-			Style.setKind(row.button, if money >= track.price then "primary" else "neutral")
-			row.button.TextColor3 = if money >= track.price then Style.TEXT else Style.MUTED
+			Style.setRowState(row, if money >= track.price then "afford" else "cant")
 		end
 	end
 end
 
 local function buildRow(list: ScrollingFrame, order: number, track: Types.Track)
-	local row = Style.row(list, track.id, ROW_HEIGHT, order)
-	Style.label(row, "Title", track.title, UDim2.new(0.62, -12, 0, 24), UDim2.fromOffset(12, 8)).TextXAlignment =
-		Enum.TextXAlignment.Left
-	local details = Style.label(
-		row,
-		"Details",
+	local parts = Style.listRow(
+		list,
+		track.id,
+		order,
+		track.title,
 		string.format("%s  ·  %d BPM", track.artist, track.bpm),
-		UDim2.new(0.62, -12, 0, 18),
-		UDim2.fromOffset(12, 34),
-		Style.MUTED,
-		Style.BODY
+		"music"
 	)
-	details.TextXAlignment = Enum.TextXAlignment.Left
-	details.TextScaled = false
-	details.TextSize = 14
-	details.TextTruncate = Enum.TextTruncate.AtEnd
-
-	local button = Style.button(row, "Buy", "Buy", UDim2.new(0.34, 0, 0, 44), UDim2.new(0.64, -8, 0, 7))
-	button.Activated:Connect(function()
+	-- Widen the text up to the price pill (the kit row leaves less than half the width).
+	local textWidth = UDim2.new(1, -(UiKit.THUMB + 28) - 264, 0, 32)
+	parts.title.Size = textWidth
+	parts.detail.Size = textWidth
+	parts.title.TextTruncate = Enum.TextTruncate.AtEnd
+	local paintName = TILE_PAINTS[(order - 1) % #TILE_PAINTS + 1]
+	local tile = parts.thumb:FindFirstChildOfClass("UIGradient")
+	if tile then
+		local colours = UiKit.PAINT[paintName]
+		tile.Color = ColorSequence.new(colours.top, colours.bottom)
+		tile.Rotation = 90
+	end
+	parts.amount.Text = Format.money(track.price)
+	parts.buy.Activated:Connect(function()
 		Remotes.event("BuyTrack"):FireServer(track.id)
 	end)
-	local status =
-		Style.label(row, "Status", "Owned", UDim2.new(0.34, 0, 0, 26), UDim2.new(0.64, -8, 0, 17), Style.MUTED)
-	status.Visible = false
-	rows[track.id] = { button = button, status = status }
+	rows[track.id] = parts
 end
 
 function TrackShop.open()
@@ -124,13 +124,12 @@ function TrackShop.start()
 	gui.DisplayOrder = 10
 
 	local panel =
-		Style.panel(gui, "Panel", UDim2.fromScale(0.9, 0.8), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
+		Style.panel(gui, "Panel", UDim2.fromScale(0.92, 0.82), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5), true)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(440, 420)
+	limit.MaxSize = Vector2.new(720, 520)
 	limit.Parent = panel
 
-	Style.label(panel, "Title", "Track Shop", UDim2.new(1, -80, 0, 30), UDim2.fromOffset(16, 10)).TextXAlignment =
-		Enum.TextXAlignment.Left
+	Style.title(panel, "TRACK SHOP", 240)
 	Style.subtitle(
 		panel,
 		string.format(

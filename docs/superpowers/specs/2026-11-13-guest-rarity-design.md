@@ -1,5 +1,8 @@
 # Rare guests: the reason to keep grinding
 
+> **Replaced on 2026-11-17 by `2026-11-17-guests-who-stay-design.md`** (guests stay and earn, the owner sends them
+> home to make room, better guests per floor). Nothing of this draft was built; the new spec names what it keeps.
+
 2026-11-13. Asked for by Filip ("a hook that makes players want to grind"), shaped in the Claude app on 2026-11-11
 after looking at what Grow a Garden, Steal a Brainrot and the pet simulators do. Status: **draft, waiting for
 Filip's OK**. Nothing is built.

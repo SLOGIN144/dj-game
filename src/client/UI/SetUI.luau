@@ -104,6 +104,8 @@ local GRADE_SIZE = 150 -- PERFECT
 local TIP_SIZE = 52 -- +$120
 local GRADE_AT = 0.27 -- the grade's centre, as a share of the hit line's height
 local GRADE_TILT = -4 -- degrees
+local BORDER_INSET = 20 -- the faint frame round the set screen
+local BORDER_TRANSPARENCY = 0.7
 
 -- 10-dj-set-phone.png, in design px.
 local function usePhone()
@@ -750,6 +752,18 @@ local function buildHud()
 	top.Visible = false
 	Style.hold(top, true) -- only while a set runs: the UI checker leaves it out otherwise
 	top.Parent = canvas
+
+	-- The thin frame round the whole set screen (09-dj-set.png): a faint rounded outline just inside the canvas.
+	local border = Instance.new("Frame")
+	border.Name = "Border"
+	border.Position = UDim2.fromOffset(BORDER_INSET, BORDER_INSET)
+	border.Size = UDim2.new(1, -2 * BORDER_INSET, 1, -2 * BORDER_INSET)
+	border.BackgroundTransparency = 1
+	border.ZIndex = 0
+	border:SetAttribute("UiDecor", true) -- a drawing round everything: the UI checker leaves it out
+	border.Parent = top
+	Style.corner(border, UDim.new(0, UiKit.PANEL_RADIUS))
+	Style.stroke(border, Color3.new(1, 1, 1)).Transparency = BORDER_TRANSPARENCY
 
 	local tips = Style.panel(top, "Tips", UDim2.fromOffset(TIPS.w, TIPS.h), UDim2.fromOffset(TIPS.x, TIPS.y))
 	local tipsCaption = caption(

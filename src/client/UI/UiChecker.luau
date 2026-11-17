@@ -81,7 +81,12 @@ local function snapshot(object: GuiObject, isRoot: boolean): UiLayout.Node
 				left = child.PaddingLeft.Offset,
 				right = child.PaddingRight.Offset,
 			}
-		elseif child:IsA("GuiObject") and child.Name ~= "Shadow" and child.Name ~= "Surface" then
+		elseif
+			child:IsA("GuiObject")
+			and child.Name ~= "Shadow"
+			and child.Name ~= "Surface"
+			and child:GetAttribute("UiDecor") ~= true -- a drawing round other things (a frame line)
+		then
 			table.insert(node.children, snapshot(child, false))
 		end
 	end

@@ -250,19 +250,20 @@ if process.args[5] == "check" then
 			PlotView.showItem(plot, location.id, item.id, false)
 		end
 		local origin = plot:GetAttribute("SpaceOrigin")
-		local register = plot:FindFirstChild("Register")
+		local desk = plot.Shell:FindFirstChild("FrontDesk")
 		local spawn = plot:FindFirstChild("Spawn")
-		local screen = register:FindFirstChild("Screen")
+		local jar = desk:FindFirstChild("Jar", true)
+		local prompts = desk:FindFirstChild("PromptPoint", true)
 		print(
 			string.format(
-				"%-6s shell %4d items %4d showcase %4d origin %s register %s (screen %.1f away) spawn %s look %s",
+				"%-6s shell %4d items %4d showcase %4d origin %s desk jar %s (%d prompts) spawn %s look %s",
 				location.id,
 				count("Shell"),
 				count("Items"),
 				count("Showcase"),
 				if origin then tostring(origin.Position) else "plot",
-				tostring(register.CFrame.Position),
-				(screen.CFrame.Position - register.CFrame.Position).Magnitude,
+				tostring(jar.CFrame.Position),
+				#prompts:GetChildren(),
 				tostring(spawn.CFrame.Position),
 				tostring(spawn.CFrame.LookVector)
 			)
@@ -290,12 +291,12 @@ if process.args[5] == "check" then
 	PlotView.clear(plot)
 	print(
 		string.format(
-			"cleared: shell %d items %d showcase %d origin %s register %s spawn %s",
+			"cleared: shell %d items %d showcase %d origin %s desk %s spawn %s",
 			count("Shell"),
 			count("Items"),
 			count("Showcase"),
 			tostring(plot:GetAttribute("SpaceOrigin")),
-			tostring(plot.Register.CFrame.Position),
+			tostring(plot.Shell:FindFirstChild("FrontDesk")),
 			tostring(plot.Spawn.CFrame.Position)
 		)
 	)

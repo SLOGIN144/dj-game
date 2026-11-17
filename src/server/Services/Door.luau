@@ -1,6 +1,6 @@
 --!strict
 -- Guests at the door (docs/superpowers/specs/2026-11-07-guests-and-staff-design.md). Guests arrive and
--- queue at the entrance of each owner's room; the owner lets them in at the door stand ("Let in",
+-- queue at the entrance of each owner's room; the owner lets them in at the front desk ("Let in",
 -- E), each pays an entry fee and dances for a while, then goes home. A guest who waits too long
 -- leaves, so a neglected door means an emptier club. The rules are in Economy/Door; this service
 -- runs them for every plot and mirrors them for the clients: the plot's "Queue" attribute (guests
@@ -18,6 +18,7 @@ local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local DoorRules = require(ReplicatedStorage.Shared.Economy.Door)
 local Decks = require(script.Parent.Decks)
 local Economy = require(script.Parent.Economy)
+local FrontDesk = require(script.Parent.Parent.World.FrontDesk)
 local PlayerState = require(script.Parent.PlayerState)
 local Progression = require(script.Parent.Progression)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
@@ -71,7 +72,7 @@ function Door.stop(state: PlayerState.State)
 	lastPress[state.player] = nil
 end
 
--- Lets the first guest in, if the owner stands at their door stand. Returns the fee, or nil.
+-- Lets the first guest in (the owner pressed "Let in" at their front desk, or their bouncer did). Returns the fee, or nil.
 function Door.checkIn(state: PlayerState.State): number?
 	local door = doors[state.player]
 	if not door or not DoorRules.checkIn(door, os.clock()) then
@@ -82,17 +83,6 @@ function Door.checkIn(state: PlayerState.State): number?
 	publish(state, door)
 	Door.checkedIn:fire(state)
 	return fee
-end
-
-local function near(player: Player, prompt: ProximityPrompt): boolean
-	local character = player.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local part = prompt.Parent
-	return root ~= nil
-		and root:IsA("BasePart")
-		and part ~= nil
-		and part:IsA("BasePart")
-		and (root.Position - part.Position).Magnitude <= Balance.Door.checkInRange + 4
 end
 
 function Door.start()
@@ -106,7 +96,7 @@ function Door.start()
 			return
 		end
 		local state = PlayerState.get(player)
-		if not state or state.plot:GetAttribute("PlotIndex") ~= plotIndex or not near(player, prompt) then
+		if not state or state.plot:GetAttribute("PlotIndex") ~= plotIndex or not FrontDesk.inReach(player, prompt) then
 			return
 		end
 		local now = os.clock()

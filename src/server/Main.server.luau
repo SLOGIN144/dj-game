@@ -31,8 +31,8 @@ local Plaza = require(script.Parent.World.Plaza)
 Remotes.createAll() -- before anything: clients wait for every remote when they start
 GuestRigs.start() -- the catalog loads take a moment, so they start first and run alongside the rest
 Guard.start()
-local plots = Plots.build()
-Economy.start(plots)
+Plots.build()
+Economy.start()
 Door.start()
 Shop.start()
 Staff.start()

@@ -546,7 +546,7 @@ local SLOTS: { [string]: (ctx: Ctx) -> { Types.PartSpec } } = {
 			}),
 		}
 	end,
-	-- The bigger till next to the register.
+	-- The bigger till in the front-left corner (the register itself is the front desk's tip jar).
 	register = function(ctx)
 		local x, z = -ctx.hx + 5, -ctx.hz + 9.5
 		return {
@@ -664,6 +664,11 @@ function FloorKit.build(
 	for _, slot in PlotLayout.buttonSlots do
 		table.insert(buttons, v(slot.X, 0, -hz + 6.5))
 	end
+	-- The front desk (docs/superpowers/specs/2026-11-16-front-desk-design.md): along the front wall, about 10 studs
+	-- left of the elevator door, its front facing into the room. The owner works it from the room side; guests
+	-- queue behind it, between the desk and the wall, the first one facing the owner across the table, and the line
+	-- runs on along the wall towards the middle.
+	local deskX, deskZ = ctx.doorX - 11, -hz + 6
 	return {
 		shell = shell(ctx, name),
 		items = itemSpecs,
@@ -691,17 +696,19 @@ function FloorKit.build(
 			else nil,
 		layout = {
 			buttonSlots = buttons,
-			register = v(-hx + 5, 0, -hz + 5),
+			-- The tip jar on the desk's elevator half: the register's spot (Guide, staff), at floor level.
+			register = v(deskX + 1.55, 0, deskZ - 0.15),
 			spawn = arrival,
 			-- The elevator door fills the doorway in the front wall; its front (-Z) faces into the room.
 			exit = CFrame.new(ctx.doorX, TOP, -hz - WALL / 2) * CFrame.Angles(0, math.pi, 0),
-			-- The door stand on the other side of the front wall from the elevator: both prompts use E,
-			-- and Roblox shows only one per key, so they stand well apart (docs/traps.md). Guests queue
-			-- along the front wall towards the middle, the first one in front of the stand.
 			door = {
-				stand = v(-hx + 16, 0, -hz + 6), -- clear of the register in the corner, and its staff
-				queue = v(-hx + 16, TOP, -hz + 2.5),
-				step = v(2.4, 0, 0),
+				stand = v(deskX, 0, deskZ), -- the desk's bottom centre
+				desk = v(6, 3, 3), -- its size: along the wall, height of the top, depth
+				-- Where both desk prompts sit: just off the room side of the table, towards the clipboard end, so the
+				-- elevator's "Ride down" (E too) stays out of range (docs/traps.md, tests/Config.spec).
+				prompt = v(deskX - 1.5, TOP + 3, deskZ + 2.5),
+				queue = v(deskX, TOP, -hz + 2.5),
+				step = v(-2.4, 0, 0),
 			},
 		},
 	}

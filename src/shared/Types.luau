@@ -150,13 +150,14 @@ export type Blockout = {
 	bar: { itemId: string, counter: Vector3, bartender: Vector3 }?,
 	-- Where the buttons and the register go, when not where Config/PlotLayout says. `spawn` is where one
 	-- arrives from the elevator and `exit` where the elevator door stands, facing out of the room.
-	-- `door`: the door stand where the owner lets guests in, and the queue, from its head along `step`.
+	-- `door`: the front desk where the owner lets guests in and collects (its bottom centre `stand`, its size `desk`,
+	-- the point its prompts sit on), and the queue behind it, from its head along `step`.
 	layout: {
 		buttonSlots: { Vector3 },
 		register: Vector3,
 		spawn: Vector3,
 		exit: CFrame,
-		door: { stand: Vector3, queue: Vector3, step: Vector3 },
+		door: { stand: Vector3, desk: Vector3, prompt: Vector3, queue: Vector3, step: Vector3 },
 	}?,
 }
 

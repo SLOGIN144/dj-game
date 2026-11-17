@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FrontDeskHud = require(script.Parent.FrontDeskHud)
 local Shop = require(script.Parent.Shop)
 local UiLayout = require(ReplicatedStorage.Shared.Util.UiLayout)
 
@@ -23,6 +24,9 @@ local SCREENS = {
 
 -- The screens to check, whether they're open now or not.
 local GUIS = { "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks", "Set" }
+-- Panels that float in the world (BillboardGuis in pixels), checked alone: they follow their part, so where they
+-- land on the screen says nothing about what they touch there.
+local BILLBOARDS = { "FrontDesk" }
 -- Panels that cover the screen on purpose, so what's under them doesn't count as touching.
 local MODAL = { Panel = true, Reveal = true }
 local function dim(value: UDim2): UiLayout.Dim
@@ -114,6 +118,58 @@ local function report()
 		print(string.format("[UiCheck] %s (%dx%d): %d issues", screen.name, screen.width, screen.height, #issues))
 		for _, issue in issues do
 			print(string.format("[UiCheck]   %s  %s: %s", issue.rule, issue.path, issue.detail))
+		end
+	end
+	for _, name in BILLBOARDS do
+		local gui = playerGui:FindFirstChild(name)
+		if gui and gui:IsA("BillboardGui") then
+			local panels: { UiLayout.Node } = {}
+			for _, child in gui:GetChildren() do
+				if child:IsA("GuiObject") then
+					table.insert(panels, snapshot(child, true))
+				end
+			end
+			-- On its own canvas: its size is in pixels. A billboard drawn at scale 1 and shrunk by a UIScale names
+			-- that canvas in its "UiCanvas" attribute; the checker sees it at scale 1.
+			local canvas = gui:GetAttribute("UiCanvas")
+			local size = if typeof(canvas) == "Vector2"
+				then canvas
+				else Vector2.new(gui.Size.X.Offset, gui.Size.Y.Offset)
+			local issues = UiLayout.check(panels, size.X, size.Y)
+			total += #issues
+			print(string.format("[UiCheck] %s billboard (%dx%d): %d issues", name, size.X, size.Y, #issues))
+			for _, issue in issues do
+				print(string.format("[UiCheck]   %s  %s: %s", issue.rule, issue.path, issue.detail))
+			end
+			-- Per screen: its scale there, the canvas it takes and its smallest text, which must stay readable.
+			if name == "FrontDesk" then
+				local smallest = math.huge
+				for _, object in gui:GetDescendants() do
+					if object:IsA("TextLabel") and not object.TextScaled and object.Text ~= "" then
+						smallest = math.min(smallest, object.TextSize)
+					end
+				end
+				for _, screen in SCREENS do
+					local fit = FrontDeskHud.scaleFor(screen.height)
+					local text = smallest * fit
+					if text < UiLayout.MIN_TEXT then
+						total += 1
+					end
+					print(
+						string.format(
+							"[UiCheck]   %s on %s: scale %.2f, %dx%d px (%d%% of the height), smallest text %.1f px%s",
+							name,
+							screen.name,
+							fit,
+							math.ceil(size.X * fit),
+							math.ceil(size.Y * fit),
+							math.floor(size.Y * fit / screen.height * 100 + 0.5),
+							text,
+							if text < UiLayout.MIN_TEXT then "  small-text" else ""
+						)
+					)
+				end
+			end
 		end
 	end
 	print(string.format("[UiCheck] done, %d issues in all", total))

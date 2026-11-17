@@ -1,7 +1,7 @@
 --!strict
 -- A bouncing arrow over the next thing to do on the player's own plot (GDD acceptance: a new
 -- player knows what to do within 30 seconds). It follows the host's goals: the free first
--- button, the register to collect from, the button a goal asks for, the decks for a drop, the
+-- button, the front desk to collect from and let guests in at, the button a goal asks for, the decks for a drop, the
 -- booking board for a star DJ. Once a location is finished it stops: the Move On button on screen (UI/MoveOn) asks for itself. Only the owner
 -- sees it; it's a hint, the server decides everything.
 
@@ -50,15 +50,17 @@ end
 local function goalTarget(plot: Model, locationId: string, goal: Types.Goal): (BasePart?, string?)
 	local items = plot:FindFirstChild("Items")
 	local blockout = Blockouts[locationId]
+	local shell = plot:FindFirstChild("Shell")
+	local desk = if shell then shell:FindFirstChild("FrontDesk") else nil
 	if goal.kind == "collect" then
-		local register = find(plot, "Register")
+		local register = find(desk, "Jar")
 		return register, "Collect"
 	elseif goal.kind == "buy" and goal.target then
 		return nil, nil -- bought in the shop, which pulses on its own
 	elseif (goal.kind == "drop" or goal.kind == "perfect") and blockout then
 		return find(items, blockout.decks.itemId), "Play"
 	elseif goal.kind == "checkin" then
-		return find(plot:FindFirstChild("Shell"), "DoorStand"), "Let in"
+		return find(desk, "Jar"), "Let in"
 	elseif goal.kind == "book" then
 		local list: { Types.Item } = Items[locationId] or {}
 		for _, item in list do

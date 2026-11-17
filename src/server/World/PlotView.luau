@@ -1,7 +1,7 @@
 --!strict
 -- Everything that belongs to one plot: the spawn, the owner sign and the tower on the plaza
--- (World/Tower), the elevator doors, and the current floor's room with the bought items, the register
--- and the Move On pad. The room is an interior of its own, far from the plaza (Shared/Util/PlotSpace);
+-- (World/Tower), the elevator doors, and the current floor's room with the bought items, the front desk
+-- (World/FrontDesk). The room is an interior of its own, far from the plaza (Shared/Util/PlotSpace);
 -- the spawn stays on the plaza, facing the tower. Only the server changes these; they replicate to everyone.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +12,7 @@ local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local Bounds = require(ReplicatedStorage.Shared.Util.Bounds)
 local Builder = require(script.Parent.Builder)
-local Format = require(ReplicatedStorage.Shared.Util.Format)
+local FrontDesk = require(script.Parent.FrontDesk)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local PartFactory = require(script.Parent.PartFactory)
 local PlotLayout = require(ReplicatedStorage.Shared.Config.PlotLayout)
@@ -23,8 +23,6 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 local PlotView = {}
 
-local REGISTER_TEXT = Color3.fromRGB(120, 255, 160)
-local REGISTER_FULL = Color3.fromRGB(255, 170, 60)
 local POP_IN = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 -- The plot's own origin on the plaza (the sign, the walkway, the tower).
@@ -53,16 +51,6 @@ local function label(name: string, parent: Instance, position: UDim2, size: UDim
 	text.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
 	text.Parent = parent
 	return text
-end
-
-local function billboard(parent: BasePart, size: Vector2, height: number): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(size.X, size.Y) -- scale on a BillboardGui is in studs
-	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 80
-	gui.LightInfluence = 0
-	gui.Parent = parent
-	return gui
 end
 
 -- Defined below with the other door pieces; the plaza's elevator door is built in setup.
@@ -119,43 +107,6 @@ function PlotView.setup(plot: Model)
 		plot,
 		{ material = Enum.Material.Concrete }
 	)
-
-	local register = Instance.new("Part")
-	register.Name = "Register"
-	register.Anchored = true
-	register.Size = Vector3.new(3, 3, 2)
-	register.CFrame = root * CFrame.new(PlotLayout.register + Vector3.new(0, 1.5, 0))
-	register.Color = Color3.fromRGB(30, 34, 40)
-	register.Parent = plot
-	-- Kiosk details (model sheet: plot_register): a glowing screen and a cash drawer.
-	local kiosk = register.CFrame
-	Builder.part(
-		"Screen",
-		Vector3.new(2.4, 1.2, 0.3),
-		kiosk * CFrame.new(0, 2, -0.6),
-		Color3.fromRGB(26, 29, 36),
-		register
-	)
-	Builder.neon(
-		"Display",
-		Vector3.new(1.8, 0.6, 0.1),
-		kiosk * CFrame.new(0, 2, -0.78),
-		Color3.fromRGB(120, 255, 160),
-		register
-	)
-	Builder.part(
-		"Drawer",
-		Vector3.new(2.4, 0.5, 0.2),
-		kiosk * CFrame.new(0, -0.2, -1.05),
-		Color3.fromRGB(58, 63, 74),
-		register
-	)
-	local registerGui = billboard(register, Vector2.new(6, 2.4), 3.2)
-	registerGui.Name = "AmountGui"
-	label("Amount", registerGui, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.65), REGISTER_TEXT).Text = "$0"
-	local hint =
-		label("Hint", registerGui, UDim2.fromScale(0, 0.65), UDim2.fromScale(1, 0.35), Color3.new(0.86, 0.86, 0.9))
-	hint.Text = "Touch to collect"
 
 	for _, name in { "Shell", "Items", "Pads", "Door" } do
 		local folder = Instance.new("Folder")
@@ -260,11 +211,6 @@ local function buildItem(folder: Instance, locationId: string, item: Types.Item,
 	end
 end
 
--- Puts the register where the layout has it, relative to `at` (the current floor's origin).
-local function placeRegister(plot: Model, layout: PlotSpace.Layout, at: CFrame)
-	PlotView.register(plot):PivotTo(at * CFrame.new(layout.register + Vector3.new(0, 1.5, 0)))
-end
-
 local DOOR_COLOUR = Color3.fromRGB(150, 90, 255)
 local GLASS_DOOR = Color3.fromRGB(170, 200, 235)
 
@@ -337,50 +283,6 @@ local function exitDoor(plot: Model, layout: PlotSpace.Layout, at: CFrame, folde
 	doorway(plot, at * exitAt, folder, "Ride down", "Elevator", "Exit")
 end
 
--- The door stand where the owner lets queuing guests in (Services/Door): a little podium with a lamp
--- and an owner-only "Let in" prompt.
-local function doorStand(plot: Model, layout: PlotSpace.Layout, at: CFrame, folder: Instance)
-	local door = layout.door
-	if not door then
-		return
-	end
-	local base = at * CFrame.new(door.stand)
-	local stand = Builder.part(
-		"DoorStand",
-		Vector3.new(2.4, 3.4, 1.6),
-		base * CFrame.new(0, 1.9, 0),
-		Color3.fromRGB(30, 28, 40),
-		folder,
-		{ collide = true }
-	)
-	Builder.neon(
-		"DoorStandTop",
-		Vector3.new(2.6, 0.2, 1.8),
-		base * CFrame.new(0, 3.7, 0),
-		Color3.fromRGB(255, 196, 60),
-		folder
-	)
-	Builder.neon(
-		"Rope",
-		Vector3.new(0.2, 0.2, 3.4),
-		base * CFrame.new(1.6, 2.4, -2.2),
-		Color3.fromRGB(190, 30, 50),
-		folder
-	)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "CheckInPrompt"
-	prompt.ActionText = "Let in"
-	prompt.ObjectText = "Door"
-	prompt.HoldDuration = 0
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.MaxActivationDistance = Balance.Door.checkInRange
-	prompt.RequiresLineOfSight = false
-	-- Attributes before parenting, so the clients' filter sees them at once.
-	prompt:SetAttribute("OwnerUserId", plot:GetAttribute("OwnerUserId")) -- only the owner sees it
-	prompt:SetAttribute("CheckIn", plotIndex(plot))
-	prompt.Parent = stand
-end
-
 -- Turns the plaza's elevator door on while the plot has an owner.
 local function refreshDoor(plot: Model)
 	local prompt = child(plot, "Door"):FindFirstChild("EnterPrompt", true)
@@ -390,7 +292,7 @@ local function refreshDoor(plot: Model)
 end
 
 -- Sets the plot up for a floor: the tower with the new floor on top (World/Tower), the floor's room
--- in the plot's interior, the elevator door inside it and the register. Items and pads start empty; Plots and Shop add the
+-- in the plot's interior, the elevator door inside it and the front desk. Items and pads start empty; Plots and Shop add the
 -- bought items and the Move On pad.
 function PlotView.setLocation(plot: Model, locationId: string)
 	local number = PlotSpace.floorNumber(locationId) or 1
@@ -407,8 +309,8 @@ function PlotView.setLocation(plot: Model, locationId: string)
 	local shell = child(plot, "Shell")
 	buildRoom(shell, locationId, at)
 	exitDoor(plot, layout, at, shell)
-	doorStand(plot, layout, at, shell)
-	placeRegister(plot, layout, at)
+	local owner = plot:GetAttribute("OwnerUserId")
+	FrontDesk.build(locationId, layout, at, shell, if typeof(owner) == "number" then owner else nil, plotIndex(plot))
 	refreshDoor(plot)
 end
 
@@ -421,10 +323,6 @@ function PlotView.setOwner(plot: Model, player: Player?)
 		prompt.ObjectText = if player then player.DisplayName .. "'s tower" else "Free plot"
 	end
 	refreshDoor(plot)
-end
-
-function PlotView.register(plot: Model): BasePart
-	return child(plot, "Register") :: BasePart
 end
 
 function PlotView.spawn(plot: Model): SpawnLocation
@@ -444,7 +342,7 @@ function PlotView.showItem(plot: Model, locationId: string, itemId: string, anim
 end
 
 -- Removes the room, the items, the pads and the plot's state attributes, takes the tower down to a
--- free plot's foundation and empties the register.
+-- free plot's foundation (the front desk goes with the room).
 function PlotView.clear(plot: Model)
 	for _, name in { "Shell", "Items", "Pads" } do
 		PartFactory.clearTerrain(child(plot, name))
@@ -457,6 +355,7 @@ function PlotView.clear(plot: Model)
 			"Floor",
 			"Guests",
 			"Queue",
+			"Register",
 			"Staff",
 			"Boost",
 			"BoostEndsAt",
@@ -469,8 +368,6 @@ function PlotView.clear(plot: Model)
 	do
 		plot:SetAttribute(attribute, nil)
 	end
-	placeRegister(plot, PlotSpace.layout(nil), PlotSpace.interiorOrigin(plotIndex(plot)))
-	PlotView.setRegister(plot, 0, false)
 	Tower.show(plot, 0)
 	refreshDoor(plot)
 end
@@ -481,10 +378,24 @@ function PlotView.clearPads(plot: Model)
 	child(plot, "Pads"):ClearAllChildren()
 end
 
-function PlotView.setRegister(plot: Model, amount: number, full: boolean)
-	local amountLabel = PlotView.register(plot):FindFirstChild("Amount", true) :: TextLabel
-	amountLabel.Text = Format.money(amount)
-	amountLabel.TextColor3 = if full then REGISTER_FULL else REGISTER_TEXT
+-- Shows the register's amount in the front desk's tip jar (a fill level against `cap`, the amount on its sign,
+-- orange when `full`) and mirrors it, in whole dollars, as the plot's "Register" attribute (and `full` as
+-- "RegisterFull") for the owner's panel (UI/FrontDeskHud).
+function PlotView.setRegister(plot: Model, amount: number, cap: number, full: boolean)
+	plot:SetAttribute("Register", math.floor(amount))
+	plot:SetAttribute("RegisterFull", full)
+	local desk = FrontDesk.find(plot)
+	if desk then
+		FrontDesk.show(desk, amount, cap, full)
+	end
+end
+
+-- Bills fly out of the plot's tip jar (a collect).
+function PlotView.collectBurst(plot: Model)
+	local desk = FrontDesk.find(plot)
+	if desk then
+		FrontDesk.burst(desk)
+	end
 end
 
 return PlotView

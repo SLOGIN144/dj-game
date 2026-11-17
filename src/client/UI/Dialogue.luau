@@ -47,6 +47,9 @@ local LINE_SIZE = 28
 local CHIP_WIDTH = 252
 local CHIP_HEIGHT = 72
 
+local PHONE_SCALE = 0.72 -- the panel on a phone: 154 design px tall, its line still 13 real px
+local PHONE_BOTTOM = 0
+
 local SHOWN = UDim2.new(0.5, 0, 1, -BOTTOM)
 local HIDDEN = UDim2.new(0.5, 0, 1, -BOTTOM + 30) -- a short slide up from just above the bottom edge
 
@@ -183,8 +186,19 @@ function Dialogue.start()
 	panel = Style.panel(canvas, "Panel", UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT), HIDDEN, Vector2.new(0.5, 1))
 	panel.Visible = false
 	-- On a narrow screen the panel takes the canvas's width.
+	-- On a phone the whole panel is drawn smaller and lower, clear of the shop button in the right column.
+	local phoneScale = Instance.new("UIScale")
+	phoneScale.Parent = panel
 	Style.onResize(function()
-		panel.Size = UDim2.fromOffset(math.min(PANEL_WIDTH, Style.designSize().X - 48), PANEL_HEIGHT)
+		local phone = Style.isPhone()
+		phoneScale.Scale = if phone then PHONE_SCALE else 1
+		panel.Size =
+			UDim2.fromOffset(math.min(PANEL_WIDTH, (Style.designSize().X - 48) / phoneScale.Scale), PANEL_HEIGHT)
+		SHOWN = UDim2.new(0.5, 0, 1, if phone then -PHONE_BOTTOM else -BOTTOM)
+		HIDDEN = SHOWN + UDim2.fromOffset(0, 30)
+		if panel.Visible then
+			panel.Position = SHOWN
+		end
 	end)
 
 	portrait, initial =
@@ -284,7 +298,7 @@ function Dialogue.start()
 	-- (centre), the hype meter (left) and the bottom corners.
 	Style.waitForScreen()
 	local chipTop = (if Style.isPhone() then UiKit.SET_COLUMN_BOTTOM_PHONE else UiKit.SET_COLUMN_BOTTOM) + 16
-	local chipWidth = CHIP_WIDTH
+	local chipWidth = if Style.isPhone() then 200 else CHIP_WIDTH -- narrower on a phone, clear of the K pad
 	local chipHeight = CHIP_HEIGHT
 	chip = Style.panel(
 		canvas,

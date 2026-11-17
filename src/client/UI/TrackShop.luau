@@ -26,7 +26,6 @@ local REFRESH = 0.5
 
 -- Design px (Style.canvas; 04-track-shop.png, reference px x2).
 local PANEL_WIDTH = 1160
-local PANEL_TOP = 136
 local LIST_TOP = 60
 local BOTTOM = 28
 -- Thumbnail tile colours, taken in turn (04-track-shop.png: pink, blue, yellow, green, purple).
@@ -140,10 +139,10 @@ function TrackShop.start()
 	local fit = Style.fit(panel, PANEL_WIDTH + 40, math.huge)
 	Style.onResize(function()
 		local room = Style.designSize().Y
-		local height = math.min(LIST_TOP + content + BOTTOM, (room - PANEL_TOP - 24) / fit.Scale)
+		local height = math.min(LIST_TOP + content + BOTTOM, (room - Style.panelTop() - 24) / fit.Scale)
 		height = math.max(height, LIST_TOP + UiKit.ROW_HEIGHT + BOTTOM)
 		panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
-		panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * fit.Scale / 2)
+		panel.Position = UDim2.new(0.5, 0, 0, Style.panelTop() + height * fit.Scale / 2)
 	end)
 	-- What a bought track adds; the toast says it (the reference panel has no line for it).
 	TrackShop.bonus = math.round(Balance.Tracks.bonusPerTrack * 100)

@@ -31,7 +31,6 @@ local REFRESH = 0.5
 
 -- Design px (Style.canvas; 05-dj-board.png, reference px x2).
 local PANEL_WIDTH = 1160
-local PANEL_TOP = 136
 local SUBTITLE_TOP = 64
 local CRATES_TOP = 104 -- the crate buttons (the game's own, not in the reference) under the line
 local CRATES_HEIGHT = 100 -- the buttons and their odds
@@ -250,10 +249,10 @@ function DjBoard.start()
 	local fit = Style.fit(panel, PANEL_WIDTH + 40, math.huge)
 	Style.onResize(function()
 		local room = Style.designSize().Y
-		local height = math.min(LIST_TOP + content + BOTTOM, (room - PANEL_TOP - 24) / fit.Scale)
+		local height = math.min(LIST_TOP + content + BOTTOM, (room - Style.panelTop() - 24) / fit.Scale)
 		height = math.max(height, LIST_TOP + UiKit.ROW_HEIGHT + BOTTOM)
 		panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
-		panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * fit.Scale / 2)
+		panel.Position = UDim2.new(0.5, 0, 0, Style.panelTop() + height * fit.Scale / 2)
 	end)
 
 	-- The crates (the game's own, not in the reference): two glass buttons above the list, with the odds under each

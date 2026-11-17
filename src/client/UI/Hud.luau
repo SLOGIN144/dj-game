@@ -117,7 +117,8 @@ function Hud.setHidden(hide: boolean)
 		Style.hold(boostPanel, hide) -- the set's own combo dial says it; the refresh keeps it hidden
 	end
 	if guestsLabel then
-		guestsLabel.Visible = not hide
+		-- Not on a phone: the money sits by the goal there and the line would run into it.
+		guestsLabel.Visible = not hide and not Style.isPhone()
 	end
 	if badgeFrame and hide then
 		badgeFrame.Visible = false -- the refresh shows it again when it's released
@@ -221,7 +222,10 @@ function Hud.start()
 		Style.BODY
 	)
 	guestsLabel = guests
-	guests.Visible = not held
+	guests.Visible = not held and not Style.isPhone()
+	Style.onResize(function()
+		guests.Visible = not held and not Style.isPhone()
+	end)
 	guests.TextScaled = false
 	guests.TextSize = UiKit.MIN_TEXT
 	guests.TextXAlignment = Enum.TextXAlignment.Left

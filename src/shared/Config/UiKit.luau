@@ -28,6 +28,8 @@ UiKit.DESIGN_HEIGHT = 1080
 UiKit.PHONE_SCALE = 0.68 -- 11-hud-phone.png: the gear, the toast and the shop button are drawn at about 0.68
 UiKit.PHONE_WIDTH = 1300 -- a canvas narrower than this (design px) is a phone: the HUD moves to its phone layout
 UiKit.EDGE = 22 -- design px from the screen's edges to the HUD (01-hud.png: 11 reference px)
+UiKit.PANEL_TOP = 136 -- a list panel's top edge, under the HUD (02-shop-upgrades.png: 98 ref px less the top bar)
+UiKit.PANEL_TOP_PHONE = 44 -- on a phone it covers the HUD while it is open, or only one row would fit
 UiKit.PANEL_FIT_MARGIN = 24 -- design px a panel keeps from the canvas edges when it has to shrink to fit
 -- Where the DJ set's right column (now playing, BPM, COMBO; UI/SetUI) ends, so the dialogue's chip goes under it.
 UiKit.SET_COLUMN_BOTTOM = 684

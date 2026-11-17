@@ -39,7 +39,6 @@ local BUTTON_Y = 474 -- its centre, from the canvas top (01-hud.png: the right e
 local PHONE_BUTTON_TOP = 210 -- on a phone it sits under the toast (11-hud-phone.png)
 local KEY_BADGE = 36
 local PANEL_WIDTH = 1160
-local PANEL_TOP = 136 -- the panel's top edge
 local TAB_TOP = 62
 local UPGRADES_TAB_WIDTH = 216
 local STAFF_TAB_WIDTH = 170
@@ -171,10 +170,10 @@ local function layout()
 	-- (Style.fit), so it is measured against the room it will be shrunk into.
 	local fit = panel:FindFirstChild("Fit") :: UIScale?
 	local shrink = if fit then fit.Scale else 1
-	local height = math.min(wanted, (room - PANEL_TOP - 24) / shrink)
+	local height = math.min(wanted, (room - Style.panelTop() - 24) / shrink)
 	height = math.max(height, LIST_TOP + ROW_HEIGHT + below + BOTTOM)
 	panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
-	panel.Position = UDim2.new(0.5, 0, 0, PANEL_TOP + height * shrink / 2)
+	panel.Position = UDim2.new(0.5, 0, 0, Style.panelTop() + height * shrink / 2)
 	list.Size = UDim2.fromOffset(PANEL_WIDTH - 2 * UiKit.PANEL_PAD + 14, height - LIST_TOP - below - BOTTOM)
 	progressFrame.Visible = showProgress
 	if showProgress then
@@ -438,7 +437,7 @@ function Shop.start()
 		canvas,
 		"Panel",
 		UDim2.fromOffset(PANEL_WIDTH, 600),
-		UDim2.new(0.5, 0, 0, PANEL_TOP + 300),
+		UDim2.new(0.5, 0, 0, Style.panelTop() + 300),
 		Vector2.new(0.5, 0.5),
 		true
 	)

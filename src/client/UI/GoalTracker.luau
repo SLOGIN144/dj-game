@@ -23,6 +23,7 @@ local PORTRAIT = 72 -- the round host portrait
 local TOP = 104 -- under the settings gear (it ends at 80)
 local TEXT_LEFT = 88 -- from the portrait's left edge
 local WIDTH = 520
+local PHONE_WIDTH = 360 -- on a phone the toast sits to the right at the same height (11-hud-phone.png): the goal wraps
 local FADE_AFTER = 8 -- seconds the "all done" tracker stays before fading
 
 local player = Players.LocalPlayer
@@ -91,6 +92,9 @@ local function build(gui: GuiObject, locationId: string): (Frame?, () -> ())
 	local panel = Instance.new("Frame")
 	panel.Name = "Tracker"
 	panel.Size = UDim2.fromOffset(WIDTH, PORTRAIT)
+	Style.onResize(function()
+		panel.Size = UDim2.fromOffset(if Style.isPhone() then PHONE_WIDTH else WIDTH, PORTRAIT)
+	end)
 	panel.Position = UDim2.fromOffset(UiKit.EDGE, TOP)
 	panel.BackgroundTransparency = 1
 	panel.Parent = gui

@@ -123,9 +123,34 @@ function Style.designScale(viewport: Vector2): number
 	return math.max(viewport.Y / UiKit.DESIGN_HEIGHT, UiKit.PHONE_SCALE)
 end
 
+-- In Studio only: a workspace attribute "UiTestScreen" (a Vector2, e.g. 667, 375) draws every canvas as if the screen
+-- were that size, in a box of that size in the middle of the window. Studio can't resize its window from a script, so
+-- this is how the phone layouts get captured (docs/traps.md). Never set in a published place.
+local TEST_SCREEN = "UiTestScreen"
+local studio = game:GetService("RunService"):IsStudio()
+
+local function testScreen(): Vector2?
+	local value = if studio then workspace:GetAttribute(TEST_SCREEN) else nil
+	return if typeof(value) == "Vector2" then value else nil
+end
+
 local function viewport(): Vector2
+	local test = testScreen()
+	if test then
+		return test
+	end
 	local camera = workspace.CurrentCamera
 	return if camera then camera.ViewportSize else Vector2.new(1920, 1080)
+end
+
+-- A canvas's size at this scale: the whole ScreenGui, or the test screen's box.
+local function canvasSize(scale: number): UDim2
+	local test = testScreen()
+	if test then
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		return UDim2.fromOffset(test.X / scale, (test.Y - inset.Y) / scale)
+	end
+	return UDim2.fromScale(1 / scale, 1 / scale)
 end
 
 local canvases: { Frame } = {}
@@ -158,6 +183,11 @@ function Style.isPhone(): boolean
 	return Style.designSize().X < UiKit.PHONE_WIDTH
 end
 
+-- Where a list panel (shop, track shop, DJ board) starts: under the HUD, or near the top on a phone.
+function Style.panelTop(): number
+	return if Style.isPhone() then UiKit.PANEL_TOP_PHONE else UiKit.PANEL_TOP
+end
+
 -- Calls `callback` now and whenever the screen's size changes (a canvas has been rescaled by then).
 function Style.onResize(callback: () -> ())
 	resized.Event:Connect(callback)
@@ -168,7 +198,7 @@ local function rescale()
 	local scale = Style.scale()
 	for _, canvas in canvases do
 		(canvas:FindFirstChildOfClass("UIScale") :: UIScale).Scale = scale
-		canvas.Size = UDim2.fromScale(1 / scale, 1 / scale)
+		canvas.Size = canvasSize(scale)
 	end
 	resized:Fire()
 end
@@ -185,6 +215,7 @@ local function watch()
 		end
 	end
 	hook(workspace.CurrentCamera)
+	workspace:GetAttributeChangedSignal(TEST_SCREEN):Connect(rescale)
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		hook(workspace.CurrentCamera)
 		rescale()
@@ -214,7 +245,7 @@ function Style.canvas(gui: ScreenGui): Frame
 	watch()
 	local now = Style.scale()
 	scale.Scale = now
-	canvas.Size = UDim2.fromScale(1 / now, 1 / now)
+	canvas.Size = canvasSize(now)
 	return canvas
 end
 

@@ -258,7 +258,28 @@ Balance.Door = {
 		propA = 1,
 		propB = 1,
 	} :: { [string]: number },
-	checkInRange = 12, -- studs from the door stand within which the owner can let a guest in
+}
+
+-- The front desk by the elevator (World/PlotView, UI/FrontDeskHud; docs/superpowers/specs/2026-11-16-front-desk-design.md).
+Balance.FrontDesk = {
+	-- Studs from the desk's prompt point within which the owner can let in and collect. Kept short so the elevator's
+	-- "Ride down" (also E, range 9) is never in range at the same time (docs/traps.md, tests/Config.spec).
+	promptRange = 6,
+	hudRange = 8, -- studs from the prompt point within which the owner sees the FRONT DESK panel
+	-- Where the panel floats (docs/superpowers/specs/2026-11-17-front-desk-hud-v2.md): its bottom-left corner this
+	-- many studs above the prompt point and this many to the screen-right of it, clear of the owner's head. GUESS:
+	-- from one screenshot with the default camera; check in Filip's playtest.
+	hudLift = 2.2,
+	hudSide = 1.6,
+	-- The panel's scale: the screen height over `hudScaleHeight`, kept between min and max (0.75 on a 375 px phone
+	-- keeps its smallest text at 12 px; 1.15 on full HD).
+	hudScaleHeight = 800,
+	hudScaleMin = 0.75,
+	hudScaleMax = 1.15,
+	-- The tip jar shows full at this many seconds of the floor's income (Economy/Jar). GUESS: about what floor 1
+	-- earns in 2 minutes, to tune in Filip's playtest.
+	jarSeconds = 120,
+	burstSeconds = 0.35, -- how long bills fly out of the jar on a collect
 }
 
 Balance.World = {

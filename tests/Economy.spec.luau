@@ -6,6 +6,7 @@ local Balance = require(Shared.Config.Balance)
 local Bounds = require(Shared.Util.Bounds)
 local Crowd = require(Shared.Economy.Crowd)
 local Items = require(Shared.Config.Items)
+local Jar = require(Shared.Economy.Jar)
 local Locations = require(Shared.Config.Locations)
 local Format = require(Shared.Util.Format)
 local Income = require(Shared.Economy.Income)
@@ -131,6 +132,25 @@ return {
 
 	["the register never loses money when income drops"] = function()
 		T.near(Register.fill(5000, 1, 1), 5000)
+	end,
+
+	-- The front desk's tip jar
+	["the tip jar shows no fill when empty and one of five levels otherwise"] = function()
+		local cap = Jar.cap(2)
+		T.near(cap, 2 * Balance.FrontDesk.jarSeconds)
+		T.equal(Jar.level(0, cap), 0)
+		T.equal(Jar.level(0.9, cap), 0, "less than $1 is nothing to collect")
+		T.equal(Jar.level(1, cap), 1, "any cash shows")
+		T.equal(Jar.level(cap / 5, cap), 1)
+		T.equal(Jar.level(cap / 5 + 1, cap), 2)
+		T.equal(Jar.level(cap * 0.99, cap), 5)
+		T.equal(Jar.level(cap, cap), 5)
+		T.equal(Jar.level(cap * 3, cap), 5, "over the cap stays full")
+	end,
+
+	["the tip jar has a cap even with no income"] = function()
+		T.equal(Jar.cap(0), 1)
+		T.equal(Jar.level(5, Jar.cap(0)), 5)
 	end,
 
 	["the bigger register holds more"] = function()

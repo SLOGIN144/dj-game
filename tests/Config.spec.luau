@@ -93,7 +93,7 @@ return {
 		end
 	end,
 
-	["people stand in the open: guests, the VIP, the DJ, the photographer, the buttons and the register"] = function()
+	["people stand in the open: guests, the VIP, the DJ, the photographer, the buttons and the front desk"] = function()
 		-- Whether a person standing with their feet at `spot` would be inside a solid part.
 		local function blocked(blockout: any, spot: Vector3): string?
 			local function check(specs: { any }, where: string): string?
@@ -132,13 +132,16 @@ return {
 			for index, spot in blockout.guests.spots do
 				spots["guest " .. index] = spot
 			end
-			-- The fixtures: a player stands on each button and the spawn, and walks into the register.
+			-- The fixtures: a player stands on each button and the spawn, and works the front desk from its room side.
 			local layout = PlotSpace.layout(location.id)
 			for index, slot in layout.buttonSlots do
 				spots["button " .. index] = slot
 			end
 			spots.spawn = layout.spawn
-			spots.register = layout.register
+			local desk = layout.door
+			if desk then
+				spots["front desk"] = Vector3.new(desk.prompt.X, 0.2, desk.prompt.Z)
+			end
 			local door = layout.door
 			if door then
 				for index = 1, Balance.Door.maxQueue do
@@ -157,18 +160,64 @@ return {
 		end
 	end,
 
-	["two prompts on the same key never share a spot: the door stand stays away from the elevator"] = function()
+	["two prompts on the same key never share a spot: the front desk stays away from the elevator"] = function()
 		-- Roblox shows one prompt per key at a time (OnePerButton), so a player in range of both only gets one.
 		local ELEVATOR_RANGE = 9 -- World/PlotView doorway()
+		local PANEL_HEIGHT = 4.2 -- the elevator prompt's panel centre above the door's foot (World/PlotView doorway())
 		for _, location in Locations do
 			local layout = PlotSpace.layout(location.id)
 			local door, exit = layout.door, layout.exit
 			T.truthy(door ~= nil and exit ~= nil, location.id)
-			local apart = ((door :: any).stand - (exit :: any).Position).Magnitude
+			local panel = (exit :: CFrame) * CFrame.new(0, PANEL_HEIGHT, 0)
+			local apart = ((door :: any).prompt - panel.Position).Magnitude
 			T.truthy(
-				apart > Balance.Door.checkInRange + ELEVATOR_RANGE,
-				string.format("%s: door stand %.1f studs from the elevator", location.id, apart)
+				apart > Balance.FrontDesk.promptRange + ELEVATOR_RANGE,
+				string.format("%s: desk prompt %.1f studs from the elevator's", location.id, apart)
 			)
+			-- Arriving from the elevator, the desk's prompts are out of reach, so E rides down.
+			local arrive = Vector3.new(layout.spawn.X, (door :: any).prompt.Y, layout.spawn.Z)
+			T.truthy(((door :: any).prompt - arrive).Magnitude > Balance.FrontDesk.promptRange, location.id)
+		end
+	end,
+
+	["the front desk stands clear of the walls and every item"] = function()
+		for _, location in Locations do
+			local blockout = Blockouts[location.id]
+			local door = PlotSpace.layout(location.id).door
+			T.truthy(door ~= nil, location.id)
+			if not door then
+				continue
+			end
+			local centre = door.stand + Vector3.new(0, door.desk.Y / 2 + 0.2, 0)
+			local half = door.desk / 2
+			local function overlaps(specs: { any }): boolean
+				for _, spec in specs do
+					if spec.collide == false or spec.terrain then
+						continue
+					end
+					local reach = spec.size / 2 + half
+					local offset = spec.offset - centre
+					if
+						math.abs(offset.X) < reach.X
+						and math.abs(offset.Y) < reach.Y
+						and math.abs(offset.Z) < reach.Z
+					then
+						return true
+					end
+				end
+				return false
+			end
+			-- The floor slab is under the desk, not in it: skip parts whose top is at or below the floor.
+			local shell = {}
+			for _, spec in blockout.shell do
+				if spec.offset.Y + spec.size.Y / 2 > 0.25 then
+					table.insert(shell, spec)
+				end
+			end
+			T.truthy(not overlaps(shell), location.id .. ": the desk is in the room's walls")
+			for itemId, specs in blockout.items do
+				T.truthy(not overlaps(specs), location.id .. ": the desk is in " .. itemId)
+			end
 		end
 	end,
 

@@ -37,7 +37,12 @@ return {
 		T.near(at.Z, 3, nil, "past the end")
 	end,
 
-	["on every floor the routes start and end where the guests are, and never cut through the door stand"] = function()
+	["on every floor the routes start and end where the guests are, and never cut through the front desk"] = function()
+		-- Whether a guest (about 2 studs wide) standing at `point` would touch the desk.
+		local function inDesk(door: GuestPaths.Door, point: Vector3): boolean
+			local half = door.desk / 2 + Vector3.new(1, 0, 1)
+			return math.abs(point.X - door.stand.X) < half.X and math.abs(point.Z - door.stand.Z) < half.Z
+		end
 		for _, location in Locations do
 			local blockout = Blockouts[location.id]
 			local door = blockout.layout and blockout.layout.door
@@ -46,19 +51,23 @@ return {
 				continue
 			end
 			local entrance = blockout.guests.entrance
-			local spot = blockout.guests.spots[1]
-			local routes = {
-				arrive = GuestPaths.arrive(entrance, door, Balance.Door.maxQueue),
-				letIn = GuestPaths.letIn(door, GuestPaths.queueSpot(door, 1), spot),
-				home = GuestPaths.home(entrance, door, spot),
-				walkOut = GuestPaths.walkOut(entrance, GuestPaths.queueSpot(door, 3)),
-			}
-			T.near(flat(routes.arrive[#routes.arrive], GuestPaths.queueSpot(door, Balance.Door.maxQueue)), 0)
-			T.near(flat(routes.letIn[#routes.letIn], spot), 0)
-			T.near(flat(routes.home[#routes.home], entrance), 0)
+			local routes: { [string]: GuestPaths.Route } = {}
+			for index = 1, Balance.Door.maxQueue do
+				local place = GuestPaths.queueSpot(door, index)
+				T.truthy(not inDesk(door, place), location.id .. " queue place " .. index .. " is in the desk")
+				routes["arrive " .. index] = GuestPaths.arrive(entrance, door, index)
+				routes["walkOut " .. index] = GuestPaths.walkOut(entrance, place)
+				T.near(flat(routes["arrive " .. index][#routes["arrive " .. index]], place), 0)
+			end
+			for index, spot in blockout.guests.spots do
+				routes["letIn " .. index] = GuestPaths.letIn(door, GuestPaths.queueSpot(door, 1), spot)
+				routes["home " .. index] = GuestPaths.home(entrance, door, spot)
+				T.near(flat(routes["letIn " .. index][#routes["letIn " .. index]], spot), 0)
+				T.near(flat(routes["home " .. index][#routes["home " .. index]], entrance), 0)
+			end
 			for name, route in routes do
 				for _, point in samples(route) do
-					T.truthy(flat(point, door.stand) > 1.5, location.id .. " " .. name .. " walks through the stand")
+					T.truthy(not inDesk(door, point), location.id .. " " .. name .. " walks through the desk")
 					T.near(point.Y, entrance.Y, 1e-3, location.id .. " " .. name .. " leaves the floor")
 				end
 			end

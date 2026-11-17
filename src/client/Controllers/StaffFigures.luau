@@ -1,7 +1,7 @@
 --!strict
 -- The staff working on each plot's floor, from the plot's "Staff" attribute (Services/Staff), drawn as
--- simple figures (Controllers/Figure) where they work: the bouncer beside the door stand, the cashier
--- behind the register, the technician by the speakers, the host at the entrance and the bartender at the
+-- simple figures (Controllers/Figure) where they work: the bouncer at the front desk's queue end, the cashier
+-- at the front desk's tip jar, the technician by the speakers, the host at the entrance and the bartender at the
 -- end of the counter. Each role has its own uniform and a cap that gets brighter with its level.
 -- Every client draws them, so visitors see who works there. Only floors near the camera are drawn.
 
@@ -77,18 +77,21 @@ local function spot(roleId: string, layout: PlotSpace.Layout, blockout: Types.Bl
 			return CFrame.new(Vector3.new(speaker.X - 3, 0.2, speaker.Z - 1)) * CFrame.Angles(0, math.pi, 0)
 		end
 	elseif roleId == "host" and blockout then
-		-- A few steps into the room from the elevator, out of its doorway, facing the room.
-		return CFrame.new(blockout.guests.entrance + Vector3.new(-6, 0, 6)) * CFrame.Angles(0, math.pi, 0)
+		-- A few steps into the room from the elevator, out of its doorway and of the guests' lane round the front
+		-- desk, facing the room.
+		return CFrame.new(blockout.guests.entrance + Vector3.new(-2.5, 0, 9)) * CFrame.Angles(0, math.pi, 0)
 	elseif roleId == "bartender" and blockout and blockout.bar then
 		-- At the far end of the counter, facing the room (+X).
 		return CFrame.new(blockout.bar.bartender) * CFrame.Angles(0, -math.pi / 2, 0)
 	end
 	if roleId == "bouncer" and layout.door then
-		-- Beside the stand, facing the queue.
-		return CFrame.new(layout.door.stand + Vector3.new(-3, 0.2, 0))
+		-- Beside the front desk at the queue's end, past the rope, facing the line along the wall.
+		local door = layout.door
+		local side = if door.step.X > 0 then 1 else -1
+		return CFrame.new(door.stand + Vector3.new(side * (door.desk.X / 2 + 4.5), 0.2, door.desk.Z / 2 + 1.5))
 	elseif roleId == "cashier" then
-		-- Behind the register, facing the room.
-		return CFrame.new(layout.register + Vector3.new(0, 0.2, -2.6)) * CFrame.Angles(0, math.pi, 0)
+		-- At the tip jar's end of the front desk, on the room side, facing the desk.
+		return CFrame.new(layout.register + Vector3.new(0.8, 0.2, 2.8))
 	end
 	return nil
 end

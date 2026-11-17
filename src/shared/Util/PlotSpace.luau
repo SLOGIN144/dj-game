@@ -23,7 +23,7 @@ export type Layout = {
 	register: Vector3,
 	spawn: Vector3,
 	exit: CFrame?,
-	door: { stand: Vector3, queue: Vector3, step: Vector3 }?,
+	door: { stand: Vector3, desk: Vector3, prompt: Vector3, queue: Vector3, step: Vector3 }?,
 }
 
 function PlotSpace.location(locationId: string?): Types.Location?

@@ -1,10 +1,14 @@
 --!strict
--- Income piling up in every plot's register, and its owner collecting it by walking into it.
+-- Income piling up in every plot's register (the front desk's tip jar), and its owner collecting it with the
+-- desk's "Collect" prompt (World/FrontDesk).
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FrontDesk = require(script.Parent.Parent.World.FrontDesk)
+local Jar = require(ReplicatedStorage.Shared.Economy.Jar)
 local PlayerState = require(script.Parent.PlayerState)
 local PlotView = require(script.Parent.Parent.World.PlotView)
 local Register = require(ReplicatedStorage.Shared.Economy.Register)
@@ -24,10 +28,10 @@ local lastCollect: { [Player]: number } = {}
 
 local function showRegister(state: PlayerState.State)
 	local cap = Register.capacity(state.income, PlayerState.hasFeature(state, "register"))
-	PlotView.setRegister(state.plot, state.register, state.income > 0 and state.register >= cap)
+	PlotView.setRegister(state.plot, state.register, Jar.cap(state.income), state.income > 0 and state.register >= cap)
 end
 
--- Empties the owner's register into their cash (the owner walked into it, or their cashier did). A
+-- Empties the owner's register into their cash (the owner pressed "Collect", or their cashier did). A
 -- levelled-up cashier adds a share on top (Config/Staff). Returns what was collected.
 function Economy.collectFor(state: PlayerState.State): number
 	local amount = math.floor(state.register)
@@ -38,6 +42,7 @@ function Economy.collectFor(state: PlayerState.State): number
 	local paid = amount + math.floor(amount * StaffRules.bonus("cashier", state.staff))
 	PlayerState.earn(state, paid)
 	showRegister(state)
+	PlotView.collectBurst(state.plot)
 	Remotes.event("Collected"):FireClient(state.player, paid)
 	Economy.collected:fire(state, paid)
 	return paid
@@ -63,17 +68,18 @@ function Economy.reward(state: PlayerState.State, amount: number)
 end
 
 -- Fills the registers and lets each plot's owner collect from theirs.
-function Economy.start(plots: { Model })
-	for _, plot in plots do
-		PlotView.register(plot).Touched:Connect(function(hit)
-			local character = hit:FindFirstAncestorOfClass("Model")
-			local player = if character then Players:GetPlayerFromCharacter(character) else nil
-			local state = if player then PlayerState.get(player) else nil
-			if state and state.plot == plot then
-				collect(state)
-			end
-		end)
-	end
+function Economy.start()
+	-- The desk's "Collect" prompt: only on the player's own plot, and only standing at the desk.
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		local plotIndex = prompt:GetAttribute("Collect")
+		if typeof(plotIndex) ~= "number" then
+			return
+		end
+		local state = PlayerState.get(player)
+		if state and state.plot:GetAttribute("PlotIndex") == plotIndex and FrontDesk.inReach(player, prompt) then
+			collect(state)
+		end
+	end)
 
 	local sinceLabel = 0
 	RunService.Heartbeat:Connect(function(dt)

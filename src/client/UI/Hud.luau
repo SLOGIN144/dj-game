@@ -65,6 +65,7 @@ local toastPanel: Frame? = nil
 local toastTitle: TextLabel? = nil
 local toastDetail: TextLabel? = nil
 local toastToken = 0
+local boostPanel: Frame? = nil
 
 local function number(value: unknown): number
 	return if typeof(value) == "number" then value else 0
@@ -106,8 +107,14 @@ function Hud.setHidden(hide: boolean)
 	-- The money counter moves to the top right (the DJ set's strip uses the middle and the left), without the
 	-- guests line and the floor badge.
 	Hud.place()
-	if toastPanel and hide then
-		toastPanel.Visible = false
+	if toastPanel then
+		Style.hold(toastPanel, hide)
+		if hide then
+			toastPanel.Visible = false
+		end
+	end
+	if boostPanel then
+		Style.hold(boostPanel, hide) -- the set's own combo dial says it; the refresh keeps it hidden
 	end
 	if guestsLabel then
 		guestsLabel.Visible = not hide
@@ -180,7 +187,6 @@ function Hud.start()
 	money.AnchorPoint = Vector2.new(0.5, 0)
 	money.Position = UDim2.new(0.5, 0, 0, MONEY_TOP)
 	money.Size = UDim2.fromOffset(0, UiKit.COIN_SIZE)
-	money.AutomaticSize = Enum.AutomaticSize.X
 	money.BackgroundTransparency = 1
 	money.Parent = canvas
 	moneyFrame = money
@@ -192,11 +198,17 @@ function Hud.start()
 	row.Parent = money
 	local counter, cash, income = Style.moneyCounter(money, "Counter")
 	counter.LayoutOrder = 1
+	-- The row's own size, worked out rather than automatic, so the UI checker can place it.
+	local function fitRow()
+		money.Size = UDim2.fromOffset(counter.Size.X.Offset + BADGE_GAP + UiKit.BADGE_SIZE, UiKit.COIN_SIZE)
+	end
+	counter:GetPropertyChangedSignal("Size"):Connect(fitRow)
 	-- The floor the player's tower is on (the plot's "Floor" attribute, World/PlotView); hidden until known.
 	local badge, badgeNumber = Style.floorBadge(money, "Floor", "1", UiKit.BADGE_SIZE)
 	badge.LayoutOrder = 2
 	badge.Visible = false
 	badgeFrame = badge
+	fitRow()
 	-- Under the coin: the guests in the room and how many it holds (Services/Door), so buying equipment shows it
 	-- makes room. Not in the reference; it is the game's own line.
 	local guests = Style.label(
@@ -238,6 +250,7 @@ function Hud.start()
 		Style.panel(canvas, "Boost", UDim2.fromOffset(260, 52), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
+	boostPanel = boost
 	local boostText = Style.label(boost, "Text", "", UDim2.new(1, -24, 1, -12), UDim2.fromOffset(12, 6), Style.GOLD)
 	local sinceRefresh = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -258,7 +271,7 @@ function Hud.start()
 		end
 		local multiplier = if plot then number(plot:GetAttribute("Boost")) else 0
 		local left = if plot then number(plot:GetAttribute("BoostEndsAt")) - workspace:GetServerTimeNow() else 0
-		boost.Visible = multiplier > 1 and left > 0
+		boost.Visible = multiplier > 1 and left > 0 and not held
 		if boost.Visible then
 			boostText.Text = string.format("x%s HYPE  %ds", tostring(multiplier), math.ceil(left))
 		end

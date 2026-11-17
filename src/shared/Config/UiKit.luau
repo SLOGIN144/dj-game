@@ -61,7 +61,7 @@ UiKit.CLOSE_SIZE = 68
 UiKit.CLOSE_INSET = 8 -- the close button's centre sits this far in from the panel's top right corner
 UiKit.PLAQUE_HEIGHT = 64
 UiKit.PLAQUE_TEXT = 32
-UiKit.TAB_HEIGHT = 60
+UiKit.TAB_HEIGHT = 66 -- 60 in the reference; 66 keeps 44 real px at the phone's 0.68
 UiKit.TAB_TEXT = 20
 UiKit.COIN_SIZE = 88
 UiKit.BADGE_SIZE = 72 -- the floor badge beside the money (01-hud.png: 36 ref px)
@@ -69,6 +69,7 @@ UiKit.GEAR_SIZE = 68
 UiKit.MIN_BUTTON = 44 -- thumb size on a phone (real px)
 UiKit.MIN_TEXT_PHONE = 12
 UiKit.MIN_TEXT = 16
+UiKit.CAPTION = 18 -- the smallest caption: 12 real px at the phone's 0.68
 UiKit.TOP_BAR = 60 -- px the top of the screen stays free (Roblox top bar)
 
 -- Transparency of the glass surfaces (the game shows through): 1 - opacity.

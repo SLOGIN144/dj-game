@@ -144,6 +144,15 @@ function Style.designSize(): Vector2
 	return size / scale
 end
 
+-- Yields until the camera reports the real screen size. At startup ViewportSize can still be 1x1, which would make
+-- every screen look like a phone to a module that picks its arrangement once (UI/SetUI, the dialogue's chip).
+function Style.waitForScreen()
+	local started = os.clock()
+	while viewport().Y < 100 and os.clock() - started < 10 do
+		task.wait()
+	end
+end
+
 -- Whether the screen gets the phone arrangement (a canvas narrower than UiKit.PHONE_WIDTH design px).
 function Style.isPhone(): boolean
 	return Style.designSize().X < UiKit.PHONE_WIDTH
@@ -590,6 +599,7 @@ function Style.button(
 	local label = Style.label(content, "Label", text, UDim2.fromScale(0, 1), UDim2.new())
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.TextScaled = false
+	label.TextWrapped = false -- a button's word stays on one line (an auto-sized label would wrap to its parent)
 	label.TextSize = math.min(UiKit.BUTTON_TEXT, MAX_BUTTON_TEXT)
 	label.LayoutOrder = 2
 	label.ZIndex = 2
@@ -1058,7 +1068,7 @@ function Style.listRow(
 	local ownedDisc = Style.disc(owned, "Check", "buy", "check", 48, UDim2.new(1, -150, 0.5, 0))
 	-- The disc sits right before the word, whatever its length.
 	local function hug()
-		ownedDisc.Position = UDim2.new(1, -(ownedText.TextBounds.X + 34), 0.5, 0)
+		ownedDisc.Position = UDim2.new(1, -(ownedText.TextBounds.X / Style.scale() + 34), 0.5, 0)
 	end
 	ownedText:GetPropertyChangedSignal("TextBounds"):Connect(hug)
 	hug()
@@ -1075,6 +1085,16 @@ function Style.listRow(
 		ownedDisc = ownedDisc,
 		ownedText = ownedText,
 	}
+end
+
+-- Gives a row's button another width (HIRE, UPGRADE, BOOK, RESTING) and moves the price pill and the texts' right
+-- edge with it, so they never meet.
+function Style.rowButtonWidth(parts: ListRow, width: number)
+	parts.buy.Size = UDim2.fromOffset(width, UiKit.BUTTON_HEIGHT)
+	parts.price.Position = UDim2.new(1, -(UiKit.ROW_RIGHT + width + UiKit.PRICE_GAP), 0.5, 0)
+	local right = UiKit.ROW_RIGHT + width + UiKit.PRICE_GAP + UiKit.PRICE_WIDTH + 12
+	parts.title.Size = UDim2.new(1, -(UiKit.ROW_TEXT_LEFT + right), 0, 30)
+	parts.detail.Size = UDim2.new(1, -(UiKit.ROW_TEXT_LEFT + right), 0, 24)
 end
 
 -- Sets a list row to "afford" (gold price, green BUY), "cant" (red price, grey locked BUY) or "owned".
@@ -1123,7 +1143,7 @@ function Style.moneyCounter(parent: Instance, name: string): (Frame, TextLabel, 
 		holder,
 		"Cash",
 		"$0",
-		UDim2.new(1, -textLeft - 16, 0, 36),
+		UDim2.fromOffset(400, 36), -- wide: the pill hugs the text, the label must not cut it
 		UDim2.new(0, textLeft, 0.5, -26),
 		Style.GOLD
 	)
@@ -1134,7 +1154,7 @@ function Style.moneyCounter(parent: Instance, name: string): (Frame, TextLabel, 
 		holder,
 		"Income",
 		"",
-		UDim2.new(1, -textLeft - 16, 0, 20),
+		UDim2.fromOffset(400, 20),
 		UDim2.new(0, textLeft + 2, 0.5, 8),
 		Style.GOOD,
 		Style.BODY_BOLD
@@ -1144,7 +1164,8 @@ function Style.moneyCounter(parent: Instance, name: string): (Frame, TextLabel, 
 	income.TextXAlignment = Enum.TextXAlignment.Left
 	-- The pill ends a little after the longer of the two lines.
 	local function hug()
-		local width = math.max(cash.TextBounds.X, income.TextBounds.X)
+		-- TextBounds is in real screen px; the canvas works in design px.
+		local width = math.max(cash.TextBounds.X, income.TextBounds.X) / Style.scale()
 		holder.Size = UDim2.fromOffset(textLeft + math.max(width, 60) + 26, coinSize)
 	end
 	cash:GetPropertyChangedSignal("TextBounds"):Connect(hug)
@@ -1245,6 +1266,7 @@ function Style.progressBar(
 	local gap = 6
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.SortOrder = Enum.SortOrder.LayoutOrder -- by name "Segment10" would come before "Segment2"
 	layout.Padding = UDim.new(0, gap)
 	layout.Parent = bar
 	local cells: { Frame } = {}
@@ -1252,6 +1274,7 @@ function Style.progressBar(
 	for index = 1, segments do
 		local cell = Instance.new("Frame")
 		cell.Name = "Segment" .. index
+		cell.LayoutOrder = index
 		cell.Size = UDim2.new(1 / segments, -gap * (segments - 1) / segments, 1, 0)
 		cell.BackgroundColor3 = UiKit.WELL
 		cell.BackgroundTransparency = UiKit.WELL_TRANSPARENCY
@@ -1360,10 +1383,10 @@ function Style.segmented(
 	Style.corner(holder, UDim.new(0.5, 0))
 	Style.stroke(holder, Style.OUTLINE_COLOUR)
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 8)
-	padding.PaddingBottom = UDim.new(0, 8)
-	padding.PaddingLeft = UDim.new(0, 8)
-	padding.PaddingRight = UDim.new(0, 8)
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 6)
 	padding.Parent = holder
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal

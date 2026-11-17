@@ -48,7 +48,7 @@ local CHIP_WIDTH = 252
 local CHIP_HEIGHT = 72
 
 local SHOWN = UDim2.new(0.5, 0, 1, -BOTTOM)
-local HIDDEN = UDim2.new(0.5, 0, 1, PANEL_HEIGHT + PORTRAIT_OVER)
+local HIDDEN = UDim2.new(0.5, 0, 1, -BOTTOM + 30) -- a short slide up from just above the bottom edge
 
 -- Quiet (a DJ set is playing): lines are held and only a small chip shows. When the set ends the chip waits
 -- for a tap (`waiting`) before the lines open as usual.
@@ -204,6 +204,7 @@ function Dialogue.start()
 	plate.Parent = panel
 	Style.corner(plate, UDim.new(0.5, 0))
 	Style.stroke(plate, Style.OUTLINE_COLOUR)
+	Style.graphic(plate) -- it hugs its name (automatic size), which the UI checker can't work out
 	local platePad = Instance.new("UIPadding")
 	platePad.PaddingLeft = UDim.new(0, PLATE_PAD)
 	platePad.PaddingRight = UDim.new(0, PLATE_PAD)
@@ -281,6 +282,7 @@ function Dialogue.start()
 	-- The chip: a small glass pill in the right column, just under the COMBO dial (it follows SetUI's right
 	-- column: NowPlaying, then the BPM and COMBO dials; mirror its numbers if they change). Clear of the lanes
 	-- (centre), the hype meter (left) and the bottom corners.
+	Style.waitForScreen()
 	local chipTop = (if Style.isPhone() then UiKit.SET_COLUMN_BOTTOM_PHONE else UiKit.SET_COLUMN_BOTTOM) + 16
 	local chipWidth = CHIP_WIDTH
 	local chipHeight = CHIP_HEIGHT

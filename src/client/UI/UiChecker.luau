@@ -45,7 +45,7 @@ local function snapshot(object: GuiObject, isRoot: boolean): UiLayout.Node
 		children = {},
 		-- Everything at screen level may be shown at some point, whatever it's doing right now.
 		hidden = not isRoot and not object.Visible,
-		modal = isRoot and MODAL[object.Name] == true,
+		modal = isRoot and (MODAL[object.Name] == true or object:GetAttribute("UiModal") == true),
 		opaque = object.BackgroundTransparency < 1,
 		rounded = object:FindFirstChildOfClass("UICorner") ~= nil,
 		hasDepth = surface ~= nil,

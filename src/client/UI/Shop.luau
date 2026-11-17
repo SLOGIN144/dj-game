@@ -305,10 +305,7 @@ local function buildStaff(id: string)
 		)
 		-- HIRE carries a person, UPGRADE an arrow; a wider button for the longer word.
 		Style.buttonIcon(parts.buy, if level == 0 then "person" else "arrow", 26)
-		parts.buy.Size = if level > 0
-			then UDim2.fromOffset(244, UiKit.BUTTON_HEIGHT)
-			else UDim2.fromOffset(172, UiKit.BUTTON_HEIGHT)
-		parts.price.Position = UDim2.new(1, -(UiKit.ROW_RIGHT + parts.buy.Size.X.Offset + UiKit.PRICE_GAP), 0.5, 0)
+		Style.rowButtonWidth(parts, if level > 0 then 244 else 172)
 		if not nextLevel then
 			-- At the top level: a gold star and MAX instead of a price and a button.
 			Style.setOwnedLook(parts, "MAX", Style.GOLD, "gold", "star")
@@ -491,12 +488,12 @@ function Shop.start()
 	progressFrame.Size = UDim2.new(1, -2 * UiKit.PANEL_PAD, 0, PROGRESS - 16)
 	progressFrame.BackgroundTransparency = 1
 	progressFrame.Parent = panel
-	progressLabel = Style.label(progressFrame, "Name", "", UDim2.new(0.6, 0, 0, 24), UDim2.new(), Style.TEXT)
+	progressLabel = Style.label(progressFrame, "Name", "", UDim2.new(0.6, -8, 0, 24), UDim2.new(), Style.TEXT)
 	progressLabel.TextScaled = false
 	progressLabel.TextSize = UiKit.TAB_TEXT
 	progressLabel.TextXAlignment = Enum.TextXAlignment.Left
 	progressCount =
-		Style.label(progressFrame, "Count", "", UDim2.new(0.4, 0, 0, 24), UDim2.fromScale(0.6, 0), Style.GOOD)
+		Style.label(progressFrame, "Count", "", UDim2.new(0.4, -8, 0, 24), UDim2.new(0.6, 8, 0, 0), Style.GOLD)
 	progressCount.TextScaled = false
 	progressCount.TextSize = UiKit.TAB_TEXT
 	progressCount.TextXAlignment = Enum.TextXAlignment.Right

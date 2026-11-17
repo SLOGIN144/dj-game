@@ -26,15 +26,15 @@ type Slider = { draw: (number) -> () }
 -- and the control under it.
 local PANEL_WIDTH = 900
 local FIRST_ROW = 80 -- the first label's top, from the panel's top (the plaque hangs over the edge)
-local ROW = 116 -- one slider row
+local ROW = 124 -- one slider row
 local SWITCH_ROW = 140 -- one switch row
 local LABEL_HEIGHT = 24
-local SLIDER_GAP = 34 -- from a label's top to its slider's top
+local SLIDER_GAP = 46 -- from a label's top to its slider's top: the knob (60) stays clear of the label above
 local SLIDER_HEIGHT = 28
 local SLIDER_RIGHT = 38 -- the slider's gap to the panel's right edge (its value sits right above its end)
 local SWITCH_GAP = 36 -- from a switch's label to the switch
-local SWITCH_HEIGHT = 72
-local OPTION_WIDTH = 158 -- one option of a switch
+local SWITCH_HEIGHT = 80 -- 72 in the reference; the options inside keep 44 real px on a phone
+local OPTION_WIDTH = 176 -- one option of a switch (CINEMATIC fits on one line)
 local BOTTOM = 40
 
 local shownPanel: Frame? = nil
@@ -58,8 +58,8 @@ end
 local function slider(parent: Instance, key: string, text: string, y: number): Slider
 	rowLabel(parent, key .. "Label", text, y)
 	local value = rowLabel(parent, key .. "Value", "", y, Style.GOLD)
-	value.Position = UDim2.new(0.5, 0, 0, y)
-	value.Size = UDim2.new(0.5, -SLIDER_RIGHT, 0, LABEL_HEIGHT)
+	value.Position = UDim2.new(0.5, 8, 0, y)
+	value.Size = UDim2.new(0.5, -(SLIDER_RIGHT + 8), 0, LABEL_HEIGHT)
 	value.TextXAlignment = Enum.TextXAlignment.Right
 
 	local bar, _, set = Style.slider(

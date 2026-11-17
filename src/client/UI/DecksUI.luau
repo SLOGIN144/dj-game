@@ -25,8 +25,8 @@ local SIDE_BUTTON = 144 -- the Tracks and Leave buttons' width
 local SIDE_HEIGHT = 66
 local SIDE_HIGH = 108 -- from the bottom of the screen's bottom frame to the top of the side buttons
 local BOTTOM_GAP = 10
-local ROUND = 64 -- the DJ set's round Tracks and Leave buttons
-local ROUND_CAPTION = UiKit.MIN_TEXT -- the word above each
+local ROUND = 66 -- the DJ set's round Tracks and Leave buttons (64 in the reference; 44 real px on a phone)
+local ROUND_CAPTION = UiKit.CAPTION -- the word above each
 local CORNER_SIDE = 52 -- the round buttons' gap to the canvas's sides (09-dj-set.png)
 local CORNER_BOTTOM = 50 -- and to its bottom
 local PHONE_CORNERS_TOP = 84 -- on a phone they sit side by side under the tips (10-dj-set-phone.png)
@@ -200,6 +200,7 @@ function DecksUI.build(handlers: Handlers)
 		-- Centred on the round button's own centre line; the 16 px of extra width spills 8 px past the button, which
 		-- stays on screen because the corners frame is inset 8 px from each screen edge.
 		small.AnchorPoint = Vector2.new(0.5, 0)
+		small:SetAttribute("UiOverhang", true) -- the word is a little wider than its button
 		small.TextScaled = false
 		small.TextSize = ROUND_CAPTION
 		small.TextXAlignment = Enum.TextXAlignment.Center
@@ -245,6 +246,7 @@ function DecksUI.setPlaying(playing: boolean)
 	end
 	inSet = playing
 	mainButton.Visible = not playing
+	Style.hold(bottom, playing) -- only its ring and words stay, and those hide too
 	title.Visible = not playing
 	nextDrop.Visible = not playing
 	bar.Visible = not playing

@@ -52,7 +52,7 @@ local HEX = 104 -- a pad hexagon, flat side to flat side
 local STAGE_TOP = 110 -- the vanishing point, where the lanes meet
 local STAGE_BOTTOM = 72 -- the lanes end this far above the canvas's bottom edge
 local HIT_FROM_BOTTOM = 110 -- the hit line, from the bottom of the stage
-local BOARD_WIDTH = 1000 -- the stage: wide enough for the lane lines run down to its bottom edge
+local BOARD_WIDTH = 960 -- the stage: wide enough for the lane lines run down to its bottom edge
 SetUI.LANES_WIDTH = 3 * SPACING + PAD_WIDTH -- the pad row
 SetUI.STAGE_WIDTH = BOARD_WIDTH
 -- What the stage's height was reserved for before perspective (a pad row and a gap under the lanes). The fall time
@@ -91,7 +91,7 @@ local HYPE_SEGMENTS = 12
 local DROP_SEGMENTS = 4
 local DIAL = 160
 local DIAL_RING = 10
-local CAPTION = UiKit.MIN_TEXT -- small captions
+local CAPTION = UiKit.CAPTION -- small captions
 local NOW_PLAYING_WIDTH = 244
 local NOW_PLAYING_HEIGHT = 68
 local COLUMN_RIGHT = 52 -- the right column's gap to the canvas's right edge
@@ -100,7 +100,7 @@ local DIAL_GAP = 84 -- between the card and the BPM dial, and between the dials
 local TIPS = { x = 52, y = 32, w = 168, h = 92 }
 local DROP_PANEL = { y = 24, w = 300, h = 80 }
 local HYPE = { x = 52, y = 252, w = 64, bottom = 290 } -- the meter's caption top; it ends `bottom` above the canvas's end
-local GRADE_SIZE = 110 -- PERFECT
+local GRADE_SIZE = 150 -- PERFECT
 local TIP_SIZE = 52 -- +$120
 local GRADE_AT = 0.27 -- the grade's centre, as a share of the hit line's height
 local GRADE_TILT = -4 -- degrees
@@ -877,6 +877,7 @@ local function buildHud()
 	local hypeCaption =
 		caption(hype, "Caption", "HYPE", UDim2.new(1, 24, 0, CAPTION + 2), UDim2.fromOffset(-12, 0), Style.WARN)
 	hypeCaption.FontFace = Style.BODY_BOLD
+	hypeCaption:SetAttribute("UiOverhang", true) -- the word is wider than the meter
 	local _bar, setHype =
 		verticalBar(hype, "Bar", HYPE_SEGMENTS, UDim2.new(1, 0, 1, -(CAPTION + 14)), UDim2.fromOffset(0, CAPTION + 14))
 	hypeSet = setHype
@@ -936,6 +937,7 @@ local function buildCard()
 end
 
 function SetUI.build(handlers: Handlers)
+	Style.waitForScreen()
 	if Style.isPhone() then
 		usePhone() -- the screen's arrangement is chosen once, when the set screen is built
 	end
@@ -956,6 +958,8 @@ function SetUI.build(handlers: Handlers)
 	stage.Parent = canvas
 	Style.graphic(stage) -- the pads sit on the lanes on purpose
 	Style.hold(stage, true)
+	-- Its box is mostly empty (thin lines meeting at the top): what sits beside the lanes may overlap the box.
+	stage:SetAttribute("UiModal", true)
 
 	buildLanes()
 	buildPads(handlers)

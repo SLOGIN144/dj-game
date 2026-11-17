@@ -34,7 +34,7 @@ local PANEL_WIDTH = 1160
 local PANEL_TOP = 136
 local SUBTITLE_TOP = 64
 local CRATES_TOP = 104 -- the crate buttons (the game's own, not in the reference) under the line
-local CRATES_HEIGHT = 92 -- the buttons and their odds
+local CRATES_HEIGHT = 100 -- the buttons and their odds
 local LIST_TOP = CRATES_TOP + CRATES_HEIGHT + 8
 local BOTTOM = 28
 local BOOK_WIDTH = 188
@@ -177,6 +177,7 @@ local function buildRow(list: ScrollingFrame, order: number, dj: Types.StarDj)
 	local button = parts.buy
 	button.Text = "BOOK"
 	Style.setKind(button, "special")
+	Style.rowButtonWidth(parts, WIDE_WIDTH) -- the texts leave room for the widest word (RESTING)
 	button.Size = UDim2.fromOffset(BOOK_WIDTH, UiKit.BUTTON_HEIGHT)
 	parts.price.Position = UDim2.new(1, -(UiKit.ROW_RIGHT + BOOK_WIDTH + UiKit.PRICE_GAP), 0.5, 0)
 	parts.amount.Text = Format.money(dj.price)
@@ -275,7 +276,7 @@ function DjBoard.start()
 		cell.Size = UDim2.new(0.5, -8, 1, 0)
 		cell.BackgroundTransparency = 1
 		cell.Parent = crateBar
-		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 56), UDim2.fromOffset(0, 0))
+		local button = Style.button(cell, "Open", crate.name, UDim2.new(1, 0, 0, 66), UDim2.fromOffset(0, 0))
 		Style.buttonText(button, 22)
 		button.TextColor3 = crate.colour
 		button.Activated:Connect(function()
@@ -294,12 +295,12 @@ function DjBoard.start()
 				tostring(crate.odds.legendary)
 			),
 			UDim2.new(1, 0, 0, 24),
-			UDim2.fromOffset(0, 64),
+			UDim2.fromOffset(0, 72),
 			Style.MUTED,
 			Style.BODY
 		)
 		odds.TextScaled = false
-		odds.TextSize = UiKit.MIN_TEXT
+		odds.TextSize = UiKit.CAPTION
 		odds.TextTruncate = Enum.TextTruncate.AtEnd
 	end
 

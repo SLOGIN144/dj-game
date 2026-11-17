@@ -32,9 +32,11 @@ local CARD_GAP = 20
 local BIG_WIDTH = 340
 local BIG_HEIGHT = 96
 local BIG_BOTTOM = 30 -- the big button's gap to the panel's bottom edge
-local SMALL_WIDTH = 440
-local SMALL_HEIGHT = 120
-local BOTTOM_GAP = 170 -- from the canvas's bottom edge to the small button, clear of the decks' buttons
+local SMALL_WIDTH = 300
+local SMALL_HEIGHT = 112
+-- The small reminder sits in the right column under the shop button (UI/Shop), clear of the dialogue at the bottom.
+local SMALL_TOP = 560
+local PHONE_SMALL_TOP = 310
 local POP_TIME = 0.5 -- seconds a panel or button takes to pop in
 local BREATH = 0.035 -- how much a button grows and shrinks
 local SWEEP_EVERY = 2.6 -- seconds between shine sweeps
@@ -280,8 +282,8 @@ local function face(button: TextButton, subtitleLabel: boolean): TextLabel?
 	local surface = button:FindFirstChild("Surface") :: Frame
 	-- The arrow and MOVE ON, centred together (06-move-on.png); the small button adds where it goes under them.
 	button.Text = "MOVE ON"
-	Style.buttonText(button, 40)
-	Style.buttonIcon(button, "arrow", 40)
+	Style.buttonText(button, if subtitleLabel then 34 else 40)
+	Style.buttonIcon(button, "arrow", if subtitleLabel then 34 else 40)
 	if not subtitleLabel then
 		return nil
 	end
@@ -409,10 +411,13 @@ local function buildSmall()
 		"Reminder",
 		"",
 		UDim2.fromOffset(SMALL_WIDTH, SMALL_HEIGHT),
-		UDim2.new(0.5, 0, 1, -BOTTOM_GAP),
+		UDim2.new(1, -UiKit.EDGE, 0, SMALL_TOP),
 		"accent"
 	)
-	small.AnchorPoint = Vector2.new(0.5, 1)
+	small.AnchorPoint = Vector2.new(1, 0)
+	Style.onResize(function()
+		small.Position = UDim2.new(1, -UiKit.EDGE, 0, if Style.isPhone() then PHONE_SMALL_TOP else SMALL_TOP)
+	end)
 	small.Visible = false
 	smallNext = face(small, true) :: TextLabel
 	smallShiny = makeShiny(small, SPARKLES, true)

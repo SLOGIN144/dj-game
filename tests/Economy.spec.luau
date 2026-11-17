@@ -229,7 +229,6 @@ return {
 
 	["seats and the dance floor make more room than a banner"] = function()
 		T.truthy(Crowd.gain("frat", "frat_dancefloor") > Crowd.gain("frat", "frat_propA"))
-		T.equal(Crowd.gain("frat", "frat_register"), 0, "a register brings no guests")
 	end,
 
 	["a location is complete once every item is bought"] = function()

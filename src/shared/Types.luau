@@ -70,8 +70,15 @@ export type Location = {
 	sky: string?, -- a look from Config/Skies while the camera is in the location's room
 }
 
--- How rare a star DJ is: it sets which crates they come out of and how often (Config/Crates).
-export type Rarity = "common" | "rare" | "epic" | "legendary"
+-- How rare a star DJ or a guest is. For a star DJ it sets which crates they come out of and how often (Config/Crates;
+-- the crates never list "secret"); for a guest it sets what they earn (Config/GuestRarity).
+export type Rarity = "common" | "rare" | "epic" | "legendary" | "secret"
+
+-- One guest of a club. `floor` is the guest's home floor: its index in Config/Locations (1 = Frat Club), kept for
+-- life, so a guest earns the same on every floor. `role` indexes the rarity's `roles` (0 for a common). `look`
+-- indexes Config/Guests.outfits (1..20): a common's whole look, and the body under a special guest's costume.
+-- `id` is the plot's running number for the guest; it is not saved (ids are given again on load).
+export type Guest = { id: number, floor: number, rarity: Rarity, role: number, look: number }
 
 -- A fictional star DJ the player can book for a guest set (GDD: star DJs). Never a real DJ.
 export type StarDj = {

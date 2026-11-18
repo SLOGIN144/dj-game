@@ -1,0 +1,47 @@
+{
+ "budget": 2000,
+ "costume": [
+  {
+   "attachment": "HatAttachment",
+   "look": [
+    238.0,
+    118.0,
+    40.0,
+    0.0
+   ],
+   "name": "C_HatAttachment_cap"
+  },
+  {
+   "attachment": "HatAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_HatAttachment_stripeGlow"
+  }
+ ],
+ "drawnTris": 732,
+ "orbits": [
+  {
+   "bob": 0.15,
+   "count": 3,
+   "height": 3.2,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_notesGlow",
+   "radius": 2.2,
+   "speed": 1.2,
+   "spin": 2.0,
+   "tilt": 0.0
+  }
+ ],
+ "rarity": "rare",
+ "role": "skater",
+ "scale": 1.0
+}

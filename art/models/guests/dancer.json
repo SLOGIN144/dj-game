@@ -1,0 +1,57 @@
+{
+ "budget": 2000,
+ "costume": [
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    196.0,
+    202.0,
+    218.0,
+    0.8
+   ],
+   "name": "C_BodyFrontAttachment_vest"
+  },
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_sequinsGlow"
+  },
+  {
+   "attachment": "NeckAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_NeckAttachment_collarGlow"
+  }
+ ],
+ "drawnTris": 596,
+ "orbits": [
+  {
+   "bob": 0.15,
+   "count": 3,
+   "height": 3.2,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_notesGlow",
+   "radius": 2.2,
+   "speed": 1.2,
+   "spin": 2.0,
+   "tilt": 0.0
+  }
+ ],
+ "rarity": "rare",
+ "role": "dancer",
+ "scale": 1.0
+}

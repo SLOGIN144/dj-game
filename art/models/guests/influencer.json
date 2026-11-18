@@ -1,0 +1,47 @@
+{
+ "budget": 2000,
+ "costume": [
+  {
+   "attachment": "FaceFrontAttachment",
+   "look": [
+    26.0,
+    26.0,
+    36.0,
+    0.0
+   ],
+   "name": "C_FaceFrontAttachment_frames"
+  },
+  {
+   "attachment": "FaceFrontAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_FaceFrontAttachment_lensesGlow"
+  }
+ ],
+ "drawnTris": 1032,
+ "orbits": [
+  {
+   "bob": 0.15,
+   "count": 3,
+   "height": 3.2,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_notesGlow",
+   "radius": 2.2,
+   "speed": 1.2,
+   "spin": 2.0,
+   "tilt": 0.0
+  }
+ ],
+ "rarity": "rare",
+ "role": "influencer",
+ "scale": 1.0
+}

@@ -117,8 +117,10 @@ def body_parts(which=None):
     return [name for name in PROXY[which or WHICH]["parts"] if name not in NOT_BODY]
 
 
+GLOW = 3.0  # emission strength of glowing parts in the renders: Roblox's Neon brightens the dark glow colours, a plain render does not
+
 # The stage body's colours (a plain Roblox-ish avatar, so a costume's colours stand out against it).
-SKIN, SHIRT, JEANS, SHOES = rgb(232, 186, 146), rgb(168, 174, 190), rgb(64, 72, 104), rgb(40, 40, 52)
+SKIN, SHIRT, JEANS, SHOES = rgb(232, 186, 146), rgb(112, 118, 134), rgb(64, 72, 104), rgb(40, 40, 52)
 BODY_COLOURS = {
     "Head": SKIN, "LeftHand": SKIN, "RightHand": SKIN, "LeftLowerArm": SKIN, "RightLowerArm": SKIN,
     "UpperTorso": SHIRT, "LowerTorso": JEANS, "LeftUpperArm": SHIRT, "RightUpperArm": SHIRT,
@@ -538,7 +540,7 @@ def socket(name):
     return tuple(PROXY[WHICH]["attachments"][name]["cf"][:3])
 
 
-def note_mesh(colour, glow=1.0, grow=1.6):
+def note_mesh(colour, glow=GLOW, grow=1.6):
     """A music note about 1 stud tall (0.6 x `grow`), centred on the origin, facing -Y: the rare and epic orbit mesh.
     A note of 0.6 studs is 2 pixels in the 64 px silhouette; at 1 stud the ring reads."""
     head = kit.balls("tmp_note_head", [((0.15 * grow, 0.1 * grow, 0.11 * grow), (-0.08 * grow, 0, -0.2 * grow))], colour, subdivisions=1, glow=glow)

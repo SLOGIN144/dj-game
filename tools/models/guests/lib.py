@@ -12,6 +12,8 @@ import math
 import os
 import sys
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.append(os.path.join(REPO, "tools", "models"))
@@ -64,17 +66,33 @@ ATTACHMENTS = {
     "RightFootAttachment": "RightFoot",
 }
 
-# Poses for the fit check: joint -> (axis in Roblox numbers, degrees). Each is tried with both signs, because
-# which way is "up" depends on the joint's axes (the check measures, it does not guess).
+# Poses for the fit check: joint -> (axis in Roblox numbers, degrees). A rotation of + degrees about an axis is
+# counter-clockwise seen from the +axis side (Roblox is right-handed), and the left arm is at -x. Worked out from
+# the measured rest pose, not guessed:
+#   arms_out_up   left -150 about +Z lifts the left arm out sideways and overhead (+150 would swing it up across the
+#                 chest, which no arm can do); the right arm is the mirror, +150
+#   arms_forward  +90 about +X swings a hanging limb forward (-Z)
+#   elbows        +100 about +X folds the forearm forward (the other sign would bend an elbow backwards)
+#   sit           hips +90 about +X put the thighs forward, knees -90 fold the lower legs back
+#   bend, turn_head  are as plausible both ways, so BOTH_WAYS poses are tried with both signs
 POSES = {
-    "arms_out_up": {"LeftShoulder": ((0, 0, 1), 150), "RightShoulder": ((0, 0, 1), -150)},
+    "arms_out_up": {"LeftShoulder": ((0, 0, 1), -150), "RightShoulder": ((0, 0, 1), 150)},
     "arms_forward": {"LeftShoulder": ((1, 0, 0), 90), "RightShoulder": ((1, 0, 0), 90)},
     "elbows": {"LeftElbow": ((1, 0, 0), 100), "RightElbow": ((1, 0, 0), 100)},
     "sit": {"LeftHip": ((1, 0, 0), 90), "RightHip": ((1, 0, 0), 90), "LeftKnee": ((1, 0, 0), -90), "RightKnee": ((1, 0, 0), -90)},
     "bend": {"Waist": ((1, 0, 0), 30)},
     "turn_head": {"Neck": ((0, 1, 0), 60)},
 }
+BOTH_WAYS = ("bend", "turn_head")
+
+
+def signs(name):
+    """The signs a pose is tried with: both for a movement that is as plausible either way, else only as written."""
+    return (1, -1) if name in BOTH_WAYS else (1,)
+
+
 FIT_SLACK = 0.25  # studs a piece may sink further into another body part than it does at rest. GUESS: calibrate on the first look
+FIT_AREA = 0.8  # square studs of surface that may be SKIN_DEEP further inside than at rest. GUESS, calibrated on the promoter and a coat panel
 # HumanoidRootPart is an invisible 2x2x1 box over the torso that never moves in a pose: it is not a body part to
 # collide with, and it must not be drawn in the renders.
 NOT_BODY = ("HumanoidRootPart",)
@@ -99,15 +117,50 @@ def body_parts(which=None):
     return [name for name in PROXY[which or WHICH]["parts"] if name not in NOT_BODY]
 
 
+# The stage body's colours (a plain Roblox-ish avatar, so a costume's colours stand out against it).
+SKIN, SHIRT, JEANS, SHOES = rgb(232, 186, 146), rgb(168, 174, 190), rgb(64, 72, 104), rgb(40, 40, 52)
+BODY_COLOURS = {
+    "Head": SKIN, "LeftHand": SKIN, "RightHand": SKIN, "LeftLowerArm": SKIN, "RightLowerArm": SKIN,
+    "UpperTorso": SHIRT, "LowerTorso": JEANS, "LeftUpperArm": SHIRT, "RightUpperArm": SHIRT,
+    "LeftUpperLeg": JEANS, "RightUpperLeg": JEANS, "LeftLowerLeg": JEANS, "RightLowerLeg": JEANS,
+    "LeftFoot": SHOES, "RightFoot": SHOES,
+}  # fmt: skip
+
+
 def proxy(which="default", dx=0.0, prefix="StageProxy"):
-    """The R15 body as grey boxes (Stage objects: never checked or exported), at x offset dx. Returns part -> object."""
+    """The R15 body as coloured boxes with a face (Stage objects: never checked or exported), at x offset dx.
+    Returns part -> the list of objects that move with that part."""
     out = {}
+    # The measured boxes of a limb overlap at its joints (they are bounding boxes); drawn like that they show a dark
+    # band where two bevelled boxes cut into each other. For the picture only, each lower part starts where the part
+    # above it ends. The fit check uses the measured boxes.
+    spans = {name: [p["pos"][1] - p["size"][1] / 2, p["pos"][1] + p["size"][1] / 2] for name, p in PROXY[which]["parts"].items()}
+    for side in ("Left", "Right"):
+        for chain in (("UpperArm", "LowerArm", "Hand"), ("UpperLeg", "LowerLeg", "Foot")):
+            for above, below in zip(chain, chain[1:]):
+                spans[side + below][1] = min(spans[side + below][1], spans[side + above][0])
     for name in body_parts(which):
         p = PROXY[which]["parts"][name]
-        at = (p["pos"][0] + dx, p["pos"][1], p["pos"][2])
-        ob = kit.boxes(f"{prefix}_{name}", [(Space.dims(p["size"]), S.at(at))], rgb(140, 140, 156), bevel=0)
+        low, high = spans[name]
+        at = (p["pos"][0] + dx, (low + high) / 2, p["pos"][2])
+        size = (p["size"][0], high - low, p["size"][2])
+        ob = kit.boxes(f"{prefix}_{name}", [(Space.dims(size), S.at(at))], BODY_COLOURS.get(name, SHIRT), bevel=0.06)
         ob["part"] = name
-        out[name] = ob
+        out[name] = [ob]
+    # A face, so the front is clear: two eyes and a mouth on the head's front (-z).
+    hx, hy, hz = PROXY[which]["parts"]["Head"]["pos"]
+    sx, sy, sz = PROXY[which]["parts"]["Head"]["size"]
+    face = kit.boxes(
+        f"{prefix}_Head_face",
+        [
+            (Space.dims((sx * 0.1, sy * 0.14, 0.04)), S.at((hx + dx - sx * 0.2, hy + sy * 0.1, hz - sz / 2))),
+            (Space.dims((sx * 0.1, sy * 0.14, 0.04)), S.at((hx + dx + sx * 0.2, hy + sy * 0.1, hz - sz / 2))),
+            (Space.dims((sx * 0.34, sy * 0.06, 0.04)), S.at((hx + dx, hy - sy * 0.22, hz - sz / 2))),
+        ],
+        rgb(30, 30, 42),
+        bevel=0,
+    )
+    out["Head"].append(face)
     return out
 
 
@@ -179,27 +232,79 @@ def pose_of(pose, sign):
     return of
 
 
-def _depth(piece, piece_matrix, part, part_matrix):
-    """How far two things sit inside each other, in studs (0 when they don't): the deepest vertex of the piece inside
-    the body part's box, or the deepest of 27 points of the box (corners, edge and face middles, centre) inside the
-    piece. The R15 parts are boxes in the proxy."""
+def _lattice(n):
+    """Barycentric weights (a, b, c), a + b + c = 1, in steps of 1/n: the points a triangle is sampled at."""
+    return np.array([(i / n, j / n, (n - i - j) / n) for i in range(n + 1) for j in range(n + 1 - i)])
+
+
+SAMPLE_STEP = 0.25  # studs between the sample points on a piece's surface (a big flat piece has no vertices in its middle)
+_LATTICES = {}
+
+
+class Solid:
+    """A piece prepared for the fit check: points all over its surface (a lattice on every triangle, because a coat
+    panel can be pushed through by a thigh far from its corners), each with the area it stands for, and its surface
+    as a BVH tree, all in the piece's own frame (the poses only move it rigidly, so they are built once)."""
+
+    def __init__(self, piece):
+        mesh = piece.data
+        mesh.calc_loop_triangles()
+        coords = np.array([[v.co.x, v.co.y, v.co.z] for v in mesh.vertices])
+        samples, weights = [], []
+        for tri in mesh.loop_triangles:
+            corners = coords[list(tri.vertices)]
+            longest = max(np.linalg.norm(corners[i] - corners[(i + 1) % 3]) for i in range(3))
+            n = int(min(12, max(1, math.ceil(longest / SAMPLE_STEP))))
+            lattice = _LATTICES.setdefault(n, _lattice(n))
+            samples.append(lattice @ corners)
+            weights.append(np.full(len(lattice), tri.area / len(lattice)))
+        points = np.concatenate(samples)
+        self.points = np.concatenate([points, np.ones((len(points), 1))], axis=1)
+        self.weights = np.concatenate(weights)
+        self.tree = BVHTree.FromPolygons([v.co.copy() for v in mesh.vertices], [tuple(p.vertices) for p in mesh.polygons])
+
+    def inside(self, point):
+        """True when `point` (in the piece's frame) is inside the closed mesh: rays along three axes each cross the
+        surface a number of times, and at least two of them an odd number. (The sign of the nearest face's normal,
+        the obvious test, is wrong near edges and for thin pieces such as a flat tie.)"""
+        votes = 0
+        for direction in (Vector((0, 0, 1)), Vector((1, 0, 0)), Vector((0, 1, 0))):
+            origin, crossings = point.copy(), 0
+            while crossings < 64:
+                hit, _, _, _ = self.tree.ray_cast(origin, direction)
+                if hit is None:
+                    break
+                crossings += 1
+                origin = hit + direction * 1e-4
+            votes += crossings % 2
+        return votes >= 2
+
+
+SKIN_DEEP = 0.12  # studs: a patch of a piece must be at least this far inside a body part to count as cutting into it
+
+
+def _depth(solid, piece_matrix, part, part_matrix):
+    """How a piece sits inside a body part: (the deepest point in studs, the area in square studs of the piece's surface
+    that is SKIN_DEEP or more inside). The deepest point is the deepest sample of the piece's surface inside the
+    part's box, or the deepest of 27 points of the box (corners, edge and face middles, centre) inside the piece. The
+    R15 parts are boxes in the proxy."""
     box = PROXY[WHICH]["parts"][part]
-    centre = Vector(S.at(box["pos"]))
-    half = Vector(Space.dims(box["size"])) / 2
-    back = part_matrix.inverted()
-    deepest = 0.0
-    for vertex in piece.data.vertices:
-        local = back @ (piece_matrix @ vertex.co) - centre
-        deepest = max(deepest, min(half.x - abs(local.x), half.y - abs(local.y), half.z - abs(local.z)))
-    tree = BVHTree.FromPolygons([piece_matrix @ v.co for v in piece.data.vertices], [tuple(p.vertices) for p in piece.data.polygons])
+    centre = np.array(S.at(box["pos"]))
+    half = np.array(Space.dims(box["size"])) / 2
+    to_part = np.array(part_matrix.inverted() @ piece_matrix)  # the piece's frame -> the body part's frame
+    local = (solid.points @ to_part.T)[:, :3] - centre
+    inside = np.min(half - np.abs(local), axis=1)
+    deepest = max(float(np.max(inside)), 0.0)
+    area = float(np.sum(solid.weights[inside >= SKIN_DEEP]))
+    to_piece = piece_matrix.inverted() @ part_matrix  # the body part's frame -> the piece's frame
     for ix in (-1, 0, 1):
         for iy in (-1, 0, 1):
             for iz in (-1, 0, 1):
-                point = part_matrix @ (centre + Vector((half.x * ix, half.y * iy, half.z * iz)))
-                found, normal, _, distance = tree.find_nearest(point)
-                if found is not None and (point - found).dot(normal) < 0:
+                point = to_piece @ Vector(centre + half * np.array((ix, iy, iz)))
+                if solid.inside(point):
+                    _, _, _, distance = solid.tree.find_nearest(point)
                     deepest = max(deepest, distance)
-    return deepest
+    return deepest, area
 
 
 def _socket_shift(attachment, which):
@@ -212,28 +317,35 @@ def _socket_shift(attachment, which):
 
 def fit_check():
     """Poses every piece (it moves with the body part of its socket) on EVERY measured body (the default R15 and
-    the 20 guest looks) and measures how deep it sinks into the OTHER body parts, which are the R15 boxes of the
-    proxy. Sinking more than at rest, by FIT_SLACK, is a fail: the piece would cut into an arm or a leg when the
-    guest dances or sits (the sit pose is what catches coat panels and skirts on the thighs)."""
+    the 20 guest looks) and measures how it sits inside the OTHER body parts, which are the R15 boxes of the proxy.
+    It fails when the piece sinks further than at rest by more than FIT_SLACK studs AND has more than FIT_AREA
+    square studs of surface that much deeper inside: the guest would cut into an arm or a leg when it dances or
+    sits (the sit pose is what catches coat panels and skirts on the thighs). A deep corner alone passes: the body's
+    own boxes overlap the same way (the proxy's upper arm sinks 0.4 studs into its head box with the arms up).
+    One line per piece, part and pose: the worst body."""
     global WHICH
-    fails = []
+    worst = {}
     kept = WHICH
+    solids = {piece.name: Solid(piece) for piece in pieces()}
     for which in variants():
         WHICH = which
         rest = pose_of({}, 1)
         for piece in pieces():
+            solid = solids[piece.name]
             own = ATTACHMENTS[piece["attachment"]]
             shift = _socket_shift(piece["attachment"], which)
-            base = {part: _depth(piece, rest(own) @ shift, part, rest(part)) for part in body_parts() if part != own}
+            base = {part: _depth(solid, rest(own) @ shift, part, rest(part)) for part in body_parts() if part != own}
             for name, pose in POSES.items():
-                for sign in (1, -1):
+                for sign in signs(name):
                     of = pose_of(pose, sign)
-                    for part, was in base.items():
-                        now = _depth(piece, of(own) @ shift, part, of(part))
-                        if now > was + FIT_SLACK:
-                            fails.append(f"{piece.name} on {which} sinks {now:.2f} studs into {part} in pose {name} ({'+' if sign > 0 else '-'}), {was:.2f} at rest")
+                    for part, (was, was_area) in base.items():
+                        now, now_area = _depth(solid, of(own) @ shift, part, of(part))
+                        if now > was + FIT_SLACK and now_area - was_area > FIT_AREA:
+                            key = (piece.name, part, name + ("" if len(signs(name)) == 1 else ("+" if sign > 0 else "-")))
+                            if key not in worst or now_area - was_area > worst[key][1]:
+                                worst[key] = (now, now_area - was_area, was, which)
     WHICH = kept
-    return fails
+    return [f"{k[0]} sinks {v[0]:.2f} studs ({v[1]:.2f} sq studs) into {k[1]} in pose {k[2]} ({v[2]:.2f} at rest, worst on {v[3]})" for k, v in sorted(worst.items())]
 
 
 def check_look(rarity):
@@ -294,34 +406,46 @@ def remove_orbits(copies):
 def _lit_stage(rarity):
     kit.stage(figure_at=None)
     colour = TIERS[rarity]["colour"]
-    kit.light((6, -9, 9), rgb(255, 214, 180), 700, size=6)
-    kit.light((-8, -3, 7), rgb(*colour), 500, size=6)
-    kit.light((0, 8, 6), rgb(170, 150, 255), 300, size=6)
+    kit.light((6, -9, 9), rgb(255, 224, 196), 2600, size=6)
+    kit.light((-8, -3, 7), rgb(*colour), 1700, size=6)
+    kit.light((0, 8, 6), rgb(190, 170, 255), 1100, size=6)
+    kit.light((0, -12, 3), rgb(255, 255, 255), 500, size=8)  # a soft fill from the camera's side
+    bpy.context.scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.13, 1)
 
 
 def _shoot(name, eye, target, lens=45, size=(640, 800), samples=32):
     kit.render(os.path.join(REVIEW, name + ".png"), eye, target, lens=lens, size=size, samples=samples)
 
 
-def sheet(role, rarity, bodies):
-    """Front, three-quarter, back and side views with the orbits in place, a close-up of the head, and the poses."""
+def sheet(role, rarity, bodies, quick=False):
+    """Front, three-quarter, back and side views with the orbits in place, a close-up of the head, and the poses.
+    `quick` makes only the front and three-quarter views, for design iterations."""
     copies = place_orbits()
     _lit_stage(rarity)
     aim = (0, 0, 3.2)
-    r = 15
-    for view, eye in (("front", (0, -r, 3.4)), ("q3", (r * 0.7, -r * 0.7, 4.2)), ("back", (0, r, 3.4)), ("side", (r, 0, 3.4))):
+    r = 12
+    views = (("front", (0, -r, 3.4)), ("q3", (r * 0.7, -r * 0.7, 4.2)), ("back", (0, r, 3.4)), ("side", (r, 0, 3.4)))
+    for view, eye in views[:2] if quick else views:
         _shoot(f"{role}_{view}", eye, aim)
+    if quick:
+        remove_orbits(copies)
+        return
     _shoot(f"{role}_head", (0, -5, 5.6), (0, 0, 5.2), lens=50, size=(640, 640))
-    # Poses: the proxy and every piece move together.
+    # Poses: the proxy and every piece move together. Sitting and bending are also shot from the side (the thighs
+    # and the back come towards the camera in the front view and hide what the pieces do).
     for name in ("arms_out_up", "sit", "bend"):
-        for sign in (1, -1):
+        for sign in signs(name):
             of = pose_of(POSES[name], sign)
-            for part, body in bodies.items():
-                body.matrix_world = of(part)
+            for part, objects in bodies.items():
+                for body in objects:
+                    body.matrix_world = of(part)
             for piece in pieces():
                 piece.matrix_world = of(ATTACHMENTS[piece["attachment"]])
-            _shoot(f"{role}_pose_{name}_{'p' if sign > 0 else 'm'}", (0, -r, 3.4), aim, size=(480, 600), samples=24)
-            for ob in list(bodies.values()) + pieces():
+            tag = f"{role}_pose_{name}" + ("" if len(signs(name)) == 1 else ("_p" if sign > 0 else "_m"))
+            _shoot(tag, (0, -r, 3.4), aim, size=(480, 600), samples=24)
+            if name != "arms_out_up":
+                _shoot(tag + "_side", (-r, 0, 3.4), aim, size=(480, 600), samples=24)
+            for ob in [b for objects in bodies.values() for b in objects] + pieces():
                 ob.matrix_world = Matrix.Identity(4)
     remove_orbits(copies)
 
@@ -337,7 +461,7 @@ def silhouette(role):
     scene.render.resolution_x, scene.render.resolution_y = 640, 800
     camera = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     camera.data.lens = 45
-    camera.location = (0, -15, 3.4)
+    camera.location = (0, -12, 3.4)
     camera.rotation_euler = (Vector((0, 0, 3.2)) - Vector(camera.location)).to_track_quat("-Z", "Y").to_euler()
     scene.collection.objects.link(camera)
     scene.camera = camera
@@ -362,7 +486,7 @@ def lineup(role, rarity, bodies):
     it scales the costume and the proxy it is given (the one `proxy()` made for the build). The orbit meshes are NOT
     scaled here: `place_orbits(scale)` scales their copies, and scaling both made them 4.8x at 2.2x."""
     scale = TIERS[rarity]["scale"]
-    for ob in pieces() + list(bodies.values()):
+    for ob in pieces() + [b for objects in bodies.values() for b in objects]:
         ob.data.transform(Matrix.Scale(scale, 4))
         ob.data.update()
     proxy("default", dx=-6.0, prefix="StageCommon")
@@ -414,11 +538,12 @@ def socket(name):
     return tuple(PROXY[WHICH]["attachments"][name]["cf"][:3])
 
 
-def note_mesh(colour, glow=1.0):
-    """A music note about 0.6 studs tall, centred on the origin, facing -Y: the rare and epic orbit mesh."""
-    head = kit.balls("tmp_note_head", [((0.15, 0.1, 0.11), (-0.08, 0, -0.2))], colour, subdivisions=1, glow=glow)
-    stem = kit.boxes("tmp_note_stem", [((0.05, 0.05, 0.52), (0.03, 0, 0.06))], colour, bevel=0, glow=glow)
-    flag = kit.boxes("tmp_note_flag", [((0.2, 0.05, 0.08), (0.13, 0, 0.3))], colour, bevel=0, glow=glow)
+def note_mesh(colour, glow=1.0, grow=1.6):
+    """A music note about 1 stud tall (0.6 x `grow`), centred on the origin, facing -Y: the rare and epic orbit mesh.
+    A note of 0.6 studs is 2 pixels in the 64 px silhouette; at 1 stud the ring reads."""
+    head = kit.balls("tmp_note_head", [((0.15 * grow, 0.1 * grow, 0.11 * grow), (-0.08 * grow, 0, -0.2 * grow))], colour, subdivisions=1, glow=glow)
+    stem = kit.boxes("tmp_note_stem", [((0.05 * grow, 0.05 * grow, 0.52 * grow), (0.03 * grow, 0, 0.06 * grow))], colour, bevel=0, glow=glow)
+    flag = kit.boxes("tmp_note_flag", [((0.2 * grow, 0.05 * grow, 0.08 * grow), (0.13 * grow, 0, 0.3 * grow))], colour, bevel=0, glow=glow)
     return kit.join("tmp_note", [head, stem, flag])
 
 

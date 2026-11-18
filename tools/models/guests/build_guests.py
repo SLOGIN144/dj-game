@@ -1,6 +1,7 @@
 """Builds the guest looks: checks each one, renders its review sheet, writes its GLB and manifest, and rewrites the installer.
 
-blender -b --factory-startup --python tools/models/guests/build_guests.py -- [promoter dancer ...] [--no-render]
+blender -b --factory-startup --python tools/models/guests/build_guests.py -- [promoter dancer ...] [--no-render] [--quick]
+--quick: only the front and three-quarter views and the silhouette (for design iterations).
 Without names it builds every look that exists. A look that fails its gate writes nothing.
 """
 import importlib
@@ -31,6 +32,7 @@ def builders():
 def main():
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     render = "--no-render" not in args
+    quick = "--quick" in args
     roles = [a for a in args if not a.startswith("--")]
     lib.load_proxy()
     made = builders()
@@ -41,9 +43,11 @@ def main():
         bodies = lib.proxy()
         made[role](lib, rarity)
         fails, drawn = lib.check_look(rarity)
-        print(f"== {role} ({rarity}): draws {drawn} of {lib.TIERS[rarity]['budget']} tris {'ok' if not fails else fails}")
+        print(f"== {role} ({rarity}): draws {drawn} of {lib.TIERS[rarity]['budget']} tris {'ok' if not fails else 'FAILS:'}")
+        for fail in fails:
+            print("   " + fail)
         if render:
-            lib.sheet(role, rarity, bodies)
+            lib.sheet(role, rarity, bodies, quick=quick)
             lib.silhouette(role)
         if fails:
             failed[role] = fails
@@ -52,7 +56,7 @@ def main():
         if render:
             lib.lineup(role, rarity, bodies)
     lib.write_installer()
-    print(f"FAILED: {failed}" if failed else "ALL PASSED")
+    print(f"FAILED: {', '.join(failed)}" if failed else "ALL PASSED")
 
 
 main()

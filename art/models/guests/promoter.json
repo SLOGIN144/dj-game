@@ -1,0 +1,97 @@
+{
+ "budget": 2000,
+ "costume": [
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    34.0,
+    44.0,
+    104.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_blazer"
+  },
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    76.0,
+    98.0,
+    196.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_lapels"
+  },
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    238.0,
+    238.0,
+    248.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_shirt"
+  },
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    80.0,
+    160.0,
+    255.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_tie"
+  },
+  {
+   "attachment": "LeftShoulderAttachment",
+   "look": [
+    34.0,
+    44.0,
+    104.0,
+    0.0
+   ],
+   "name": "C_LeftShoulderAttachment_sleeveL"
+  },
+  {
+   "attachment": "RightShoulderAttachment",
+   "look": [
+    34.0,
+    44.0,
+    104.0,
+    0.0
+   ],
+   "name": "C_RightShoulderAttachment_sleeveR"
+  },
+  {
+   "attachment": "BodyFrontAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_BodyFrontAttachment_pocketGlow"
+  }
+ ],
+ "drawnTris": 612,
+ "orbits": [
+  {
+   "bob": 0.15,
+   "count": 3,
+   "height": 3.2,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_notesGlow",
+   "radius": 2.2,
+   "speed": 1.2,
+   "spin": 2.0,
+   "tilt": 0.0
+  }
+ ],
+ "rarity": "rare",
+ "role": "promoter",
+ "scale": 1.0
+}

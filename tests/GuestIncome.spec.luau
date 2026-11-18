@@ -85,7 +85,8 @@ return {
 		for _, one in sorted do
 			table.insert(order, one.id)
 		end
-		-- Floor 1 commons earn 0.3 (numbers 2 and 3), the floor 1 rare 0.6, the floor 2 common 0.9, the floor 3 common 1.9.
+		-- Weakest first: the floor 1 commons (numbers 2 and 3, tied), the floor 1 rare (twice a common), then the floor 2
+		-- common, then the floor 3 common. The order holds for any Balance.Guests.guestShare.
 		T.equal(table.concat(order, ","), "2,3,1,5,4")
 		T.equal(list[1].id, 4, "the original list is untouched")
 		T.equal(#sorted, 5)

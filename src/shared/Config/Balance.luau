@@ -51,7 +51,7 @@ Balance.Music = {
 }
 
 Balance.Start = {
-	cash = 100, -- enough for the first paid button right away (Economy.spec checks it)
+	cash = 150, -- enough for the first paid button right away, which costs 120 (Economy.spec checks it)
 	locationId = "frat",
 	tracks = { "until_sunrise", "london_loves" }, -- the tracks a new player owns
 }
@@ -59,8 +59,14 @@ Balance.Start = {
 -- Pacing per floor (proposed 2026-11-07: about 7.5 hours of active play to the top of floor 10). Buying a location's items in order takes its income from startIncome to
 -- startIncome × incomeGrowth, and saving for all of them takes about `minutes` of active play.
 -- Only the first location sets startIncome; later ones start from the previous one's end.
+-- Tuned with tests/PacingSim (2026-11-18; a typical player: 2 stars a set; 8 players, the same table with 48): minutes per
+-- floor against the targets below: frat +10%, garage +12%, laundromat +6%, house 0%, gym -6%, warehouse -7%, roller
+-- -9%, arcade -10%, neon -9%, karaoke -10% (whole climb 409 minutes against 440). Unluckiest 10% (200 players): first
+-- epic after 14 minutes, first legendary after 59. Longest gap with nothing to do: 79 s (target 120; at the first
+-- numbers it was 128 s, so Wishes.minSeconds/maxSeconds went from 70-130 to 40-80, Filip's call on 2026-11-18). Changed
+-- from the first numbers: activeFactor 2.2 -> 4.1, guestShare 0.3 -> 0.25, timeGrowth 1.08 (kept), Start.cash 100 -> 150.
 Balance.Pricing = {
-	activeFactor = 2.2, -- active play (DJ sets, the door, events) earns this much more than idling; first number for the playtest
+	activeFactor = 4.1, -- active play (DJ sets, the door, events) earns this much more than idling; tuned with PacingSim
 	timeGrowth = 1.08, -- each button takes this much longer to save for than the one before (was 1.15)
 	carryOver = 1.0, -- a location's free first item earns this share of the previous location's end income
 	locations = {
@@ -212,7 +218,7 @@ Balance.Guests = {
 	sodaSeconds = 40, -- how long a guest holds the soda they were served
 	-- Guests who stay (docs/superpowers/specs/2026-11-17-guests-who-stay-design.md). First numbers; tests/PacingSim
 	-- tunes guestShare together with Pricing.activeFactor and timeGrowth (the result is written above Balance.Pricing).
-	guestShare = 0.3, -- a full room of a floor's commons earns this share of the finished floor's item income
+	guestShare = 0.25, -- a full room of a floor's commons earns this share of the finished floor's item income
 	rarityOn = true, -- false: every guest is common (the stranger test's control group)
 	arriveSecondsFull = 15, -- a guest joins the line this often while the club is full (Door.arriveSeconds when not)
 	firstRareArrival = 2, -- the arrival of a new save that is always at least rare
@@ -239,8 +245,8 @@ Balance.Crates = {
 
 -- Guest wishes (Config/Wishes, Services/Wishes): one at a time, while the owner is in their club.
 Balance.Wishes = {
-	minSeconds = 70, -- seconds in the club between a granted or lapsed wish and the next
-	maxSeconds = 130,
+	minSeconds = 40, -- seconds in the club between a granted or lapsed wish and the next (was 70-130; PacingSim:
+	maxSeconds = 80, -- with 70-130 a player could wait 128 s with nothing to do, now at most 79 s)
 	waitSeconds = 75, -- how long a wish stays up
 	tipSeconds = 45, -- the tip, in seconds of the plot's base income
 	minTip = 5,

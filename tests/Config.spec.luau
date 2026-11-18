@@ -7,8 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Balance = require(Shared.Config.Balance)
 local Blockouts = require(Shared.Config.Blockouts)
+local Crates = require(Shared.Config.Crates)
 local Floors = require(Shared.Config.Blockouts.Floors)
 local Goals = require(Shared.Config.Goals)
+local GuestRarity = require(Shared.Config.GuestRarity)
 local Guests = require(Shared.Config.Guests)
 local Items = require(Shared.Config.Items)
 local Locations = require(Shared.Config.Locations)
@@ -44,6 +46,66 @@ return {
 			T.truthy(#location.events > 0, "at least one event")
 			T.truthy(location.sky == nil or Skies[location.sky] ~= nil, "a real look for " .. id)
 		end
+	end,
+
+	["the guest rarities are one table: odds that add up, in order, with roles, names and sizes"] = function()
+		local total, lastFloor = 0, 1
+		local seenRoles: { [string]: boolean } = {}
+		for position, tier in GuestRarity.tiers do
+			total += tier.chance
+			T.equal(GuestRarity.byId[tier.id], tier, tier.id)
+			T.equal(GuestRarity.index[tier.id], position, tier.id)
+			T.truthy(tier.chance > 0 and tier.earns >= 1 and tier.scale >= 1 and tier.patience > 0, tier.id)
+			T.truthy(tier.firstFloor >= lastFloor and tier.firstFloor <= #Locations, "unlock order of " .. tier.id)
+			lastFloor = tier.firstFloor
+			T.equal(#tier.roles > 0, position > 1, "only a common has no roles: " .. tier.id)
+			for _, role in tier.roles do
+				T.truthy(not seenRoles[role], "role used twice: " .. role)
+				seenRoles[role] = true
+				T.truthy(GuestRarity.roleNames[role] ~= nil, "a shown name for " .. role)
+			end
+		end
+		T.near(total, 100, 1e-9, "the odds add up to 100")
+		T.equal(GuestRarity.tiers[1].firstFloor, 1, "a common can always come")
+		T.truthy(GuestRarity.tiers[1].earns == 1, "a common is the unit")
+		T.truthy(GuestRarity.byId.rare.patience > GuestRarity.byId.common.patience, "special guests wait longer")
+	end,
+
+	["every rarity has a colour of its own, and the earnings and sizes only grow"] = function()
+		local seen: { [string]: boolean } = {}
+		for position, tier in GuestRarity.tiers do
+			local key = tostring(tier.colour)
+			T.truthy(not seen[key], "colour used twice: " .. tier.id)
+			seen[key] = true
+			if position > 1 then
+				T.truthy(tier.earns > GuestRarity.tiers[position - 1].earns, "earns " .. tier.id)
+				T.truthy(tier.scale >= GuestRarity.tiers[position - 1].scale, "scale " .. tier.id)
+			end
+		end
+	end,
+
+	["the crates' odds only name rarities, and may leave out secret"] = function()
+		for _, crate in Crates do
+			for rarity in crate.odds do
+				T.truthy(GuestRarity.byId[rarity] ~= nil, crate.id .. " names " .. rarity)
+			end
+			T.equal(crate.odds.secret, nil, crate.id .. " has no secret DJs")
+		end
+	end,
+
+	["the guest numbers of Balance are in range"] = function()
+		local G = Balance.Guests
+		T.truthy(G.guestShare > 0 and G.guestShare <= 1, "guestShare")
+		T.truthy(G.arriveSecondsFull >= Balance.Door.arriveSeconds, "full clubs get guests more slowly")
+		T.truthy(G.firstRareArrival >= 1, "firstRareArrival")
+		T.equal(#G.luckByStars, #Balance.Set.hype, "a luck for every star count")
+		for index, luck in G.luckByStars do
+			T.truthy(luck >= 1 and (index == 1 or luck > G.luckByStars[index - 1]), "luck grows with stars")
+		end
+		T.truthy(Balance.Pricing.timeGrowth >= 1 and Balance.Pricing.timeGrowth <= 1.15, "timeGrowth")
+		T.truthy(Balance.Away.share > 0 and Balance.Away.share < 1 and Balance.Away.vipLineMax >= 1, "Away")
+		T.truthy(Balance.Away.maxSeconds > Balance.Away.rollSeconds, "at least one roll fits in the longest absence")
+		T.truthy(Balance.Away.minSeconds >= 0 and Balance.Away.minSeconds < Balance.Away.rollSeconds, "minSeconds")
 	end,
 
 	["item ids are unique and carry their location's prefix"] = function()

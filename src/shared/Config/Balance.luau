@@ -51,7 +51,7 @@ Balance.Music = {
 }
 
 Balance.Start = {
-	cash = 50, -- enough for the first paid button right away
+	cash = 100, -- enough for the first paid button right away (Economy.spec checks it)
 	locationId = "frat",
 	tracks = { "until_sunrise", "london_loves" }, -- the tracks a new player owns
 }
@@ -61,7 +61,7 @@ Balance.Start = {
 -- Only the first location sets startIncome; later ones start from the previous one's end.
 Balance.Pricing = {
 	activeFactor = 2.2, -- active play (DJ sets, the door, events) earns this much more than idling; first number for the playtest
-	timeGrowth = 1.15, -- each button takes this much longer to save for than the one before
+	timeGrowth = 1.08, -- each button takes this much longer to save for than the one before (was 1.15)
 	carryOver = 1.0, -- a location's free first item earns this share of the previous location's end income
 	locations = {
 		frat = { minutes = 5, startIncome = 1, incomeGrowth = 10 },
@@ -210,6 +210,22 @@ Balance.Guests = {
 	sitSeconds = 25,
 	seatWidth = 4.2, -- studs between two seated guests: the widest look with its arms out is 4 (WidthScale 1)
 	sodaSeconds = 40, -- how long a guest holds the soda they were served
+	-- Guests who stay (docs/superpowers/specs/2026-11-17-guests-who-stay-design.md). First numbers; tests/PacingSim
+	-- tunes guestShare together with Pricing.activeFactor and timeGrowth (the result is written above Balance.Pricing).
+	guestShare = 0.3, -- a full room of a floor's commons earns this share of the finished floor's item income
+	rarityOn = true, -- false: every guest is common (the stranger test's control group)
+	arriveSecondsFull = 15, -- a guest joins the line this often while the club is full (Door.arriveSeconds when not)
+	firstRareArrival = 2, -- the arrival of a new save that is always at least rare
+	luckByStars = { 1.25, 1.5, 2.5 }, -- the luck while a set's hype lasts, by stars
+}
+
+-- Income while away and the VIP line (Economy/Away, docs/superpowers/specs/2026-11-17-guests-who-stay-design.md).
+Balance.Away = {
+	maxSeconds = 8 * 3600, -- the most time away that counts
+	share = 0.03, -- the share of the income per second the club earns while away
+	minSeconds = 60, -- less time away than this claims nothing and shows no card (a quick rejoin or server hop)
+	rollSeconds = 20 * 60, -- one door roll for the VIP line per this much time away
+	vipLineMax = 3, -- the most guests waiting in the VIP line
 }
 
 Balance.Buttons = {

@@ -2,7 +2,8 @@
 -- Moving on (docs/superpowers/specs/2026-11-07-grow-a-club-design.md). Once every upgrade of a floor
 -- is bought, the Move On pad appears (Services/Shop); stepping on it builds the next floor on top of
 -- the tower: the finished floor is sealed into its outside shell and keeps paying, and building starts
--- again with pricier parts that pay more. Cash, tracks, star DJs and finished goals carry over.
+-- again with pricier parts that pay more. Cash, tracks, star DJs, finished goals and the guests inside carry over
+-- (they live in PlayerState.guests; the door starts the new floor with them, Services/Door).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

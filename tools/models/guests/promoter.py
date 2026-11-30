@@ -11,7 +11,8 @@ sits on, nothing crossing an elbow, a knee, the waist or the neck. What the pict
     the blazer's back collar            BodyBackAttachment
     short sleeves with a glowing cuff   Left / RightShoulderAttachment
     shoes with a trouser cuff and a glowing sole              Left / RightFootAttachment
-    orbit: two beamed notes, one single note, a glowing swoosh round the guest
+    no orbit: the notes and the swoosh of the picture were dropped on 2026-11-30 (Filip: the promoter is a plain guest,
+    the spinning things are for the rarer ones); they are in git history (commit 2f46a80)
 
 The trousers are the guest's own (a look's data, black here), the smile is the head's own face.
 """
@@ -369,36 +370,6 @@ def _shoes(lib, rarity):
         lib.costume(finish(f"tmp_sole{side}", sole, glow, glow=lib.GLOW), socket, "soleGlow")
 
 
-def _orbit(lib, rarity):
-    glow = lib.TIERS[rarity]["glow"]
-    k = 0.95  # the picture's notes are about as tall as the head
-    head = (0.27 * k, 0.19 * k, 0.08 * k)
-    # Two kinds of note facing -z, and a swoosh round the guest.
-    beamed = bmesh.new()
-    for x, y in ((-0.34, -0.4), (0.3, -0.48)):
-        ball(beamed, head, (x * k, y * k, 0), turn=(0, 0, 20), u=8, v=3)
-    box(beamed, (0.12 * k, 0.95 * k, 0.09 * k), (-0.17 * k, 0.07 * k, 0))
-    box(beamed, (0.12 * k, 0.95 * k, 0.09 * k), (0.47 * k, -0.01 * k, 0))
-    box(beamed, (0.74 * k, 0.17 * k, 0.09 * k), (0.15 * k, 0.5 * k, 0), turn=(0, 0, -6))
-    lib.orbit(finish("tmp_beam", beamed, glow, glow=lib.GLOW), "beamNoteGlow", 2, 2.2, 5.0, 1.2, spin=1.6, bob=0.15)
-    single = bmesh.new()
-    ball(single, head, (-0.17 * k, -0.42 * k, 0), turn=(0, 0, 20), u=8, v=3)
-    box(single, (0.12 * k, 0.95 * k, 0.09 * k), (0.0, 0.05 * k, 0))
-    sweep(single, [(0.0, 0.5 * k, 0), (0.2 * k, 0.36 * k, 0), (0.3 * k, 0.1 * k, 0)], [0.09 * k, 0.075 * k, 0.06 * k], sides=3, up=(0, 0, 1))
-    lib.orbit(finish("tmp_single", single, glow, glow=lib.GLOW), "noteGlow", 1, 2.4, 2.9, 1.0, spin=-1.8, bob=0.15)
-    ring = bmesh.new()
-    n, radius = 26, 2.3
-    lean = _turn((8, 0, 10))  # tipped like the picture's: one side and the near edge lower
-    points, radii = [], []
-    for i in range(n + 1):
-        t = i / n
-        angle = math.radians(10 + 300 * t)
-        points.append(tuple(lean @ Vector((radius * math.cos(angle), 0.0, radius * math.sin(angle)))))
-        radii.append(0.07 * math.sin(math.pi * t) ** 0.7 + 0.004)
-    sweep(ring, points, radii, sides=3, pointed_ends=True)
-    lib.orbit(finish("tmp_swoosh", ring, glow, glow=lib.GLOW), "swooshGlow", 1, 0.0, 3.9, 0.0, spin=0.8, bob=0.1)
-
-
 def promoter(lib, rarity):
     global _L
     _L = lib
@@ -430,4 +401,3 @@ def promoter(lib, rarity):
     _torso(lib, rarity)
     _arms(lib, rarity)
     _shoes(lib, rarity)
-    _orbit(lib, rarity)

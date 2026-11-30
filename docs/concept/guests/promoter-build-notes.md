@@ -1,10 +1,16 @@
 # Promoter: build notes (2026-11-30)
 
+**Update, same day:** Filip dropped the floating notes and the ring ("it is like a common character"; the spinning things
+are for the rarer guests). The look now has no orbit meshes: 18 costume pieces, draws 1,432 triangles. The orbit code is in
+git history (commit 2f46a80). The uploaded asset 70528947344795 still contains the three O_ meshes; the installer
+ignores meshes that are not in the manifest, and they were removed from the placed model in grow a club (place version 73).
+
 Built one to one from `docs/concept/guests/promoter.webp` as hard, bevelled 3D pieces (no voxels). Code:
-`tools/models/guests/promoter.py`; outputs `art/models/guests/promoter.glb` and `.json`. Not uploaded, not in Studio.
+`tools/models/guests/promoter.py`; outputs `art/models/guests/promoter.glb` and `.json`. Uploaded as asset 70528947344795 and installed
+in grow a club (ServerStorage > Art > guests > promoter) on 2026-11-30.
 
 ```
-promoter (rare, 1.0x, budget 2000 triangles): draws 1,840
+promoter (rare, 1.0x, budget 2000 triangles): draws 1,432 (was 1,840 with the orbit)
 Pieces (one per colour, 18):
   HairAttachment: hair (brown)                         FaceFrontAttachment: frames (black), lenses (navy)
   BodyFrontAttachment: blazer (blue), trimGlow (lapel edging + pocket square), shirt (white, with collar wings),
@@ -12,8 +18,7 @@ Pieces (one per colour, 18):
   BodyBackAttachment: collar (grey-blue band across the back of the neck)
   Left/RightShoulderAttachment: sleeve (blue), cuffGlow (the glowing stripe)
   Left/RightFootAttachment: shoe (black, with the trouser cuff over the ankle), soleGlow
-Orbit (3 meshes, 4 drawn): O_beamNoteGlow x2 (radius 2.2, height 5.0), O_noteGlow x1 (radius 2.4, height 2.9),
-  O_swooshGlow x1: the glowing ring, built tilted in its own mesh, OrbitRadius 0, height 3.9, spin 0.8.
+Orbit: none.
 Keep: the picture's palette, the lapel edging, the star on the lanyard, the glowing cuffs and soles.
 Simplify: the sleeve stops at the middle of the upper arm (see below); hair is blades on a cap, not one sculpted lock.
 ```
@@ -26,10 +31,10 @@ Simplify: the sleeve stops at the middle of the upper arm (see below); hair is b
 - **The trousers are black in the picture.** They are the look's own pants, not a costume piece (rigid legs cannot
   bend at the knee). The promoter's look needs black trousers in its data if they should match.
 - **The smile** is the head's own face.
-- **The ring is an orbit mesh with `OrbitRadius = 0`**, one copy, centred at `OrbitHeight`. Its tilt is in the mesh
-  (the sheet's staging, `lib.place_orbits`, applies `OrbitTilt` to where a copy is put, not to the mesh; plan 3 should
-  confirm the game does the same). Please check `GuestView.lowRing` and `GuestOrbits` accept radius 0.
-- Two kinds of note (two meshes, 2 + 1 copies) instead of 3 copies of one.
+- **No orbit at all.** The `Orbit` folder of `ServerStorage > Art > guests > promoter` is empty. Plan 3's `GuestOrbits`
+  falls back to plain notes for a special guest whose art has no orbit mesh, so a rare promoter would still get the
+  rarity's plain notes. To have none, either the promoter is not a special rarity in the game's config (Filip calls it
+  a plain guest) or an empty `Orbit` folder has to mean "no orbit". That choice is the game side's.
 
 ## Where it differs from the picture, and why
 
@@ -38,6 +43,7 @@ Simplify: the sleeve stops at the middle of the upper arm (see below); hair is b
   elbow need deformable clothing, not accessories.
 - **Shapes are chunkier than the picture's soft ones** (no gradients, no painted highlights: one colour per piece).
 - **Glow** is Neon in the game; the review sheet adds its own bloom (`lib.bloom`) to show roughly that.
+- **No notes and no ring**, as Filip decided; the picture has both.
 
 ## Fit exceptions the look accepts (`lib.fit_accept`, each printed by the check)
 
@@ -54,8 +60,6 @@ that covers the arm there, so nothing shows through: `blazer` into the upper arm
    faces) even when its outline is simple: build it from convex pieces.
 3. A glow ring that is wider than the sleeve it sits on cuts into the forearm in the elbow pose: make the stripe
    exactly the sleeve's width.
-4. As the sheet stages it, `OrbitTilt` moves a copy's position and does not tilt the mesh: a tilted ring has to be
-   built tilted (unconfirmed for the game's `GuestOrbits`).
 
 ## Rebuild and compare
 

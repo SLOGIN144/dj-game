@@ -31,6 +31,13 @@ local NAMES = {
 	"HireStaff", -- client -> server: hire the next level of a staff role on the current floor
 	"StaffResult", -- server -> owner: whether a hire went through, and if not why
 	"MoveOn", -- client -> server: the owner pressed the Move On button of a finished floor
+	-- Guests who stay (docs/superpowers/specs/2026-11-17-guests-who-stay-design.md). The three the client sends go
+	-- through Services/Guard; none carries a plot or a player, only a guest's number.
+	"MakeRoomAsk", -- server -> owner: E was pressed at a full club; the payload is the newcomer (a Types.Guest)
+	"MakeRoom", -- client -> server: (newcomerId, sendHomeId): send that guest home for the first in line (who must be newcomerId), or 0 to turn them away
+	"SendHome", -- client -> server: the number of a guest inside to send home (the guest list)
+	"GuestNotice", -- server -> owner, or everyone for legendary and secret: { kind = "joined", guest = Types.Guest, owner = Player }
+	"AwayReport", -- server -> owner: { seconds, cash, vip } of the time away (plan 5 fires it)
 	"DevCheat", -- client -> server, Studio only: a testing shortcut (Services/DevTools)
 }
 

@@ -59,6 +59,9 @@ local function junk(): { { n: number, [number]: any } }
 		p({ 1, 2, 3 }),
 		p(workspace),
 		p(true),
+		p(1.5), -- in range but not whole: a guest number is a whole number (Services/Door)
+		p(1.5, 1.5),
+		p(2 ^ 53),
 		p("frat_neon"), -- a real id, but not buyable yet
 		p("dj_mira"), -- a real DJ, locked here
 		p("gold"), -- a real crate, no board yet

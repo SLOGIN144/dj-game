@@ -15,6 +15,7 @@ local Door = require(script.Parent.Door)
 local Guard = require(script.Parent.Guard)
 local GuestIncome = require(ReplicatedStorage.Shared.Economy.GuestIncome)
 local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
+local PlayerData = require(script.Parent.PlayerData)
 local PlayerState = require(script.Parent.PlayerState)
 local Progression = require(script.Parent.Progression)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
@@ -59,6 +60,13 @@ function GuestScenario.run()
 	local state = if player then PlayerState.get(player) else nil
 	if not player or not state then
 		print("[Scenario] needs a player with a plot")
+		return
+	end
+	if PlayerData.isSaving(player) then
+		-- Studio with API Services on loads the real club and would write the test's guests and floor into the live key.
+		print(
+			"[Scenario] refuses to run: this club is being saved. Use a test copy without saving (vault: tests never touch live keys)."
+		)
 		return
 	end
 	failures = 0

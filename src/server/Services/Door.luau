@@ -134,7 +134,13 @@ end
 -- moving on: the guests come up with the owner, Services/Progression) and an empty line. A brand-new save gets its
 -- first rare guest from this door, once. GuestLine.new keeps the guests' numbers and goes on from one past the highest.
 function Door.begin(state: PlayerState.State)
+	local old = doors[state.player]
 	local door = GuestLine.new(os.clock(), seeds:NextInteger(1, 2147483646), state.guests, state.firstRare)
+	if old then
+		-- Moving on: a guest who already left or was dropped must not have their number given to a new arrival, or an
+		-- answer from a make-room panel that was open during the fade could match the wrong newcomer (review, 2026-11-30).
+		door.nextId = math.max(door.nextId, old.nextId)
+	end
 	state.firstRare = false
 	doors[state.player] = door
 	publish(state, door)
@@ -326,10 +332,10 @@ function Door.start()
 				end
 				-- Luck 1: plan 4 replaces this argument with the hype's luck.
 				local _, arrived = GuestLine.tick(door, now, Door.capacity(state), floorOf(state), 1)
+				publish(state, door) -- first, so a client that gets the notice already finds the guest in the line
 				if arrived and arrived.rarity ~= "common" then
 					announce(state, arrived)
 				end
-				publish(state, door)
 			end
 		end
 	end)

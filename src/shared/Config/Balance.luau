@@ -250,7 +250,7 @@ Balance.Wishes = {
 	collectSeconds = 12, -- a "collect" wish asks for the register once it holds this many seconds of income
 }
 
--- Guests at the door (Economy/Door, Services/Door; docs/superpowers/specs/2026-11-07-guests-and-staff-design.md).
+-- Guests at the door (Economy/GuestLine, Services/Door; docs/superpowers/specs/2026-11-17-guests-who-stay-design.md).
 -- Starting values, to tune in playtests.
 Balance.Door = {
 	arriveSeconds = 6, -- a new guest joins the queue this often, while the floor has room
@@ -258,8 +258,6 @@ Balance.Door = {
 	patienceSeconds = 40, -- a guest waits this long, then leaves
 	restlessSeconds = 20, -- seconds before giving up when a waiting guest starts to look restless ("...")
 	angrySeconds = 10, -- seconds before giving up when they look angry ("!")
-	staySeconds = 240, -- a guest let in dances this long, then goes home
-	feeSeconds = 8, -- the entry fee, in seconds of the floor's income
 	minCapacity = 3, -- a floor always has room for at least this many guests
 	-- How much room each piece of equipment makes for guests, by its room kit slot (Config/Items).
 	-- A floor's room runs from its location's guests.min (just the booth) to guests.max (everything),

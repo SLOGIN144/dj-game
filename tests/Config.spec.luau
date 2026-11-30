@@ -307,6 +307,11 @@ return {
 		T.equal((Balance.Events :: any).vip, nil, "no VIP numbers")
 	end,
 
+	["guests no longer leave by time and pay no entry fee"] = function()
+		T.equal((Balance.Door :: any).staySeconds, nil, "guests stay until the owner sends them home")
+		T.equal((Balance.Door :: any).feeSeconds, nil, "no entry fee: guests earn")
+	end,
+
 	["each star DJ is unlocked by a real location and costs more than the last"] = function()
 		local seen, lastPrice, lastOrder = {}, 0, 0
 		for _, dj in StarDjs do

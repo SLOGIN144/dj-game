@@ -23,7 +23,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
-local DoorRules = require(ReplicatedStorage.Shared.Economy.Door)
+local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local PlotMixes = require(script.Parent.PlotMixes)
@@ -625,7 +625,7 @@ local function moodOf(guest: Guest, serverNow: number): string?
 	if guest.place == "leaving" then
 		return if guest.angry then "leaving" else nil
 	elseif guest.place == "queue" and guest.giveUpAt then
-		local mood = DoorRules.mood(guest.giveUpAt - serverNow)
+		local mood = GuestLine.mood(guest.giveUpAt - serverNow)
 		return if mood == "calm" then nil else mood
 	end
 	return nil

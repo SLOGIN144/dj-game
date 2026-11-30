@@ -5,7 +5,7 @@
 -- until sent home. Rare and better guests go to the front of the line, and a rare arrival at a full line pushes out
 -- the last common. Times are seconds on one clock (the server's os.clock()). Every guest has a number from arriving
 -- until leaving, so clients can tell exactly who walked in, who gave up and who went home.
--- Economy/Door does the same job for the old door and stays until the server moves on to this module.
+-- Services/Door runs it for every plot (the old Economy/Door is gone).
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Crowd = require(script.Parent.Crowd)

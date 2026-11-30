@@ -2,11 +2,41 @@
  "budget": 2000,
  "costume": [
   {
+   "attachment": "HairAttachment",
+   "look": [
+    68.0,
+    38.0,
+    32.0,
+    0.0
+   ],
+   "name": "C_HairAttachment_hair"
+  },
+  {
+   "attachment": "FaceFrontAttachment",
+   "look": [
+    30.0,
+    28.0,
+    38.0,
+    0.0
+   ],
+   "name": "C_FaceFrontAttachment_frames"
+  },
+  {
+   "attachment": "FaceFrontAttachment",
+   "look": [
+    6.0,
+    14.0,
+    48.0,
+    0.0
+   ],
+   "name": "C_FaceFrontAttachment_lenses"
+  },
+  {
    "attachment": "BodyFrontAttachment",
    "look": [
-    34.0,
-    44.0,
-    104.0,
+    12.0,
+    56.0,
+    226.0,
     0.0
    ],
    "name": "C_BodyFrontAttachment_blazer"
@@ -14,19 +44,19 @@
   {
    "attachment": "BodyFrontAttachment",
    "look": [
-    76.0,
-    98.0,
-    196.0,
+    30.0,
+    72.0,
+    115.0,
     0.0
    ],
-   "name": "C_BodyFrontAttachment_lapels"
+   "name": "C_BodyFrontAttachment_trimGlow"
   },
   {
    "attachment": "BodyFrontAttachment",
    "look": [
-    238.0,
-    238.0,
-    248.0,
+    228.0,
+    226.0,
+    240.0,
     0.0
    ],
    "name": "C_BodyFrontAttachment_shirt"
@@ -34,60 +64,172 @@
   {
    "attachment": "BodyFrontAttachment",
    "look": [
-    80.0,
-    160.0,
+    36.0,
+    186.0,
     255.0,
     0.0
    ],
    "name": "C_BodyFrontAttachment_tie"
   },
   {
-   "attachment": "LeftShoulderAttachment",
+   "attachment": "BodyFrontAttachment",
    "look": [
-    34.0,
-    44.0,
-    104.0,
+    30.0,
+    28.0,
+    38.0,
     0.0
    ],
-   "name": "C_LeftShoulderAttachment_sleeveL"
-  },
-  {
-   "attachment": "RightShoulderAttachment",
-   "look": [
-    34.0,
-    44.0,
-    104.0,
-    0.0
-   ],
-   "name": "C_RightShoulderAttachment_sleeveR"
+   "name": "C_BodyFrontAttachment_lanyard"
   },
   {
    "attachment": "BodyFrontAttachment",
    "look": [
-    30.0,
-    72.0,
-    115.0,
+    243.0,
+    179.0,
+    53.0,
     0.0
    ],
-   "name": "C_BodyFrontAttachment_pocketGlow"
-  }
- ],
- "drawnTris": 612,
- "orbits": [
+   "name": "C_BodyFrontAttachment_star"
+  },
   {
-   "bob": 0.15,
-   "count": 3,
-   "height": 3.2,
+   "attachment": "BodyBackAttachment",
+   "look": [
+    52.0,
+    70.0,
+    150.0,
+    0.0
+   ],
+   "name": "C_BodyBackAttachment_collar"
+  },
+  {
+   "attachment": "LeftShoulderAttachment",
+   "look": [
+    12.0,
+    56.0,
+    226.0,
+    0.0
+   ],
+   "name": "C_LeftShoulderAttachment_sleeve"
+  },
+  {
+   "attachment": "LeftShoulderAttachment",
    "look": [
     30.0,
     72.0,
     115.0,
     0.0
    ],
-   "name": "O_notesGlow",
+   "name": "C_LeftShoulderAttachment_cuffGlow"
+  },
+  {
+   "attachment": "RightShoulderAttachment",
+   "look": [
+    12.0,
+    56.0,
+    226.0,
+    0.0
+   ],
+   "name": "C_RightShoulderAttachment_sleeve"
+  },
+  {
+   "attachment": "RightShoulderAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_RightShoulderAttachment_cuffGlow"
+  },
+  {
+   "attachment": "LeftFootAttachment",
+   "look": [
+    30.0,
+    28.0,
+    38.0,
+    0.0
+   ],
+   "name": "C_LeftFootAttachment_shoe"
+  },
+  {
+   "attachment": "LeftFootAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_LeftFootAttachment_soleGlow"
+  },
+  {
+   "attachment": "RightFootAttachment",
+   "look": [
+    30.0,
+    28.0,
+    38.0,
+    0.0
+   ],
+   "name": "C_RightFootAttachment_shoe"
+  },
+  {
+   "attachment": "RightFootAttachment",
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "C_RightFootAttachment_soleGlow"
+  }
+ ],
+ "drawnTris": 1840,
+ "orbits": [
+  {
+   "bob": 0.15,
+   "count": 2,
+   "height": 5.0,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_beamNoteGlow",
    "radius": 2.2,
    "speed": 1.2,
-   "spin": 2.0,
+   "spin": 1.6,
+   "tilt": 0.0
+  },
+  {
+   "bob": 0.15,
+   "count": 1,
+   "height": 2.9,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_noteGlow",
+   "radius": 2.4,
+   "speed": 1.0,
+   "spin": -1.8,
+   "tilt": 0.0
+  },
+  {
+   "bob": 0.1,
+   "count": 1,
+   "height": 3.9,
+   "look": [
+    30.0,
+    72.0,
+    115.0,
+    0.0
+   ],
+   "name": "O_swooshGlow",
+   "radius": 0.0,
+   "speed": 0.0,
+   "spin": 0.8,
    "tilt": 0.0
   }
  ],

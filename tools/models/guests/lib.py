@@ -117,7 +117,7 @@ def body_parts(which=None):
     return [name for name in PROXY[which or WHICH]["parts"] if name not in NOT_BODY]
 
 
-GLOW = 3.0  # emission strength of glowing parts in the renders: Roblox's Neon brightens the dark glow colours, a plain render does not
+GLOW = 6.0  # emission strength of glowing parts in the renders: Roblox's Neon brightens the dark glow colours, a plain render does not
 
 # The stage body's colours (a plain Roblox-ish avatar, so a costume's colours stand out against it).
 SKIN, SHIRT, JEANS, SHOES = rgb(232, 186, 146), rgb(112, 118, 134), rgb(64, 72, 104), rgb(40, 40, 52)
@@ -129,10 +129,18 @@ BODY_COLOURS = {
 }  # fmt: skip
 
 
-def proxy(which="default", dx=0.0, prefix="StageProxy"):
+bloomed = False  # a look dressed like its picture also gets the room's bloom on its sheet (set by the look, like stage_body)
+fit_accept = {}  # (piece, body part, pose) -> why a look may sink there; set by a look, printed by fit_check (see promoter.py)
+stage_body = None  # a look may set {"colours": {part: rgb}, "face": "smile"}: the stage body then wears the look's own colours
+
+
+def proxy(which="default", dx=0.0, prefix="StageProxy", colours=None, face=None):
     """The R15 body as coloured boxes with a face (Stage objects: never checked or exported), at x offset dx.
-    Returns part -> the list of objects that move with that part."""
+    `colours` (part -> rgb 0-255) and `face` ("smile": a smile only, for a look whose sunglasses cover the eyes) dress the
+    body the way the picture does; the default is the plain stage body. Returns part -> the list of objects that move
+    with that part."""
     out = {}
+    own = {k: rgb(*v) for k, v in colours.items()} if colours else BODY_COLOURS
     # The measured boxes of a limb overlap at its joints (they are bounding boxes); drawn like that they show a dark
     # band where two bevelled boxes cut into each other. For the picture only, each lower part starts where the part
     # above it ends. The fit check uses the measured boxes.
@@ -146,12 +154,17 @@ def proxy(which="default", dx=0.0, prefix="StageProxy"):
         low, high = spans[name]
         at = (p["pos"][0] + dx, (low + high) / 2, p["pos"][2])
         size = (p["size"][0], high - low, p["size"][2])
-        ob = kit.boxes(f"{prefix}_{name}", [(Space.dims(size), S.at(at))], BODY_COLOURS.get(name, SHIRT), bevel=0.06)
+        ob = kit.boxes(f"{prefix}_{name}", [(Space.dims(size), S.at(at))], own.get(name, SHIRT), bevel=0.06 if (not colours or name in ("Head", "UpperTorso", "LowerTorso")) else 0.0)
         ob["part"] = name
         out[name] = [ob]
     # A face, so the front is clear: two eyes and a mouth on the head's front (-z).
     hx, hy, hz = PROXY[which]["parts"]["Head"]["pos"]
     sx, sy, sz = PROXY[which]["parts"]["Head"]["size"]
+    if face == "smile":
+        width = sx * 0.2
+        path = [S.at((hx + dx + width * t / 3, hy - sy * 0.2 - sy * 0.07 * (1 - (t / 3) ** 2), hz - sz / 2 - 0.02)) for t in range(-3, 4)]
+        out["Head"].append(kit.tube(f"{prefix}_Head_smile", path, 0.022, rgb(24, 22, 30), smooth=3))
+        return out
     face = kit.boxes(
         f"{prefix}_Head_face",
         [
@@ -347,7 +360,14 @@ def fit_check():
                             if key not in worst or now_area - was_area > worst[key][1]:
                                 worst[key] = (now, now_area - was_area, was, which)
     WHICH = kept
-    return [f"{k[0]} sinks {v[0]:.2f} studs ({v[1]:.2f} sq studs) into {k[1]} in pose {k[2]} ({v[2]:.2f} at rest, worst on {v[3]})" for k, v in sorted(worst.items())]
+    fails = []
+    for k, v in sorted(worst.items()):
+        line = f"{k[0]} sinks {v[0]:.2f} studs ({v[1]:.2f} sq studs) into {k[1]} in pose {k[2]} ({v[2]:.2f} at rest, worst on {v[3]})"
+        if k in fit_accept:  # written down by the look, with the reason (and the pose render agrees)
+            print(f"  accepted: {line}: {fit_accept[k]}")
+        else:
+            fails.append(line)
+    return fails
 
 
 def check_look(rarity):
@@ -408,15 +428,78 @@ def remove_orbits(copies):
 def _lit_stage(rarity):
     kit.stage(figure_at=None)
     colour = TIERS[rarity]["colour"]
-    kit.light((6, -9, 9), rgb(255, 224, 196), 2600, size=6)
-    kit.light((-8, -3, 7), rgb(*colour), 1700, size=6)
-    kit.light((0, 8, 6), rgb(190, 170, 255), 1100, size=6)
-    kit.light((0, -12, 3), rgb(255, 255, 255), 500, size=8)  # a soft fill from the camera's side
-    bpy.context.scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.13, 1)
+    world = (stage_body or {}).get("world")  # a look dressed like its picture also gets the picture's night: deep purple, a magenta rim
+    dim = 0.45 if world else 1.0  # and a dimmer room, so the saturated colours of the picture are not washed out
+    kit.light((6, -9, 9), rgb(255, 224, 196), 2600 * dim, size=6)
+    kit.light((-8, -3, 7), rgb(*colour), 1700 * dim, size=6)
+    kit.light((0, 8, 6), rgb(190, 170, 255), 1100 * dim, size=6)
+    kit.light((0, -12, 3), rgb(255, 255, 255), 500 * dim, size=8)  # a soft fill from the camera's side
+    if world:
+        kit.light((8, 5, 4), rgb(255, 70, 200), 750, size=6)
+        kit.light((-8, 5, 4), rgb(60, 120, 255), 900, size=6)
+        bpy.context.scene.view_settings.view_transform = "Standard"  # saturated colours, as the picture's
+        kit.material(bpy.data.objects["StageFloor"], rgb(28, 12, 70), roughness=0.35)
+    bpy.context.scene.world.node_tree.nodes["Background"].inputs[0].default_value = (*world, 1) if world else (0.05, 0.05, 0.13, 1)
+
+
+def _glow_mask(eye, target, lens, size, path):
+    """A flat white picture of the glowing parts alone (every object with "Glow" in its name), from the same camera:
+    where the sheet may bloom. A glowing part hidden behind the body must not glow through it."""
+    scene = bpy.context.scene
+    hidden = [ob for ob in bpy.data.objects if ob.type == "MESH" and "Glow" not in ob.name and not ob.hide_render]
+    for ob in hidden:
+        ob.hide_render = True
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "FLAT"
+    scene.display.shading.color_type = "SINGLE"
+    scene.display.shading.single_color = (1, 1, 1)
+    scene.world.color = (0, 0, 0)
+    scene.render.resolution_x, scene.render.resolution_y = size
+    camera = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+    camera.data.lens = lens
+    camera.location = eye
+    camera.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(camera, do_unlink=True)
+    for ob in hidden:
+        ob.hide_render = False
+
+
+def bloom(path, mask_path, strength=0.35, radius=5):
+    """Roblox blooms what glows at night and a plain render does not: add the same glow to a finished render, only where
+    the glowing parts are (`mask_path`), so the sheet shows what the guest looks like in the room. A review picture only."""
+    image = bpy.data.images.load(path)
+    mask = bpy.data.images.load(mask_path)
+    w, h = image.size
+    px = np.array(image.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    m = np.array(mask.pixels[:], dtype=np.float32).reshape(h, w, 4)[..., 0] > 0.5
+    rgb = px[..., :3]
+    small = np.where(m[..., None], rgb, 0.0)[::2, ::2]  # blur at half size: three passes of a box blur are close to a gaussian
+    kernel = np.ones(2 * radius + 1, dtype=np.float32) / (2 * radius + 1)
+    for _ in range(3):
+        for axis in (0, 1):
+            small = np.apply_along_axis(lambda v: np.convolve(v, kernel, mode="same"), axis, small)
+    glow = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)[:h, :w]
+    px[..., :3] = np.clip(rgb + glow * strength * 2.2, 0, 1)
+    image.pixels = px.ravel()
+    image.filepath_raw = path
+    image.file_format = "PNG"
+    image.save()
+    bpy.data.images.remove(image)
+    bpy.data.images.remove(mask)
 
 
 def _shoot(name, eye, target, lens=45, size=(640, 800), samples=32):
-    kit.render(os.path.join(REVIEW, name + ".png"), eye, target, lens=lens, size=size, samples=samples)
+    path = os.path.join(REVIEW, name + ".png")
+    kit.render(path, eye, target, lens=lens, size=size, samples=samples)
+    if bloomed:
+        mask_path = os.path.join(REVIEW, "_glow_mask.png")
+        _glow_mask(eye, target, lens, size, mask_path)
+        bloom(path, mask_path)
+        os.remove(mask_path)
 
 
 def sheet(role, rarity, bodies, quick=False):
@@ -424,8 +507,8 @@ def sheet(role, rarity, bodies, quick=False):
     `quick` makes only the front and three-quarter views, for design iterations."""
     copies = place_orbits()
     _lit_stage(rarity)
-    aim = (0, 0, 3.2)
-    r = 12
+    aim = (0, 0, (stage_body or {}).get("aim_z", 3.2))
+    r = (stage_body or {}).get("distance", 12)  # a look dressed like its picture stands closer, as the picture does
     views = (("front", (0, -r, 3.4)), ("q3", (r * 0.7, -r * 0.7, 4.2)), ("back", (0, r, 3.4)), ("side", (r, 0, 3.4)))
     for view, eye in views[:2] if quick else views:
         _shoot(f"{role}_{view}", eye, aim)

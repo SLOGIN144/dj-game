@@ -40,8 +40,9 @@ def main():
     for role in roles or sorted(made, key=list(RARITY).index):
         rarity = RARITY[role]
         lib.kit.clear()
-        bodies = lib.proxy()
+        lib.stage_body, lib.bloomed, lib.fit_accept = None, False, {}  # a look may dress the stage like its picture (lib.proxy), bloom its sheet, and accept a fit it explains
         made[role](lib, rarity)
+        bodies = lib.proxy(**{k: v for k, v in (lib.stage_body or {}).items() if k in ("colours", "face")})
         fails, drawn = lib.check_look(rarity)
         print(f"== {role} ({rarity}): draws {drawn} of {lib.TIERS[rarity]['budget']} tris {'ok' if not fails else 'FAILS:'}")
         for fail in fails:

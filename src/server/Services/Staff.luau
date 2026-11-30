@@ -1,9 +1,9 @@
 --!strict
 -- Staff (docs/superpowers/specs/2026-11-07-guests-and-staff-design.md): the owner hires staff for the
 -- current floor in the B shop's Staff tab ("HireStaff"), one level at a time, with in-game cash. Each
--- takes over a chore: the bouncer lets queuing guests in (Services/Door), the cashier empties the
--- register (Services/Economy), the technician fixes a blown speaker and the host greets VIPs
--- (Services/Events), and the bartender serves a wished-for soda (Services/Wishes). Staff is per floor:
+-- takes over a chore: the bouncer lets queuing guests in while there is room and never sends anyone home (who
+-- goes is the owner's choice, Services/Door), the cashier empties the register (Services/Economy), the technician
+-- fixes a blown speaker (Services/Events), and the bartender serves a wished-for soda (Services/Wishes). Staff is per floor:
 -- moving on starts the new floor with nobody. The rules are in Economy/Staff and the numbers in Config/Staff;
 -- the plot's "Staff" attribute (mirrored by PlayerState) lets every client draw who works there.
 
@@ -61,7 +61,7 @@ local function hire(player: Player, roleId: string, result: RemoteEvent)
 end
 
 -- One role's job, if it's time: the bouncer lets the next guest in, the cashier empties the register,
--- the technician fixes a blown speaker and the host greets a VIP, each `every` seconds after it began.
+-- the technician fixes a blown speaker, each `every` seconds after it began.
 local function work(state: PlayerState.State, roleId: string, now: number)
 	local role = StaffRules.find(roleId)
 	local every = if role then StaffRules.every(role, state.staff) else nil

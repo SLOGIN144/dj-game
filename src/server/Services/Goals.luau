@@ -1,7 +1,7 @@
 --!strict
 -- The location's host character (Config/Goals): their goals, rewards and lines. Goals listen to
 -- what the other services report (collecting, buying, catching a drop, fixing the speaker,
--- greeting a VIP, buying a track, booking a star DJ), count up where they need to, finish once
+-- letting a guest in, buying a track, booking a star DJ), count up where they need to, finish once
 -- each and pay their reward. The host's lines go to the player through "Say": the intro when
 -- they arrive at a location, one per goal, the event lines, and one after the location's last
 -- button.
@@ -20,6 +20,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(script.Parent.Shop)
 local StarDjs = require(script.Parent.StarDjs)
 local TrackShop = require(script.Parent.TrackShop)
+local Types = require(ReplicatedStorage.Shared.Types)
 
 local Goals = {}
 
@@ -95,7 +96,6 @@ function Goals.start()
 		local line = if not host
 			then nil
 			elseif kind == "speaker" then host.lines.speakerBlown
-			elseif kind == "vip" then host.lines.vip
 			else host.lines.photographer
 		if line then
 			say(state, line)
@@ -108,8 +108,6 @@ function Goals.start()
 			if host then
 				say(state, host.lines.speakerFixed)
 			end
-		elseif kind == "vip" then
-			happen(state, { kind = "vip" })
 		end
 	end)
 	TrackShop.bought:connect(function(state: PlayerState.State)
@@ -120,8 +118,9 @@ function Goals.start()
 		Goals.begin(state)
 		happen(state, { kind = "tracks", tracksOwned = TrackShop.owned(state) })
 	end)
-	Door.checkedIn:connect(function(state: PlayerState.State)
+	Door.checkedIn:connect(function(state: PlayerState.State, guest: Types.Guest)
 		happen(state, { kind = "checkin" })
+		happen(state, { kind = "guest", rarity = guest.rarity })
 	end)
 	StarDjs.booked:connect(function(state: PlayerState.State, djId: string)
 		happen(state, { kind = "book", djId = djId })

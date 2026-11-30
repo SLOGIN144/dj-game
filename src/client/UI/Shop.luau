@@ -269,7 +269,7 @@ local function buildStaff(id: string)
 	local hired = hiredStaff()
 	for order, role in StaffConfig do
 		if not StaffRules.worksOn(role, id) then
-			continue -- a host only where VIPs come
+			continue -- a role that deals with an event only where it happens
 		end
 		local level = hired[role.id] or 0
 		local nextLevel = StaffRules.nextLevel(role, hired)

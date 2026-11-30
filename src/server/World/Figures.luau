@@ -1,5 +1,5 @@
 --!strict
--- People built from parts for the event characters the server places (the VIP at the door, the
+-- People built from parts for the event characters the server places (the
 -- photographer by the decks), so everyone sees the same ones. They stand still; once there are
 -- rigs and animation IDs, the art pass replaces them (model sheet "Characters").
 
@@ -38,18 +38,6 @@ function Figures.person(name: string, at: CFrame, look: Look, parent: Instance):
 	end
 	model.PrimaryPart = torso
 	model.Parent = parent
-	return model
-end
-
--- A VIP: gold jacket, dark trousers and sunglasses.
-function Figures.vip(at: CFrame, parent: Instance): Model
-	local model = Figures.person("VIP", at, {
-		skin = Color3.fromRGB(214, 160, 120),
-		top = Color3.fromRGB(240, 196, 70),
-		legs = DARK,
-		hair = Color3.fromRGB(30, 24, 22),
-	}, parent)
-	Builder.part("Sunglasses", Vector3.new(1.1, 0.25, 0.1), at * CFrame.new(0, 4.75, -0.62), DARK, model)
 	return model
 end
 

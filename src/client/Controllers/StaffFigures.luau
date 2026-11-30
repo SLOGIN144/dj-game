@@ -1,7 +1,7 @@
 --!strict
 -- The staff working on each plot's floor, from the plot's "Staff" attribute (Services/Staff), drawn as
 -- simple figures (Controllers/Figure) where they work: the bouncer at the front desk's queue end, the cashier
--- at the front desk's tip jar, the technician by the speakers, the host at the entrance and the bartender at the
+-- at the front desk's tip jar, the technician by the speakers and the bartender at the
 -- end of the counter. Each role has its own uniform and a cap that gets brighter with its level.
 -- Every client draws them, so visitors see who works there. Only floors near the camera are drawn.
 
@@ -35,11 +35,6 @@ local LOOKS: { [string]: { shirt: Color3, pants: Color3, caps: { Color3 } } } = 
 		shirt = rgb(240, 140, 40),
 		pants = rgb(50, 60, 80),
 		caps = { rgb(180, 100, 30), rgb(160, 160, 176), rgb(255, 214, 90) },
-	},
-	host = {
-		shirt = rgb(150, 40, 70),
-		pants = rgb(30, 30, 40),
-		caps = { rgb(100, 30, 50), rgb(160, 160, 176), rgb(255, 214, 90) },
 	},
 	bartender = {
 		shirt = rgb(245, 245, 240),
@@ -76,10 +71,6 @@ local function spot(roleId: string, layout: PlotSpace.Layout, blockout: Types.Bl
 		if speaker then
 			return CFrame.new(Vector3.new(speaker.X - 3, 0.2, speaker.Z - 1)) * CFrame.Angles(0, math.pi, 0)
 		end
-	elseif roleId == "host" and blockout then
-		-- A few steps into the room from the elevator, out of its doorway and of the guests' lane round the front
-		-- desk, facing the room.
-		return CFrame.new(blockout.guests.entrance + Vector3.new(-2.5, 0, 9)) * CFrame.Angles(0, math.pi, 0)
 	elseif roleId == "bartender" and blockout and blockout.bar then
 		-- At the far end of the counter, facing the room (+X).
 		return CFrame.new(blockout.bar.bartender) * CFrame.Angles(0, -math.pi / 2, 0)

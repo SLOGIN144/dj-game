@@ -276,17 +276,8 @@ if process.args[5] == "check" then
 		end
 	end
 	local Figures = requireNode(server:FindFirstChild("World"):FindFirstChild("Figures"))
-	local vip = Figures.vip(roblox.CFrame.new(0, 1, 0), plot)
 	local photographer, flash = Figures.photographer(roblox.CFrame.new(5, 1, 0), plot)
-	print(
-		string.format(
-			"figures: vip %d parts, photographer %d parts, flash %s",
-			#vip:GetChildren(),
-			#photographer:GetChildren(),
-			flash.Name
-		)
-	)
-	vip:Destroy()
+	print(string.format("figures: photographer %d parts, flash %s", #photographer:GetChildren(), flash.Name))
 	photographer:Destroy()
 	PlotView.clear(plot)
 	print(

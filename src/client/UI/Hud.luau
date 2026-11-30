@@ -35,17 +35,14 @@ local TOAST_SECONDS = 3
 
 local NOTICE_TITLES: { [string]: string } = {
 	speaker = "Speaker blown!",
-	vip = "VIP at the door!",
 	photographer = "Photographer at the decks!",
 }
 -- The line under the heading, one line of up to about 40 letters.
 local NOTICES: { [string]: string } = {
 	speaker = "Hold Fix on it to repair it.",
-	vip = "Go greet them.",
 	photographer = "Catch the next drop.",
 }
 local MISSED: { [string]: string } = {
-	vip = "The VIP got tired of waiting.",
 	photographer = "The photographer left. Next time!",
 }
 
@@ -301,7 +298,7 @@ function Hud.start()
 		end
 	end)
 
-	-- A banner while an event needs the player, with how long is left for the VIP and the photographer.
+	-- A banner while an event needs the player, with how long is left for the photographer.
 	-- A kit toast: the heading on top, the instruction and the seconds left under it.
 	local notice, noticeTitle, detail = Style.toast(canvas, "Notice", "", "")
 	notice.AnchorPoint = Vector2.new(1, 0)
@@ -343,7 +340,7 @@ function Hud.start()
 				noticeActive = true
 				notice.Visible = not held
 				toast.Visible = false
-				Sfx.play(if kind == "speaker" then "speakerBlow" elseif kind == "vip" then "vip" else "notice")
+				Sfx.play(if kind == "speaker" then "speakerBlow" else "notice")
 				return
 			end
 			noticeActive = false

@@ -3,10 +3,10 @@
 -- Which ones can happen depends on the location (Config/Locations):
 --   speaker: a speaker smokes and sparks, the music gets quieter (clients read the plot's
 --     "SpeakerBlown") and income drops 25%, until the owner holds E on it for 2 seconds.
---   vip: a VIP waits at the entrance for a minute; greeting them (E) pays a big tip.
 --   photographer: a photographer stands in front of the decks for 30 seconds; catching a drop
 --     while they're there pays a bonus, with a camera flash.
--- Each has an on-screen marker; the owner's client shows a banner (EventNotice).
+-- Each has an on-screen marker; the owner's client shows a banner (EventNotice). (The VIP event was removed on
+-- 2026-11-17: guests who stay replace it, Services/Door.)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,13 +22,12 @@ local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Progression = require(script.Parent.Progression)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Util.Signal)
-local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Events = {}
 
 -- Fire (state, kind) when an event starts, (state, kind, tip) when the owner deals with it, and
--- (state, kind) when the chance passes (the VIP or the photographer left).
+-- (state, kind) when the chance passes (the photographer left).
 Events.started = Signal.new()
 Events.fixed = Signal.new()
 Events.missed = Signal.new()
@@ -40,7 +39,7 @@ local random = Random.new()
 type Active = {
 	kind: Types.EventKind,
 	props: { Instance }, -- the smoke, sparks, figure, prompt and marker
-	endsAt: number?, -- os.clock() when a VIP or photographer leaves
+	endsAt: number?, -- os.clock() when the photographer leaves
 	flash: BasePart?, -- the photographer's flash
 	startedAt: number, -- os.clock() when it began (staff deal with it a while after, Services/Staff)
 }
@@ -59,9 +58,7 @@ end
 
 local function tipFor(state: PlayerState.State, kind: Types.EventKind): number
 	local seconds = Balance.Events[kind].tipSeconds
-	-- A levelled-up host makes every VIP tip bigger (Config/Staff).
-	local bonus = if kind == "vip" then StaffRules.bonus("host", state.staff) else 0
-	return math.max(1, math.floor(state.baseIncome * seconds * (1 + bonus)))
+	return math.max(1, math.floor(state.baseIncome * seconds))
 end
 
 -- The speaker item's biggest part, which the smoke and the prompt go on.
@@ -205,34 +202,6 @@ local function blowSpeaker(state: PlayerState.State, entry: Entry): boolean
 	return true
 end
 
-local function greetVip(state: PlayerState.State, entry: Entry): boolean
-	local blockout = Blockouts[state.locationId]
-	if not blockout then
-		return false
-	end
-	local origin = PlotSpace.origin(state.plot)
-	local door = origin * blockout.guests.entrance
-	local inside = origin * blockout.guests.lookAt
-	local at = CFrame.lookAt(door, Vector3.new(inside.X, door.Y, inside.Z))
-	local figure = Figures.vip(at, state.plot)
-	local torso = figure.PrimaryPart :: BasePart
-	local prompt = ownerPrompt(state, torso, "Greet", "VIP guest")
-	prompt.HoldDuration = 0.4
-	prompt.Triggered:Connect(function(player)
-		if player == state.player and entry.active and entry.active.kind == "vip" then
-			finish(state, entry, true)
-		end
-	end)
-	marker(torso, "VIP", Color3.fromRGB(230, 170, 40), 4)
-	entry.active = {
-		kind = "vip",
-		props = { figure },
-		endsAt = os.clock() + Balance.Events.vip.waitSeconds,
-		startedAt = os.clock(),
-	}
-	return true
-end
-
 local function photographer(state: PlayerState.State, entry: Entry): boolean
 	local blockout = Blockouts[state.locationId]
 	if not blockout or not state.bought[blockout.decks.itemId] or state.starDj then
@@ -271,10 +240,7 @@ local function begin(state: PlayerState.State, entry: Entry)
 	local kinds = table.clone(location.events)
 	while #kinds > 0 do
 		local kind = table.remove(kinds, random:NextInteger(1, #kinds)) :: Types.EventKind
-		local started = if kind == "speaker"
-			then blowSpeaker(state, entry)
-			elseif kind == "vip" then greetVip(state, entry)
-			else photographer(state, entry)
+		local started = if kind == "speaker" then blowSpeaker(state, entry) else photographer(state, entry)
 		if started then
 			Remotes.event("EventNotice")
 				:FireClient(

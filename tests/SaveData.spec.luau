@@ -5,6 +5,10 @@ local Shared = ReplicatedStorage.Shared
 local Balance = require(Shared.Config.Balance)
 local SaveSchema = require(Shared.Data.SaveSchema)
 local SessionLock = require(Shared.Data.SessionLock)
+local GuestRarity = require(Shared.Config.GuestRarity)
+local GuestLine = require(Shared.Economy.GuestLine)
+local Guests = require(Shared.Config.Guests)
+local Locations = require(Shared.Config.Locations)
 local T = require(script.Parent.TestUtil)
 
 local STALE = 300
@@ -115,6 +119,164 @@ return {
 	["anything that isn't a table loads as a new player"] = function()
 		T.equal(SaveSchema.migrate("oops").cash, Balance.Start.cash)
 		T.equal(SaveSchema.migrate(5).location, Balance.Start.locationId)
+	end,
+
+	-- Version 5: the guests
+	["a version 4 save loads into version 5 with no guests, no VIP line and never saved"] = function()
+		local data = SaveSchema.migrate({ version = 4, cash = 10, location = "frat", staff = { bouncer = 1 } })
+		T.equal(SaveSchema.VERSION, 5)
+		T.equal(data.version, 5)
+		T.equal(#data.guests, 0)
+		T.equal(#data.vipLine, 0)
+		T.equal(data.awayAt, 0)
+		T.equal(data.staff.bouncer, 1, "the rest is kept")
+		T.truthy(SaveSchema.default().guests ~= SaveSchema.default().guests, "every default has its own tables")
+	end,
+
+	["guests, the away time and the VIP line load back as they were"] = function()
+		local data = SaveSchema.migrate({
+			version = 5,
+			location = "garage",
+			guests = {
+				{ floor = 1, rarity = 1, role = 0, look = 3 },
+				{ floor = 2, rarity = 3, role = 2, look = 20 },
+			},
+			awayAt = 1800000000.7,
+			vipLine = { { floor = 2, rarity = 2, role = 4, look = 1 } },
+		})
+		T.equal(#data.guests, 2)
+		T.equal(data.guests[1].rarity, 1)
+		T.equal(data.guests[2].rarity, 3)
+		T.equal(data.guests[2].role, 2)
+		T.equal(data.guests[2].look, 20)
+		T.equal(data.guests[2].floor, 2)
+		T.equal(data.awayAt, 1800000000, "whole seconds")
+		T.equal(#data.vipLine, 1)
+		T.equal(data.vipLine[1].role, 4)
+	end,
+
+	["a guest with an unknown floor, rarity, role or look is dropped"] = function()
+		local function guest(override: { [string]: any }): any
+			local base = { floor = 1, rarity = 2, role = 1, look = 1 }
+			for key, value in override do
+				base[key] = value
+			end
+			return base
+		end
+		local data = SaveSchema.migrate({
+			version = 5,
+			location = "frat",
+			guests = {
+				guest({}),
+				guest({ floor = 0 }),
+				guest({ floor = #Locations + 1 }),
+				guest({ floor = 1.5 }),
+				guest({ floor = 0 / 0 }),
+				guest({ floor = 2 }), -- from a floor above the save's own (frat is floor 1)
+				guest({ rarity = 3, role = 1 }), -- an epic on floor 1: epics start on floor 2 (GuestRarity firstFloor)
+				guest({ rarity = 0 }),
+				guest({ rarity = #GuestRarity.tiers + 1 }),
+				guest({ rarity = 1 }), -- a common with a role
+				guest({ role = 0 }), -- a rare with no role
+				guest({ role = #GuestRarity.tiers[2].roles + 1 }),
+				guest({ look = 0 }),
+				guest({ look = #Guests.outfits + 1 }),
+				"junk",
+				7,
+				guest({ rarity = 1, role = 0, look = #Guests.outfits }), -- a valid common
+			} :: any,
+		})
+		T.equal(#data.guests, 2, "the rare and the common stay, the rest go")
+		T.equal(data.guests[1].rarity, 2)
+		T.equal(data.guests[2].rarity, 1)
+		T.equal(SaveSchema.migrate({ version = 5, guests = "lots", vipLine = 3 }).guests[1], nil)
+	end,
+
+	["the guest lists are trimmed to their caps"] = function()
+		local many = {}
+		for _ = 1, 500 do
+			table.insert(many, { floor = 1, rarity = 1, role = 0, look = 1 })
+		end
+		local data = SaveSchema.migrate({ version = 5, location = "frat", guests = many, vipLine = many })
+		T.equal(#data.guests, SaveSchema.guestCap("frat"))
+		T.equal(#data.vipLine, Balance.Away.vipLineMax)
+		T.truthy(SaveSchema.guestCap("frat") >= Locations[1].guests.max, "never less than the floor's room")
+		T.truthy(SaveSchema.guestCap("karaoke") > SaveSchema.guestCap("frat"), "a higher floor holds more")
+	end,
+
+	["a broken away time loads as never saved"] = function()
+		T.equal(SaveSchema.migrate({ version = 5, awayAt = 0 / 0 }).awayAt, 0)
+		T.equal(SaveSchema.migrate({ version = 5, awayAt = -5 }).awayAt, 0)
+		T.equal(SaveSchema.migrate({ version = 5, awayAt = "yesterday" }).awayAt, 0)
+	end,
+
+	["guests become saved numbers and back, with new numbers from 1"] = function()
+		local guests = {
+			{ id = 7, floor = 1, rarity = "common" :: any, role = 0, look = 4 },
+			{ id = 9, floor = 3, rarity = "legendary" :: any, role = 1, look = 12 },
+		}
+		local saved = SaveSchema.guestsToSaved(guests)
+		T.equal(saved[2].rarity, GuestRarity.index.legendary)
+		T.equal(saved[2].look, 12)
+		local back = SaveSchema.guestsFromSaved(saved)
+		T.equal(back[1].id, 1)
+		T.equal(back[2].id, 2)
+		T.equal(back[2].rarity, "legendary")
+		T.equal(back[2].floor, 3)
+		T.equal(back[2].role, 1)
+	end,
+
+	["on Move On the room never shrinks, so every guest fits, and a door started with them keeps them inside"] = function()
+		for index = 2, #Locations do
+			T.truthy(
+				Locations[index].guests.max >= Locations[index - 1].guests.max,
+				Locations[index].id .. " room never shrinks"
+			)
+			T.truthy(
+				SaveSchema.guestCap(Locations[index].id) >= SaveSchema.guestCap(Locations[index - 1].id),
+				"so a save keeps them"
+			)
+		end
+		-- The new floor's door (Services/Door.begin) is GuestLine.new with the guests inside: they stay, the line is empty,
+		-- and until the floor's equipment makes more room the club counts as full.
+		local inside = {}
+		for id = 1, 10 do
+			table.insert(inside, { id = id, floor = 1, rarity = "common" :: any, role = 0, look = id })
+		end
+		local door = GuestLine.new(0, 1, inside, false)
+		T.equal(#door.inside, 10)
+		T.equal(door.inside[10].id, 10, "same numbers")
+		T.equal(#door.line, 0)
+		T.equal(GuestLine.isFull(door, Locations[2].guests.min), true, "full until there is more room")
+		T.equal(GuestLine.isFull(door, 11), false)
+		-- Not covered here (needs Roblox): Door.begin's numbering past the highest id and the plot's attributes; they
+		-- are in the Studio scenario (Services/GuestScenario).
+	end,
+
+	["only a brand-new save gets the first rare guest"] = function()
+		T.equal(SaveSchema.isBrandNew(SaveSchema.default()), true)
+		local played = SaveSchema.default()
+		played.totalEarned = 5
+		T.equal(SaveSchema.isBrandNew(played), false, "has earned")
+		local kept = SaveSchema.default()
+		kept.guests = { { floor = 1, rarity = 1, role = 0, look = 1 } }
+		T.equal(SaveSchema.isBrandNew(kept), false, "has a guest")
+		local bought = SaveSchema.default()
+		bought.boughtItems = { "frat_booth" }
+		T.equal(SaveSchema.isBrandNew(bought), false, "has bought something")
+		local higher = SaveSchema.default()
+		higher.location = "garage"
+		T.equal(SaveSchema.isBrandNew(higher), false, "past the first floor")
+		T.equal(
+			SaveSchema.isBrandNew(SaveSchema.migrate({ version = 4, cash = 50 })),
+			true,
+			"an old save with nothing in it"
+		)
+		T.equal(
+			SaveSchema.isBrandNew(SaveSchema.migrate({ version = 4, totalEarned = 9000 })),
+			false,
+			"an old save that played"
+		)
 	end,
 
 	-- SessionLock

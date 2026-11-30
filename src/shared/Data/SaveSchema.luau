@@ -11,11 +11,16 @@
 --   theirs).
 --   Version 4 (approved by Filip on 2026-11-07): the staff hired on the current floor (role id ->
 --   level; docs/superpowers/specs/2026-11-07-guests-and-staff-design.md). Older saves load with none.
+--   Version 5 (approved by Filip on 2026-11-17; docs/superpowers/specs/2026-11-17-guests-who-stay-design.md): the
+--   guests inside the club (`guests`), the time of the last save (`awayAt`, whole seconds of os.time(); 0 = never
+--   saved) and the VIP line (`vipLine`). Older saves load with none.
 -- A setting is not a new field of the save: `cleanSettings` fills every missing one with its default,
 -- so `settings.cinematic` (2026-11-14, the DJ set's camera director; on when missing) needed no version.
 
 local Balance = require(script.Parent.Parent.Config.Balance)
 local Goals = require(script.Parent.Parent.Config.Goals)
+local GuestRarity = require(script.Parent.Parent.Config.GuestRarity)
+local Guests = require(script.Parent.Parent.Config.Guests)
 local Items = require(script.Parent.Parent.Config.Items)
 local Locations = require(script.Parent.Parent.Config.Locations)
 local Staff = require(script.Parent.Parent.Economy.Staff)
@@ -25,7 +30,11 @@ local Types = require(script.Parent.Parent.Types)
 
 local SaveSchema = {}
 
-SaveSchema.VERSION = 4
+SaveSchema.VERSION = 5
+
+-- One guest as the save keeps it: small numbers only. `rarity` is Config/GuestRarity's index (1 = common). The index
+-- is what is stored, so rarities are only ever APPENDED to `GuestRarity.tiers`, never put between two (contract).
+export type SavedGuest = { floor: number, rarity: number, role: number, look: number }
 
 export type Stats = { perfectDrops: number, goodDrops: number, eventsDone: number, playSeconds: number }
 
@@ -44,6 +53,9 @@ export type SaveData = {
 	ownedDjs: { string }, -- star DJs found in crates (a starter is always owned)
 	settings: Settings,
 	staff: { [string]: number }, -- role id -> level, hired on the current floor
+	guests: { SavedGuest }, -- the guests inside the club, at most guestCap(location)
+	awayAt: number, -- os.time() of the last save, whole seconds; 0 = never saved
+	vipLine: { SavedGuest }, -- up to Balance.Away.vipLineMax guests waiting in the VIP line
 }
 
 -- Volumes are 0..1; low graphics draws fewer guests, no beams and fewer particles; cinematic lets the
@@ -72,6 +84,9 @@ function SaveSchema.default(): SaveData
 		ownedDjs = {},
 		settings = { masterVolume = 1, musicVolume = 1, sfxVolume = 1, lowGraphics = false, cinematic = true },
 		staff = {},
+		guests = {},
+		awayAt = 0,
+		vipLine = {},
 	}
 end
 
@@ -151,6 +166,100 @@ function SaveSchema.cleanSettings(raw: any): Settings
 	}
 end
 
+-- `value` as a whole number from `min` to `max`, or nil (NaN, infinity, fractions, other types).
+local function whole(value: any, min: number, max: number): number?
+	if typeof(value) ~= "number" or value ~= value or value ~= math.floor(value) or value < min or value > max then
+		return nil
+	end
+	return value
+end
+
+-- How many guests a save may keep on a floor: the floor's room, a star DJ's set (Balance.StarDjs.crowdBonus) and the
+-- bouncer's top level can all hold more than `guests.max` (Services/Door), and a save must not drop guests the owner has.
+function SaveSchema.guestCap(locationId: string): number
+	local room = 0
+	for _, location in Locations do
+		if location.id == locationId then
+			room = math.ceil(location.guests.max * (1 + Balance.StarDjs.crowdBonus))
+		end
+	end
+	local bouncer = Staff.find("bouncer")
+	local extra = 0
+	if bouncer then
+		for _, bonus in bouncer.bonus do
+			extra = math.max(extra, bonus)
+		end
+	end
+	return room + extra
+end
+
+-- Saved guests from anything: each with a floor (not above `currentFloor`, the save's own floor), a rarity that floor
+-- could roll (its `firstFloor` is not above the guest's floor), a role of that rarity (0 for a common) and a look that
+-- exist, at most `cap`, in their order.
+function SaveSchema.cleanGuests(raw: any, cap: number, currentFloor: number): { SavedGuest }
+	local result: { SavedGuest } = {}
+	if typeof(raw) ~= "table" then
+		return result
+	end
+	for _, entry in raw :: { any } do
+		if #result >= cap then
+			break
+		end
+		if typeof(entry) ~= "table" then
+			continue
+		end
+		local floor = whole(entry.floor, 1, math.min(currentFloor, #Locations))
+		local rarity = whole(entry.rarity, 1, #GuestRarity.tiers)
+		local tier = if rarity then GuestRarity.tiers[rarity] else nil
+		if tier and floor and tier.firstFloor > floor then
+			tier = nil -- a rarity that was locked on the guest's own floor cannot be a real guest
+		end
+		local role = if tier then whole(entry.role, if #tier.roles == 0 then 0 else 1, #tier.roles) else nil
+		local look = whole(entry.look, 1, #Guests.outfits)
+		if floor and rarity and role and look then
+			table.insert(result, { floor = floor, rarity = rarity, role = role, look = look })
+		end
+	end
+	return result
+end
+
+-- The guests of the club as the save keeps them (numbers only; a guest's number is not saved).
+function SaveSchema.guestsToSaved(guests: { Types.Guest }): { SavedGuest }
+	local saved: { SavedGuest } = {}
+	for _, guest in guests do
+		table.insert(
+			saved,
+			{ floor = guest.floor, rarity = GuestRarity.index[guest.rarity], role = guest.role, look = guest.look }
+		)
+	end
+	return saved
+end
+
+-- Guests from clean saved ones, numbered 1 to n in order.
+function SaveSchema.guestsFromSaved(saved: { SavedGuest }): { Types.Guest }
+	local guests: { Types.Guest } = {}
+	for index, entry in saved do
+		table.insert(guests, {
+			id = index,
+			floor = entry.floor,
+			rarity = GuestRarity.tiers[entry.rarity].id,
+			role = entry.role,
+			look = entry.look,
+		})
+	end
+	return guests
+end
+
+-- Whether a save is brand new: nothing ever earned, no guests, nothing bought, still on the first floor. Its door gives
+-- the save's first rare guest (Services/Door). A save from before version 5 that has played is not new.
+function SaveSchema.isBrandNew(data: SaveData): boolean
+	return data.totalEarned == 0
+		and #data.guests == 0
+		and #data.vipLine == 0
+		and #data.boughtItems == 0
+		and data.location == Balance.Start.locationId
+end
+
 -- Any loaded value as a valid current save. Unknown items, tracks and goals are dropped, the
 -- starter tracks are always owned, and broken numbers fall back to their defaults.
 function SaveSchema.sanitize(raw: { [string]: any }): SaveData
@@ -160,6 +269,12 @@ function SaveSchema.sanitize(raw: { [string]: any }): SaveData
 		else defaults.location
 	local items: { Types.Item } = Items[location] or {}
 	local goals = Goals[location]
+	local currentFloor = 1
+	for index, entry in Locations do
+		if entry.id == location then
+			currentFloor = index
+		end
+	end
 
 	local owned = strings(raw.ownedTracks, isTrack)
 	for _, trackId in Balance.Start.tracks do
@@ -207,6 +322,9 @@ function SaveSchema.sanitize(raw: { [string]: any }): SaveData
 		ownedDjs = strings(raw.ownedDjs, isDj),
 		settings = SaveSchema.cleanSettings(raw.settings),
 		staff = Staff.clean(raw.staff),
+		guests = SaveSchema.cleanGuests(raw.guests, SaveSchema.guestCap(location), currentFloor),
+		awayAt = math.floor(number(raw.awayAt, 0)),
+		vipLine = SaveSchema.cleanGuests(raw.vipLine, Balance.Away.vipLineMax, currentFloor),
 	}
 end
 
@@ -228,6 +346,12 @@ function SaveSchema.migrate(raw: any): SaveData
 	end
 	if version < 4 then
 		raw.staff = {} -- version 4 added staff; nobody hired yet
+	end
+	if version < 5 then
+		-- Version 5 added the guests inside, the time of the last save and the VIP line; all start empty.
+		raw.guests = {}
+		raw.awayAt = 0
+		raw.vipLine = {}
 	end
 	return SaveSchema.sanitize(raw)
 end

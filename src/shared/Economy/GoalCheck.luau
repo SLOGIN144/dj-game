@@ -3,13 +3,20 @@
 -- that count up ("Catch 3 Perfect drops") keep their count in a progress table, by goal id; owning
 -- tracks is counted from what the player owns, so it needs none.
 
+local GuestRarity = require(script.Parent.Parent.Config.GuestRarity)
 local Types = require(script.Parent.Parent.Types)
 
 local GoalCheck = {}
 
--- What just happened: its kind, the item bought ("buy"), the star DJ booked ("book") and how
--- many tracks the player owns ("tracks").
-export type Happening = { kind: Types.GoalKind, itemId: string?, djId: string?, tracksOwned: number? }
+-- What just happened: its kind, the item bought ("buy"), the star DJ booked ("book"), how many tracks the player
+-- owns ("tracks") and the rarity of the guest just let in ("guest").
+export type Happening = {
+	kind: Types.GoalKind,
+	itemId: string?,
+	djId: string?,
+	tracksOwned: number?,
+	rarity: Types.Rarity?,
+}
 
 -- How many times a goal has to happen (or how many tracks to own).
 function GoalCheck.needed(goal: Types.Goal): number
@@ -24,6 +31,11 @@ local function matches(goal: Types.Goal, happening: Happening): boolean
 		return goal.target == happening.itemId
 	elseif goal.kind == "book" then
 		return goal.target == nil or goal.target == happening.djId
+	elseif goal.kind == "guest" then
+		-- A guest of the goal's rarity or a better one (the goal's `target` is the lowest that counts).
+		local wanted = (GuestRarity.index :: any)[goal.target or ""]
+		local got = if happening.rarity then GuestRarity.index[happening.rarity] else nil
+		return wanted ~= nil and got ~= nil and got >= wanted
 	end
 	return true
 end

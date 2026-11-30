@@ -17,6 +17,7 @@ local Locations = require(Shared.Config.Locations)
 local PlotSpace = require(Shared.Util.PlotSpace)
 local Seats = require(Shared.Util.Seats)
 local Skies = require(Shared.Config.Skies)
+local StaffRules = require(Shared.Economy.Staff)
 local StarDjs = require(Shared.Config.StarDjs)
 local T = require(script.Parent.TestUtil)
 
@@ -155,7 +156,7 @@ return {
 		end
 	end,
 
-	["people stand in the open: guests, the VIP, the DJ, the photographer, the buttons and the front desk"] = function()
+	["people stand in the open: guests, the DJ, the photographer, the buttons and the front desk"] = function()
 		-- Whether a person standing with their feet at `spot` would be inside a solid part.
 		local function blocked(blockout: any, spot: Vector3): string?
 			local function check(specs: { any }, where: string): string?
@@ -291,6 +292,19 @@ return {
 			end
 			T.truthy(layout ~= nil and layout.exit ~= nil, "every floor has an elevator door: " .. location.id)
 		end
+	end,
+
+	["no VIP event and no host (the staff role) are left in the config"] = function()
+		for _, location in Locations do
+			T.equal(table.find(location.events :: any, "vip"), nil, location.id .. " lists no VIP event")
+			local host = Goals[location.id]
+			for _, goal in host.goals do
+				T.truthy((goal.kind :: string) ~= "vip", goal.id .. " is not a VIP goal")
+			end
+			T.equal((host.lines :: any).vip, nil, location.id .. " has no VIP line")
+		end
+		T.equal(StaffRules.find("host"), nil, "the staff role is gone")
+		T.equal((Balance.Events :: any).vip, nil, "no VIP numbers")
 	end,
 
 	["each star DJ is unlocked by a real location and costs more than the last"] = function()

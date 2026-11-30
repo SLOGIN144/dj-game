@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local GoalCheck = require(Shared.Economy.GoalCheck)
 local Goals = require(Shared.Config.Goals)
+local GuestRarity = require(Shared.Config.GuestRarity)
 local Items = require(Shared.Config.Items)
 local Locations = require(Shared.Config.Locations)
 local StarDjs = require(Shared.Config.StarDjs)
@@ -103,5 +104,49 @@ return {
 		T.equal(ids(GoalCheck.advance(Goals.house, {}, {}, { kind = "book", djId = "dj_kiko" })), "house_book")
 		T.equal(ids(GoalCheck.advance(Goals.karaoke, {}, {}, { kind = "book", djId = "dj_kiko" })), "")
 		T.equal(ids(GoalCheck.advance(Goals.karaoke, {}, {}, { kind = "book", djId = "dj_mira" })), "karaoke_book")
+	end,
+
+	["a guest goal names a real rarity that can come by its floor"] = function()
+		local found = 0
+		for index, location in Locations do
+			for _, goal in Goals[location.id].goals do
+				if goal.kind == "guest" then
+					found += 1
+					local tier = GuestRarity.byId[goal.target :: any]
+					T.truthy(tier, goal.id .. " names a rarity")
+					T.truthy(tier.firstFloor <= index, goal.id .. " can come by floor " .. index)
+				end
+			end
+		end
+		T.equal(found, 3, "gym_vip, warehouse_vips and arcade_vips")
+	end,
+
+	["an epic guest finishes the gym's goal, a better one too, a rare one doesn't"] = function()
+		T.equal(Goals.gym.goals[1].id, "gym_vip")
+		T.equal(Goals.gym.goals[1].text, "Let in an epic guest")
+		T.equal(ids(GoalCheck.advance(Goals.gym, {}, {}, { kind = "guest", rarity = "rare" })), "")
+		T.equal(ids(GoalCheck.advance(Goals.gym, {}, {}, { kind = "guest", rarity = "epic" })), "gym_vip")
+		T.equal(ids(GoalCheck.advance(Goals.gym, {}, {}, { kind = "guest", rarity = "legendary" })), "gym_vip")
+		T.equal(ids(GoalCheck.advance(Goals.gym, {}, {}, { kind = "guest" })), "", "no rarity, no goal")
+		T.equal(ids(GoalCheck.advance(Goals.gym, {}, {}, { kind = "checkin" })), "", "a plain check-in is not it")
+	end,
+
+	["the warehouse wants a legendary guest, the arcade three epic ones"] = function()
+		T.equal(Goals.warehouse.goals[2].id, "warehouse_vips")
+		T.equal(Goals.warehouse.goals[2].text, "Let in a legendary guest")
+		T.equal(ids(GoalCheck.advance(Goals.warehouse, {}, {}, { kind = "guest", rarity = "epic" })), "")
+		T.equal(
+			ids(GoalCheck.advance(Goals.warehouse, {}, {}, { kind = "guest", rarity = "legendary" })),
+			"warehouse_vips"
+		)
+		T.equal(
+			ids(GoalCheck.advance(Goals.warehouse, {}, {}, { kind = "guest", rarity = "secret" })),
+			"warehouse_vips"
+		)
+		local progress = {}
+		T.equal(ids(GoalCheck.advance(Goals.arcade, {}, progress, { kind = "guest", rarity = "epic" })), "")
+		T.equal(ids(GoalCheck.advance(Goals.arcade, {}, progress, { kind = "guest", rarity = "rare" })), "")
+		T.equal(ids(GoalCheck.advance(Goals.arcade, {}, progress, { kind = "guest", rarity = "legendary" })), "")
+		T.equal(ids(GoalCheck.advance(Goals.arcade, {}, progress, { kind = "guest", rarity = "epic" })), "arcade_vips")
 	end,
 }

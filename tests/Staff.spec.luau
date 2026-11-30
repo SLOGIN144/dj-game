@@ -58,21 +58,22 @@ return {
 		T.equal(Staff.bonusText(Staff.find("bouncer") :: any, 1), nil)
 	end,
 
-	["a role that deals with an event is only hired where it happens"] = function()
-		local host = Staff.find("host") :: any
-		T.equal(Staff.worksOn(host, "frat"), false, "no VIPs at the frat club")
-		T.equal(Staff.worksOn(host, "gym"), true)
+	["a role that deals with an event is only hired where it happens, and the host is gone"] = function()
+		T.equal(Staff.find("host"), nil, "no VIPs, no host")
+		T.equal(Staff.refusal("host", {}, 1e12, "gym"), "unknown")
 		T.equal(Staff.worksOn(Staff.find("technician") :: any, "frat"), true, "every floor has a speaker to blow")
-		T.equal(Staff.refusal("host", {}, 1e12, "frat"), "notHere")
 		T.equal(Staff.bonusText(Staff.find("technician") :: any, 3), "+6% income")
-		T.equal(Staff.bonusText(host, 2), "+25% VIP tips")
+		for _, role in StaffConfig do
+			T.truthy((role.bonusKind :: string) ~= "tip", role.id .. " has no VIP tip bonus")
+		end
 	end,
 
 	["saved staff is cleaned: known roles, whole levels in range"] = function()
-		local hired = Staff.clean({ bouncer = 2.7, cashier = 9, janitor = 1, [5] = 1, host = -1 })
+		local hired = Staff.clean({ bouncer = 2.7, cashier = 9, janitor = 1, [5] = 1, host = 2 })
 		T.equal(hired.bouncer, 2)
 		T.equal(hired.cashier, 3, "capped at the top level")
 		T.equal(hired.janitor, nil)
+		T.equal(hired.host, nil, "a hired host from an old save is dropped")
 		T.equal(Staff.clean("lots").bouncer, nil)
 		T.equal(Staff.clean({ bouncer = 0 / 0 }).bouncer, nil)
 	end,

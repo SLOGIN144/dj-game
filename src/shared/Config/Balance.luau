@@ -176,10 +176,6 @@ Balance.Events = {
 		holdSeconds = 2, -- holding E this long fixes it
 		tipSeconds = 30, -- the tip for fixing it
 	},
-	vip = {
-		waitSeconds = 60, -- how long the VIP waits at the entrance to be greeted
-		tipSeconds = 120, -- the VIP's big tip
-	},
 	photographer = {
 		waitSeconds = 30, -- how long the photographer waits for a caught drop
 		tipSeconds = 180, -- the bonus for the shot

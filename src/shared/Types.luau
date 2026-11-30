@@ -56,9 +56,9 @@ export type Item = {
 	replaces: string?, -- an item of the same location this one takes the place of (its parts are hidden)
 }
 
--- Club events (GDD: club life). speaker: a speaker blows and has to be fixed; vip: a VIP waits
--- at the entrance to be greeted; photographer: a photographer by the decks wants a caught drop.
-export type EventKind = "speaker" | "vip" | "photographer"
+-- Club events (GDD: club life). speaker: a speaker blows and has to be fixed; photographer: a photographer by the
+-- decks wants a caught drop. (The VIP event was removed on 2026-11-17: guests who stay replace it.)
+export type EventKind = "speaker" | "photographer"
 
 export type Location = {
 	id: string,
@@ -170,15 +170,15 @@ export type Blockout = {
 
 -- What a goal counts: collecting from the register, buying a given item, catching a drop
 -- (Perfect or Good) or a Perfect one at the decks, fixing the blown speaker, owning a number of
--- tracks, greeting VIPs, or booking a star DJ (a given one, or any).
-export type GoalKind = "collect" | "buy" | "drop" | "perfect" | "fix" | "tracks" | "vip" | "book" | "checkin"
+-- tracks, letting a guest of a rarity (or a better one) in, or booking a star DJ (a given one, or any).
+export type GoalKind = "collect" | "buy" | "drop" | "perfect" | "fix" | "tracks" | "guest" | "book" | "checkin"
 
 export type Goal = {
 	id: string, -- unique across locations, prefixed with its location
 	text: string, -- shown in the tracker
 	kind: GoalKind,
-	target: string?, -- the item id for "buy", the DJ id for "book" (any DJ when nil)
-	count: number?, -- how many: tracks owned, or times for "perfect", "vip", "drop", "collect", "fix"
+	target: string?, -- the item id for "buy", the DJ id for "book" (any DJ when nil), the lowest rarity id for "guest"
+	count: number?, -- how many: tracks owned, or times for "perfect", "guest", "drop", "collect", "fix"
 	reward: number, -- cash
 	line: string, -- what the host says when it's done
 }
@@ -194,7 +194,6 @@ export type Host = {
 		done: string, -- after the location's last button
 		speakerBlown: string,
 		speakerFixed: string,
-		vip: string?, -- when a VIP arrives
 		photographer: string?, -- when a photographer turns up
 	},
 }

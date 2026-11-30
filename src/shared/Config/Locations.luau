@@ -51,7 +51,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(70, 110, 255),
 		lights = { rgb(70, 110, 255), rgb(255, 220, 90), rgb(255, 255, 255) },
 		guests = { min = 14, max = 26 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "clubBasement",
 	},
 	{
@@ -60,7 +60,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(255, 60, 70),
 		lights = { rgb(255, 60, 70), rgb(60, 100, 255), rgb(255, 255, 255) },
 		guests = { min = 20, max = 34 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "clubBasement",
 	},
 	{
@@ -69,7 +69,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(150, 255, 80),
 		lights = { rgb(150, 255, 80), rgb(255, 120, 60), rgb(255, 70, 200) },
 		guests = { min = 24, max = 40 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "houseParty",
 	},
 	{
@@ -78,7 +78,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(170, 80, 255),
 		lights = { rgb(170, 80, 255), rgb(60, 230, 255), rgb(255, 230, 60) },
 		guests = { min = 28, max = 44 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "clubBasement",
 	},
 	{
@@ -87,7 +87,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(255, 40, 160),
 		lights = { rgb(255, 40, 160), rgb(40, 230, 255), rgb(255, 255, 255) },
 		guests = { min = 32, max = 50 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "clubBasement",
 	},
 	{
@@ -96,7 +96,7 @@ local Locations: { Types.Location } = {
 		colour = rgb(255, 170, 80),
 		lights = { rgb(255, 170, 80), rgb(255, 60, 120), rgb(120, 200, 255) },
 		guests = { min = 36, max = 56 },
-		events = { "speaker", "vip", "photographer" },
+		events = { "speaker", "photographer" },
 		sky = "houseParty",
 	},
 }

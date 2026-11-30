@@ -99,7 +99,7 @@ UiKit.PAINT = {
 UiKit.TILE_PAINTS = { "special", "main", "confirm", "special", "gold" }
 -- The icon and tile paint of a shop row, by the item's room-kit slot (Config/Items) and by staff role
 -- (02-shop-upgrades.png: lights sparkle on violet, dance floor star on pink, mixer headphones, neon bolt on yellow;
--- 03-shop-staff.png: bouncer, cashier, technician, bartender, host).
+-- 03-shop-staff.png: bouncer, cashier, technician, bartender).
 UiKit.SLOT_LOOK = {
 	booth = { icon = "headphones", paint = "main" },
 	speakers = { icon = "music", paint = "confirm" },
@@ -122,7 +122,6 @@ UiKit.STAFF_LOOK = {
 	cashier = { icon = "ticket", paint = "buy" },
 	technician = { icon = "gear", paint = "confirm" },
 	bartender = { icon = "person", paint = "cancel" },
-	host = { icon = "person", paint = "gold" },
 }
 UiKit.HORIZONTAL = { main = true, plaque = true, tabOn = true }
 UiKit.PLAQUE = pair(rgb(255, 45, 122), rgb(255, 159, 67))

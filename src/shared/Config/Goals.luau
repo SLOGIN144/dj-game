@@ -141,11 +141,12 @@ local Goals: { [string]: Types.Host } = {
 	gym = host(LENA, {
 		{
 			id = "gym_vip",
-			text = "Greet a VIP",
-			kind = "vip",
+			text = "Let in an epic guest",
+			kind = "guest",
+			target = "epic",
 			count = 1,
 			reward = 40000,
-			line = "A VIP at a school dance. Times have changed.",
+			line = "An epic guest at a school dance. Times have changed.",
 		},
 		{
 			id = "gym_perfect",
@@ -160,7 +161,6 @@ local Goals: { [string]: Types.Host } = {
 		done = "The gym is packed. Time to go underground. Well, upstairs. Move On!",
 		speakerBlown = "A PA speaker blew! Hold E on it!",
 		speakerFixed = "Back on the court.",
-		vip = "A VIP just walked in. Go say hi!",
 		photographer = "The yearbook photographer is here! Catch a drop.",
 	}),
 	warehouse = host(LENA, {
@@ -174,18 +174,18 @@ local Goals: { [string]: Types.Host } = {
 		},
 		{
 			id = "warehouse_vips",
-			text = "Greet 3 VIPs",
-			kind = "vip",
-			count = 3,
+			text = "Let in a legendary guest",
+			kind = "guest",
+			target = "legendary",
+			count = 1,
 			reward = 160000,
-			line = "The VIPs keep coming back. That's how a club gets a name.",
+			line = "A legend in a warehouse. That's how a club gets a name.",
 		},
 	}, {
 		intro = "A warehouse rave on floor six. Concrete, strobes and bass. Make it loud.",
 		done = "Rosa saw the warehouse and wants to meet you. Next floor: roller disco! Move On!",
 		speakerBlown = "A stack just blew. Hold E on it. A silent rave is a dead rave.",
 		speakerFixed = "Fixed. Keep the bass, lose the smoke.",
-		vip = "VIP at the door. Go say hi before they wander off.",
 		photographer = "Photographer by the booth. Give them a drop worth printing.",
 	}),
 	roller = host(ROSA, {
@@ -209,17 +209,17 @@ local Goals: { [string]: Types.Host } = {
 		done = "The rink is full. The next floor needs more buttons. Literally. Move On!",
 		speakerBlown = "A rink speaker blew! Hold E on it!",
 		speakerFixed = "Rolling again.",
-		vip = "VIP on skates at the entrance. Go greet them.",
 		photographer = "Photographer on the rink. Catch a drop!",
 	}),
 	arcade = host(ROSA, {
 		{
 			id = "arcade_vips",
-			text = "Greet 3 VIPs",
-			kind = "vip",
+			text = "Let in 3 epic guests",
+			kind = "guest",
+			target = "epic",
 			count = 3,
 			reward = 1200000,
-			line = "High score: three VIPs. Insert coin to continue.",
+			line = "High score: three epic guests. Insert coin to continue.",
 		},
 		{
 			id = "arcade_drops",
@@ -234,7 +234,6 @@ local Goals: { [string]: Types.Host } = {
 		done = "Game over? Nope, next level. My neon club goes on top. Move On!",
 		speakerBlown = "A speaker glitched out! Hold E on it!",
 		speakerFixed = "Bug fixed.",
-		vip = "A VIP is waiting at the entrance. Player two has entered the game.",
 		photographer = "Photographer by the cabinets. Catch a drop!",
 	}),
 	neon = host(ROSA, {
@@ -259,7 +258,6 @@ local Goals: { [string]: Types.Host } = {
 		done = "My club, your tower, and the whole city watching. One more floor: karaoke. Move On!",
 		speakerBlown = "A line array's smoking! Hold E on it!",
 		speakerFixed = "Perfect.",
-		vip = "VIP at the velvet rope. Go welcome them.",
 		photographer = "A magazine photographer! Catch a drop for the cover.",
 	}),
 	karaoke = host(ROSA, {
@@ -284,7 +282,6 @@ local Goals: { [string]: Types.Host } = {
 		done = "Ten floors, from a frat club to the top of the plaza. More floors are coming soon!",
 		speakerBlown = "A stage monitor blew! Hold E on it!",
 		speakerFixed = "Mic check, one two. All good.",
-		vip = "A VIP wants the next song. Go greet them.",
 		photographer = "Photographer by the stage! Catch a drop.",
 	}),
 }

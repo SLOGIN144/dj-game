@@ -9,11 +9,11 @@
 -- faster alone was worth nothing, since the register holds 10 minutes of income and guests arrive
 -- only so fast. `bonus` per level: extra guests the club holds (bouncer), a share added to the cash
 -- collected from the register (cashier), a share more income (technician: better sound), or a share
--- more on VIP tips (host). A role with an `event` only works on floors that have that event.
+-- more on soda tips (bartender). A role with an `event` only works on floors that have that event.
 
 local Types = require(script.Parent.Parent.Types)
 
-export type BonusKind = "guests" | "share" | "income" | "tip" | "sodaTip"
+export type BonusKind = "guests" | "share" | "income" | "sodaTip"
 
 export type Role = {
 	id: string,
@@ -54,16 +54,6 @@ local Staff: { Role } = {
 		bonusKind = "income",
 		bonus = { 0, 0.03, 0.06 }, -- better sound: this share more income
 		event = "speaker",
-	},
-	{
-		id = "host",
-		name = "Host",
-		job = "Greets VIPs at the door",
-		priceSeconds = { 45, 120, 280 },
-		every = { 20, 12, 6 }, -- seconds after a VIP arrives (they wait 60)
-		bonusKind = "tip",
-		bonus = { 0, 0.25, 0.5 }, -- this share more on every VIP tip
-		event = "vip",
 	},
 	{
 		id = "bartender",

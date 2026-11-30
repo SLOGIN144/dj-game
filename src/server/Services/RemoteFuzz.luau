@@ -6,11 +6,16 @@
 -- no tracks, no DJs. To run it, on the Server during Play: workspace:SetAttribute("Fuzz", os.clock())
 -- The report goes to the Output and ends with "[Fuzz] done". The Studio shortcuts remote is skipped:
 -- giving cash is its job.
+-- Also: workspace:SetAttribute("GuestScenario", os.clock()) runs Services/GuestScenario (the door and the save).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Door = require(script.Parent.Door)
 local Guard = require(script.Parent.Guard)
+local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
+local GuestScenario = require(script.Parent.GuestScenario)
 local PlayerState = require(script.Parent.PlayerState)
 
 local RemoteFuzz = {}
@@ -71,6 +76,7 @@ function RemoteFuzz.run()
 		return
 	end
 	local before = snapshot(state)
+	local guestsBefore = GuestLine.encode(Door.guests(state))
 	local violationsBefore = Guard.violations(player)
 	for _, name in Guard.names() do
 		if SKIP[name] then
@@ -110,6 +116,9 @@ function RemoteFuzz.run()
 			table.insert(problems, ("%s went up from %s to %s"):format(key, tostring(value), tostring(after[key])))
 		end
 	end
+	if GuestLine.encode(Door.guests(state)) ~= guestsBefore then
+		table.insert(problems, "the guests inside changed (a junk request let in or sent home a guest)")
+	end
 	print(("[Fuzz] %d requests dropped by the guard"):format(Guard.violations(player) - violationsBefore))
 	if #problems > 0 then
 		warn("[Fuzz] FAILED: something was created from nothing: " .. table.concat(problems, "; "))
@@ -125,6 +134,9 @@ function RemoteFuzz.start()
 	end
 	workspace:GetAttributeChangedSignal("Fuzz"):Connect(function()
 		task.spawn(RemoteFuzz.run)
+	end)
+	workspace:GetAttributeChangedSignal("GuestScenario"):Connect(function()
+		task.spawn(GuestScenario.run)
 	end)
 end
 

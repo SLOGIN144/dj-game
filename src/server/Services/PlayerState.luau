@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local GuestIncome = require(ReplicatedStorage.Shared.Economy.GuestIncome)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
 local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
@@ -39,6 +40,9 @@ export type State = {
 	settings: SaveSchema.Settings,
 	stats: Stats,
 	staff: { [string]: number }, -- role id -> level, hired on the current floor (Services/Staff)
+	guests: { Types.Guest }, -- the guests inside the club; Services/Door keeps it current (setGuests) so a save can store them
+	vipLine: { Types.Guest }, -- the guests waiting in the VIP line, kept as loaded (plan 5 fills it)
+	firstRare: boolean, -- a brand-new save: its door gives the first rare guest, once (SaveSchema.isBrandNew)
 }
 
 -- A star DJ's guest set: who, their income multiplier, and when it ends (server time).
@@ -78,6 +82,9 @@ function PlayerState.create(player: Player, plot: Model, saved: SaveSchema.SaveD
 		settings = table.clone(saved.settings),
 		stats = table.clone(saved.stats),
 		staff = table.clone(saved.staff),
+		guests = SaveSchema.guestsFromSaved(saved.guests),
+		vipLine = SaveSchema.guestsFromSaved(saved.vipLine),
+		firstRare = SaveSchema.isBrandNew(saved),
 	}
 	states[player] = state
 	PlayerState.setCash(state, state.cash)
@@ -111,6 +118,9 @@ function PlayerState.snapshot(state: State): SaveSchema.SaveData
 		ownedDjs = list(state.ownedDjs),
 		settings = table.clone(state.settings),
 		staff = table.clone(state.staff),
+		guests = SaveSchema.guestsToSaved(state.guests),
+		awayAt = os.time(), -- the server's clock, never the client's; nothing reads it until plan 5
+		vipLine = SaveSchema.guestsToSaved(state.vipLine),
 	}
 end
 
@@ -189,6 +199,13 @@ function PlayerState.mirror(state: State)
 	)
 end
 
+-- Sets the guests inside (Services/Door calls it whenever someone comes in or goes home): they earn, so the income
+-- is worked out again. The list is copied; the door keeps its own.
+function PlayerState.setGuests(state: State, guests: { Types.Guest })
+	state.guests = table.clone(guests)
+	PlayerState.updateIncome(state)
+end
+
 -- Tracks the player bought in the shop (the starter tracks don't count for the bonus).
 function PlayerState.tracksBought(state: State): number
 	local count = 0
@@ -212,8 +229,9 @@ function PlayerState.hasFeature(state: State, feature: Types.Feature): boolean
 end
 
 -- Recomputes the plot's income from what it has built and what's going on. A star DJ's set counts
--- like a boost (the stronger of the two applies; they never stack). The guests shown come from the
--- door (Services/Door): how many the owner has let in.
+-- like a boost (the stronger of the two applies; they never stack). The guests inside (Services/Door keeps
+-- `state.guests`) earn on top of the built income and count for the track bonus, the boost and the speaker;
+-- `baseIncome` stays the items' alone, for tips.
 function PlayerState.updateIncome(state: State)
 	state.baseIncome = Income.perSecond(state.locationId, state.bought)
 	local boost = if state.boost then state.boost.multiplier else 1
@@ -227,6 +245,7 @@ function PlayerState.updateIncome(state: State)
 		tracksBought = PlayerState.tracksBought(state),
 		boost = boost,
 		speakerBlown = state.speakerBlown,
+		guests = GuestIncome.total(state.guests),
 	}) * sound)
 end
 

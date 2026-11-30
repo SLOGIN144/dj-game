@@ -181,6 +181,13 @@ return {
 		T.near(Income.total(10, { tracksBought = 1, boost = 1.5, speakerBlown = true }), 10 * 1.05 * 1.5 * 0.75)
 	end,
 
+	["the guests inside add to the income, and the track bonus, the boost and a blown speaker apply to them too"] = function()
+		T.near(Income.total(10, { tracksBought = 0, boost = 1, speakerBlown = false, guests = 5 }), 15)
+		T.near(Income.total(10, { tracksBought = 0, boost = 1, speakerBlown = false }), 10, nil, "guests are optional")
+		T.near(Income.total(0, { tracksBought = 0, boost = 2, speakerBlown = false, guests = 5 }), 10)
+		T.near(Income.total(10, { tracksBought = 2, boost = 1, speakerBlown = true, guests = 10 }), 20 * 1.1 * 0.75)
+	end,
+
 	-- Bounds (where imported art goes)
 	["an imported model goes at the bottom centre of its blockout"] = function()
 		local specs = {

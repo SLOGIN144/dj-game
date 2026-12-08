@@ -14,11 +14,14 @@ export type Ring = { count: number, radius: number, speed: number, height: numbe
 
 -- The size of a standing guest at scale 1, in studs. `armSpan` is the widest look with its arms out, 4 at WidthScale 1
 -- (the comment on Balance.Guests.seatWidth), which is what a seat's width is made for: a guest sits only if
--- armSpan * scale fits Balance.Guests.seatWidth. `bodyWidth` (about 2.6 across the shoulders) and `standHeight` (5.6) are
--- GUESS until Task 14 prints the real rigs' sizes; they size the box that is checked against the room's paths.
+-- armSpan * scale fits Balance.Guests.seatWidth. `bodyWidth`, `bodyDepth` and `standHeight` size the box that
+-- Controllers/GuestFit checks against the room's paths. Measured 2026-12-08 on the 20 rigs in GuestRigs (their R15 body
+-- parts, arms hanging): 3.85 to 4.02 wide, 1.16 to 1.20 deep, 5.17 to 5.20 to the top of the head. Hair adds about
+-- 0.3 to the height (the Pizza Fan, the one rig whose hair sits on the head in the template, measures 5.51 with it).
 GuestView.armSpan = 4
-GuestView.bodyWidth = 2.6
-GuestView.standHeight = 5.6
+GuestView.bodyWidth = 4.0
+GuestView.bodyDepth = 1.2
+GuestView.standHeight = 5.5
 
 -- R15 sockets that sit in the same place, so a costume piece on one takes the look's own accessory off all of them: a
 -- hat sits where hair does, and a face accessory may be on the front or the centre of the face.

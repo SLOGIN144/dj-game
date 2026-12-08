@@ -5,12 +5,15 @@
 -- Custom so Roblox draws nothing, as two DJ-board-like rows: "Let in" with the queue under it [E], and "Collect"
 -- with the jar's amount in gold [F]. A row whose prompt can't be used right now (nobody queuing, an empty jar)
 -- turns into a dark well but stays, so the panel keeps its shape; a full register turns the collect row
--- pink-orange with a FULL tag. Only the owner sees it; visitors see the desk and the jar.
+-- pink-orange with a FULL tag. A third row, Guests, is a plain button (tap, click, G, or Select on a gamepad): it shows
+-- how many guests are inside and opens the guest list (UI/GuestList). Only the owner sees it; visitors see the desk and
+-- the jar.
 --
 -- This client also switches the prompts on and off from the plot's "Queue" and "Register" attributes (the owner's
 -- local copy; the server checks every trigger anyway). Keys and gamepad buttons are the prompts' own; on a touch
 -- screen, or with the mouse, the rows are buttons that hold the prompt (`InputHoldBegin` / `InputHoldEnd`).
 
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +23,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
+local GuestList = require(script.Parent.GuestList)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
 local Style = require(script.Parent.Style)
 local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
@@ -28,7 +32,7 @@ local FrontDeskHud = {}
 
 -- The canvas at scale 1, in px. The plaque overhangs the panel's top edge by half its height.
 local WIDTH = 248
-local HEIGHT = 164
+local HEIGHT = 222 -- the plaque's half, three rows of 50 and their gaps (the third row, "Guests", opens the guest list)
 local PLAQUE_HEIGHT = 36
 local PLAQUE_WIDTH = 176
 local PANEL_TOP = PLAQUE_HEIGHT / 2
@@ -43,6 +47,7 @@ local CHIP_SPACE = CHIP + 14 -- the chip and its gaps, at the row's right end
 local TAG_WIDTH = 42
 local TAG_HEIGHT = 20
 local ACTION_SIZE = 20
+local GUESTS_PAD = Enum.KeyCode.ButtonSelect -- the gamepad button that opens the guest list (X and Y are Let in and Collect)
 local DETAIL_SIZE = UiKit.MIN_TEXT -- 16 px, 12 px at the smallest scale
 local CHECK_EVERY = 0.1 -- seconds between looks at the desk and the distance
 local SHOW = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -80,6 +85,15 @@ local gui: BillboardGui
 local root: CanvasGroup
 local scale: UIScale
 local rows: { Row } = {}
+type GuestsRow = {
+	button: TextButton,
+	detail: TextLabel,
+	chip: Frame,
+	chipStroke: UIStroke,
+	key: TextLabel,
+	glyph: ImageLabel,
+}
+local guestsRow: GuestsRow? = nil
 local visible = false
 local full = false -- the register is full (the plot's "RegisterFull", from the server)
 local fit = 1 -- the panel's scale for this screen
@@ -151,6 +165,66 @@ local function line(parent: Instance, name: string, size: number, at: UDim2, wid
 	return label
 end
 
+-- The icon tile on the left of a row, like the DJ board's (05-dj-board.png). Returns the tile, its gradient, its paint
+-- and its icon.
+local function makeTile(
+	surface: Frame,
+	icon: string,
+	paint: { top: Color3, bottom: Color3 }
+): (Frame, UIGradient, ColorSequence, ImageLabel)
+	local tile = Instance.new("Frame")
+	tile.Name = "Tile"
+	tile.AnchorPoint = Vector2.new(0, 0.5)
+	tile.Position = UDim2.new(0, 8, 0.5, 0)
+	tile.Size = UDim2.fromOffset(TILE, TILE)
+	tile.BackgroundColor3 = Color3.new(1, 1, 1)
+	tile.BorderSizePixel = 0
+	tile.Parent = surface
+	Style.corner(tile, UDim.new(0, 10))
+	Style.stroke(tile, Style.OUTLINE_COLOUR)
+	local tilePaint = ColorSequence.new(paint.top, paint.bottom)
+	local tileGradient = Instance.new("UIGradient")
+	tileGradient.Rotation = 90
+	tileGradient.Color = tilePaint
+	tileGradient.Parent = tile
+	local image = Style.icon(tile, "Icon", icon, UDim2.fromScale(0.68, 0.68), UDim2.fromScale(0.5, 0.5))
+	Style.graphic(tile)
+	return tile, tileGradient, tilePaint, image
+end
+
+-- The key chip on the right of a row: a white tile with a dark letter, like the "B" on the Shop button (01-hud.png),
+-- or the gamepad button's picture. Returns the chip, its outline, its pulse scale, the letter and the picture.
+local function makeChip(surface: Frame): (Frame, UIStroke, UIScale, TextLabel, ImageLabel)
+	local chip = Instance.new("Frame")
+	chip.Name = "Chip"
+	chip.AnchorPoint = Vector2.new(1, 0.5)
+	chip.Position = UDim2.new(1, -8, 0.5, 0)
+	chip.Size = UDim2.fromOffset(CHIP, CHIP)
+	chip.BackgroundColor3 = Style.TEXT
+	chip.BorderSizePixel = 0
+	chip.Parent = surface
+	Style.corner(chip, UDim.new(0, 8))
+	local chipStroke = Style.stroke(chip, Style.OUTLINE_COLOUR)
+	local chipScale = Instance.new("UIScale")
+	chipScale.Parent = chip
+	local key = Style.label(chip, "Key", "", UDim2.fromScale(1, 1), UDim2.new(), UiKit.INK, Style.FONT)
+	key.TextScaled = false
+	key.TextSize = UiKit.DETAIL_SIZE
+	local keyOutline = key:FindFirstChild("TextOutline")
+	if keyOutline then
+		keyOutline:Destroy() -- a dark letter on a light tile needs none
+	end
+	local glyph = Instance.new("ImageLabel")
+	glyph.Name = "Glyph"
+	glyph.BackgroundTransparency = 1
+	glyph.Size = UDim2.fromScale(1, 1)
+	glyph.ScaleType = Enum.ScaleType.Fit
+	glyph.Visible = false
+	glyph.Parent = chip
+	Style.graphic(chip)
+	return chip, chipStroke, chipScale, key, glyph
+end
+
 local function makeRow(
 	panel: Frame,
 	name: string,
@@ -170,24 +244,7 @@ local function makeRow(
 	-- Everything sits inside the surface, so it sinks with the press (roblox-ui skill).
 	local surface = button:FindFirstChild("Surface") :: Frame
 
-	-- The icon tile on the left, like the DJ board's (05-dj-board.png).
-	local tile = Instance.new("Frame")
-	tile.Name = "Tile"
-	tile.AnchorPoint = Vector2.new(0, 0.5)
-	tile.Position = UDim2.new(0, 8, 0.5, 0)
-	tile.Size = UDim2.fromOffset(TILE, TILE)
-	tile.BackgroundColor3 = Color3.new(1, 1, 1)
-	tile.BorderSizePixel = 0
-	tile.Parent = surface
-	Style.corner(tile, UDim.new(0, 10))
-	Style.stroke(tile, Style.OUTLINE_COLOUR)
-	local tilePaint = ColorSequence.new(paint.top, paint.bottom)
-	local tileGradient = Instance.new("UIGradient")
-	tileGradient.Rotation = 90
-	tileGradient.Color = tilePaint
-	tileGradient.Parent = tile
-	local image = Style.icon(tile, "Icon", icon, UDim2.fromScale(0.68, 0.68), UDim2.fromScale(0.5, 0.5))
-	Style.graphic(tile)
+	local tile, tileGradient, tilePaint, image = makeTile(surface, icon, paint)
 
 	-- The action and the line under it (the queue, or the jar's amount).
 	local actionWidth = if withTag then UDim.new(0, 70) else UDim.new(1, -(TEXT_LEFT + CHIP_SPACE))
@@ -224,35 +281,7 @@ local function makeRow(
 		tag = made
 	end
 
-	-- The key chip on the right: a white tile with a dark letter, like the "B" on the Shop button (01-hud.png),
-	-- or the gamepad button's picture.
-	local chip = Instance.new("Frame")
-	chip.Name = "Chip"
-	chip.AnchorPoint = Vector2.new(1, 0.5)
-	chip.Position = UDim2.new(1, -8, 0.5, 0)
-	chip.Size = UDim2.fromOffset(CHIP, CHIP)
-	chip.BackgroundColor3 = Style.TEXT
-	chip.BorderSizePixel = 0
-	chip.Parent = surface
-	Style.corner(chip, UDim.new(0, 8))
-	local chipStroke = Style.stroke(chip, Style.OUTLINE_COLOUR)
-	local chipScale = Instance.new("UIScale")
-	chipScale.Parent = chip
-	local key = Style.label(chip, "Key", "", UDim2.fromScale(1, 1), UDim2.new(), UiKit.INK, Style.FONT)
-	key.TextScaled = false
-	key.TextSize = UiKit.DETAIL_SIZE
-	local keyOutline = key:FindFirstChild("TextOutline")
-	if keyOutline then
-		keyOutline:Destroy() -- a dark letter on a light tile needs none
-	end
-	local glyph = Instance.new("ImageLabel")
-	glyph.Name = "Glyph"
-	glyph.BackgroundTransparency = 1
-	glyph.Size = UDim2.fromScale(1, 1)
-	glyph.ScaleType = Enum.ScaleType.Fit
-	glyph.Visible = false
-	glyph.Parent = chip
-	Style.graphic(chip)
+	local chip, chipStroke, chipScale, key, glyph = makeChip(surface)
 
 	local row: Row = {
 		button = button,
@@ -309,6 +338,75 @@ local function makeRow(
 	updateChip(row)
 	paintRow(row)
 	return row
+end
+
+-- The chip of the Guests row: "G" on a keyboard, the gamepad button's picture on a pad, nothing on a touch screen.
+local function updateGuestsChip()
+	local row = guestsRow
+	if not row then
+		return
+	end
+	local input = UserInputService.PreferredInput
+	local pad = input == Enum.PreferredInput.Gamepad
+	row.chip.Visible = input ~= Enum.PreferredInput.Touch
+	row.chip.BackgroundTransparency = if pad then 1 else 0
+	row.glyph.Visible = pad
+	row.key.Visible = not pad
+	row.chipStroke.Enabled = not pad
+	if pad then
+		row.glyph.Image = UserInputService:GetImageForKeyCode(GUESTS_PAD)
+	end
+end
+
+-- The third row: how many guests are inside, and a tap, a click or the G key opens the guest list. It is not a
+-- prompt, so it is always lit.
+local function makeGuestsRow(panel: Frame, y: number): GuestsRow
+	local button = Style.button(panel, "Guests", "", UDim2.new(1, -PAD * 2, 0, ROW_HEIGHT), UDim2.fromOffset(PAD, y))
+	local lock = button:FindFirstChild("Lock", true)
+	if lock then
+		lock:Destroy()
+	end
+	local surface = button:FindFirstChild("Surface") :: Frame
+	makeTile(surface, "star", UiKit.PAINT.gold)
+	local action = line(
+		surface,
+		"Action",
+		ACTION_SIZE,
+		UDim2.fromOffset(TEXT_LEFT, 4),
+		UDim.new(1, -(TEXT_LEFT + CHIP_SPACE)),
+		Style.TEXT,
+		Style.FONT
+	)
+	action.Text = "Guests"
+	local detail = line(
+		surface,
+		"Detail",
+		DETAIL_SIZE,
+		UDim2.fromOffset(TEXT_LEFT, 27),
+		UDim.new(1, -(TEXT_LEFT + CHIP_SPACE)),
+		Style.MUTED,
+		Style.BODY
+	)
+	local chip, chipStroke, _, key, glyph = makeChip(surface)
+	key.Text = "G"
+	button.Activated:Connect(function()
+		GuestList.open()
+	end)
+	return { button = button, detail = detail, chip = chip, chipStroke = chipStroke, key = key, glyph = glyph }
+end
+
+-- The G key (and the gamepad's Select) opens and closes the guest list while the panel shows, that is, within reach of
+-- the desk.
+local function onGuestsKey(_name: string, state: Enum.UserInputState): Enum.ContextActionResult
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if GuestList.isOpen() then
+		GuestList.close()
+	else
+		GuestList.open()
+	end
+	return Enum.ContextActionResult.Sink
 end
 
 -- Sizes the canvas for this screen. The panel is drawn at scale 1 and shrunk or grown by `scale`.
@@ -389,6 +487,8 @@ local function build()
 			true
 		)
 	)
+	guestsRow = makeGuestsRow(panel, FIRST_ROW + (ROW_HEIGHT + ROW_GAP) * 2)
+	updateGuestsChip()
 	fitScreen()
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
@@ -399,10 +499,13 @@ local function show(on: boolean)
 	end
 	visible = on
 	if on then
+		-- Binding the same name twice replaces the first; `show` only acts when `on ~= visible`.
+		ContextActionService:BindAction("OpenGuestList", onGuestsKey, false, Enum.KeyCode.G, GUESTS_PAD)
 		gui.Enabled = true
 		TweenService:Create(scale, SHOW, { Scale = fit }):Play()
 		TweenService:Create(root, SHOW, { GroupTransparency = 0 }):Play()
 	else
+		ContextActionService:UnbindAction("OpenGuestList")
 		TweenService:Create(scale, HIDE, { Scale = fit * HIDDEN_SCALE }):Play()
 		local fade = TweenService:Create(root, HIDE, { GroupTransparency = 1 })
 		fade.Completed:Once(function()
@@ -448,6 +551,17 @@ local function update(plot: Model)
 		elseif queue == 1 then "1 waiting"
 		else string.format("%d waiting", queue)
 	rows[2].detail.Text = Format.money(cash)
+	-- At a full club E does not let anyone in: it asks who goes home (the make-room panel), so the row says so.
+	local capacity = number(plot, "Capacity")
+	rows[1].action.Text = if queue > 0
+			and capacity > 0
+			and number(plot, "Guests") >= capacity
+		then "Make room"
+		else "Let in"
+	local row = guestsRow
+	if row then
+		row.detail.Text = string.format("%d of %d inside", number(plot, "Guests"), number(plot, "Capacity"))
+	end
 
 	local character = player.Character
 	local body = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -479,6 +593,7 @@ local function watchViewport()
 end
 
 function FrontDeskHud.start()
+	GuestList.start()
 	build()
 	watchViewport()
 	ProximityPromptService.PromptShown:Connect(function(prompt)
@@ -502,6 +617,7 @@ function FrontDeskHud.start()
 			updateChip(row)
 			paintRow(row)
 		end
+		updateGuestsChip()
 	end)
 
 	local plot = OwnPlot.wait()

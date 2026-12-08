@@ -2,13 +2,15 @@
 -- Builds the 20 guests of Config/Guests once, when the server starts, as R15 rigs in ReplicatedStorage.GuestRigs
 -- (docs/superpowers/specs/2026-11-08-living-guests-design.md). Clients clone them: no guest is a server
 -- character, so the server stays cheap and nothing can push a guest around. Each rig's root is anchored and its
--- limbs are free, so an Animator on the client can play walk and dance clips on it.
+-- limbs are free, so an Animator on the client can play walk and dance clips on it. The role art (costumes and orbit
+-- meshes) is shared once by shareArt.
 --
 -- Players:CreateHumanoidModelFromDescriptionAsync loads the catalog items; the club's own shirts are images, not
 -- catalog shirts, so their ShirtTemplate is set on the rig after it's built.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 
@@ -83,6 +85,26 @@ local function build(index: number, outfit: GuestConfig.Outfit, folder: Folder)
 	rig.Parent = folder
 end
 
+-- Copies the role art (ServerStorage > Art > guests > <role>, plan 7 of docs/superpowers/specs/2026-11-17-guests-who-
+-- stay-design.md) to ReplicatedStorage.GuestArt once, so clients can read it. Scripts in it are removed: art never runs
+-- code. Nothing is made when there is no art yet; the client then falls back to the look rig, a coloured name tag and
+-- plain notes (Controllers/Guests, Controllers/GuestOrbits).
+local function shareArt()
+	local root = ServerStorage:FindFirstChild("Art")
+	local guests = if root then root:FindFirstChild("guests") else nil
+	if not guests then
+		return
+	end
+	local copy = guests:Clone()
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("LuaSourceContainer") then
+			descendant:Destroy()
+		end
+	end
+	copy.Name = "GuestArt"
+	copy.Parent = ReplicatedStorage
+end
+
 function GuestRigs.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "GuestRigs"
@@ -90,6 +112,7 @@ function GuestRigs.start()
 	for index, outfit in GuestConfig.outfits do
 		task.spawn(build, index, outfit, folder)
 	end
+	shareArt()
 end
 
 return GuestRigs

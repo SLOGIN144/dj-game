@@ -163,6 +163,117 @@ return {
 		)
 	end,
 
+	["a rarer guest has more notes, a common none, and a phone has fewer"] = function()
+		T.equal(GuestView.orbitNotes("common", false), 0)
+		local last = 0
+		for _, rarity in { "rare", "epic", "legendary", "secret" } do
+			local notes = GuestView.orbitNotes(rarity :: Types.Rarity, false)
+			T.truthy(notes > last, rarity .. " has more than the one below")
+			T.truthy(GuestView.orbitNotes(rarity :: Types.Rarity, true) < notes, rarity .. " has fewer on a phone")
+			T.truthy(GuestView.orbitNotes(rarity :: Types.Rarity, true) >= 1)
+			last = notes
+		end
+	end,
+
+	["an epic guest has a ring going the other way, and a phone's rings are slower"] = function()
+		local rings = GuestView.orbitRings("epic", false)
+		T.truthy(rings[1].speed > 0)
+		T.truthy(rings[2].speed < 0)
+		local slow = GuestView.orbitRings("epic", true)
+		T.truthy(math.abs(slow[1].speed) < math.abs(rings[1].speed))
+		T.equal(#GuestView.orbitRings("common", false), 0)
+	end,
+
+	["a note is placed on its ring and moves with the time and the guest's size"] = function()
+		local ring = { count = 4, radius = 2, speed = 1, height = 0.5 }
+		local x, y, z = GuestView.orbitOffset(ring, 1, 0, 1)
+		T.near(x, 2)
+		T.near(y, 0.5)
+		T.near(z, 0)
+		local x2, _, z2 = GuestView.orbitOffset(ring, 2, 0, 1)
+		T.near(x2, 0, 1e-9)
+		T.near(z2, 2)
+		local x3, y3, z3 = GuestView.orbitOffset(ring, 1, 0, 2)
+		T.near(x3, 4)
+		T.near(y3, 1)
+		T.near(z3, 0)
+		local x4, _, z4 = GuestView.orbitOffset(ring, 1, math.pi / 2, 1)
+		T.near(x4, 0, 1e-9)
+		T.near(z4, 2)
+	end,
+
+	["an art mesh is placed on its tilted ring, bobs and spins on its own"] = function()
+		local ring = { count = 4, radius = 2, height = 1, speed = 1, tilt = 0, spin = 2, bob = 0 }
+		local x, y, z, spin = GuestView.artOffset(ring, 1, 0, 1)
+		T.near(x, 2)
+		T.near(y, 1)
+		T.near(z, 0)
+		T.near(spin, 0)
+		local _, _, _, later = GuestView.artOffset(ring, 1, 1, 1)
+		T.near(later, 2)
+		-- Tilted 90 degrees, the quarter turn that was on z goes up instead.
+		local tilted = { count = 4, radius = 2, height = 0, speed = 1, tilt = 90, spin = 0, bob = 0 }
+		local _, ty, tz = GuestView.artOffset(tilted, 2, 0, 1)
+		T.near(ty, -2, 1e-9)
+		T.near(tz, 0, 1e-9)
+		-- Scaled with the guest.
+		local bx, by = GuestView.artOffset(ring, 1, 0, 2)
+		T.near(bx, 4)
+		T.near(by, 2)
+		-- A bobbing mesh stays within `bob` studs of its height, and each note bobs out of step with the others.
+		local bobbing = { count = 4, radius = 2, height = 1, speed = 1, tilt = 0, spin = 0, bob = 0.5 }
+		local _, up1 = GuestView.artOffset(bobbing, 1, 0.3, 1)
+		local _, up2 = GuestView.artOffset(bobbing, 2, 0.3, 1)
+		T.truthy(math.abs(up1 - 1) <= 0.5 + 1e-9 and math.abs(up2 - 1) <= 0.5 + 1e-9, "within the bob")
+		T.truthy(math.abs(up1 - up2) > 1e-6, "out of step")
+		-- Fewer and slower on a phone.
+		local low = GuestView.lowRing(ring, true)
+		T.truthy(low.count < ring.count and low.speed < ring.speed)
+		T.equal(GuestView.lowRing(ring, false), ring)
+	end,
+
+	["a candidate with its own notes count uses it"] = function()
+		local candidates = {
+			{ rarity = "rare" :: Types.Rarity, distance = 1, notes = 7 },
+			{ rarity = "rare" :: Types.Rarity, distance = 2 },
+		}
+		T.equal(table.concat(GuestView.pickOrbits(candidates, 7, false), ","), "1")
+		T.equal(
+			table.concat(GuestView.pickOrbits(candidates, 7 + GuestView.orbitNotes("rare", false), false), ","),
+			"1,2"
+		)
+	end,
+
+	["a candidate with no notes at all is never picked"] = function()
+		local candidates = {
+			{ rarity = "rare" :: Types.Rarity, distance = 1, notes = 0 },
+			{ rarity = "rare" :: Types.Rarity, distance = 2 },
+		}
+		T.equal(table.concat(GuestView.pickOrbits(candidates, 99, false), ","), "2")
+	end,
+
+	["the notes go to the rarest guests, then the nearest, while the budget lasts"] = function()
+		local candidates = {
+			{ rarity = "secret" :: Types.Rarity, distance = 40 },
+			{ rarity = "rare" :: Types.Rarity, distance = 10 },
+			{ rarity = "epic" :: Types.Rarity, distance = 5 },
+			{ rarity = "common" :: Types.Rarity, distance = 1 },
+		}
+		local budget = GuestView.orbitNotes("secret", false) + GuestView.orbitNotes("epic", false)
+		local picked = GuestView.pickOrbits(candidates, budget, false)
+		T.equal(table.concat(picked, ","), "1,3")
+		-- A guest whose notes do not fit is skipped, a smaller one still gets its own.
+		local skipped = GuestView.pickOrbits(candidates, GuestView.orbitNotes("secret", false) - 1, false)
+		T.equal(table.concat(skipped, ","), "3,2")
+		T.equal(#GuestView.pickOrbits(candidates, 0, false), 0)
+		-- Same rarity: the nearer first.
+		local pair = {
+			{ rarity = "rare" :: Types.Rarity, distance = 30 },
+			{ rarity = "rare" :: Types.Rarity, distance = 3 },
+		}
+		T.equal(GuestView.pickOrbits(pair, GuestView.orbitNotes("rare", false), false)[1], 2)
+	end,
+
 	["the give-up times keep their place in the line, blanks included"] = function()
 		local times = GuestView.parseGiveUps("10,,12")
 		T.equal(times[1], 10)

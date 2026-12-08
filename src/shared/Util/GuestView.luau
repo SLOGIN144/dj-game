@@ -213,4 +213,121 @@ function GuestView.parseGiveUps(text: string): { [number]: number }
 	return result
 end
 
+-- `notes`: how many pieces the guest has when its role art brings its own orbit meshes; nil: plain notes by rarity.
+-- 0 means the role has art and no orbit, so it gets none (Filip, 2026-11-30: the promoter has nothing spinning around him).
+export type Candidate = { rarity: Types.Rarity, distance: number, notes: number? }
+
+-- One ring of an art mesh (Config/GuestView.Ring plus the mesh's own spin, tilt in degrees, and bob in studs).
+export type ArtRing = {
+	count: number,
+	radius: number,
+	height: number,
+	speed: number,
+	tilt: number,
+	spin: number,
+	bob: number,
+}
+
+-- The rings of notes a guest of this rarity has: Config/GuestView's, or on a phone (or with low graphics) fewer in
+-- each ring and slower. Nothing for a common guest.
+function GuestView.orbitRings(rarity: Types.Rarity, small: boolean): { View.Ring }
+	local rings = View.orbits[rarity]
+	if not rings then
+		return {}
+	end
+	if not small then
+		return rings
+	end
+	local result: { View.Ring } = {}
+	for _, ring in rings do
+		table.insert(result, {
+			count = math.max(1, math.floor(ring.count * View.orbitLow.count + 0.5)),
+			radius = ring.radius,
+			speed = ring.speed * View.orbitLow.speed,
+			height = ring.height,
+		})
+	end
+	return result
+end
+
+-- How many notes a guest of this rarity has in all.
+function GuestView.orbitNotes(rarity: Types.Rarity, small: boolean): number
+	local total = 0
+	for _, ring in GuestView.orbitRings(rarity, small) do
+		total += ring.count
+	end
+	return total
+end
+
+-- Where note `index` (1..ring.count) of a ring is at `time` seconds, from the guest's waist: x, y, z in studs, for a
+-- guest drawn at `scale` times the normal size.
+function GuestView.orbitOffset(ring: View.Ring, index: number, time: number, scale: number): (number, number, number)
+	local angle = time * ring.speed + (index - 1) / ring.count * 2 * math.pi
+	return math.cos(angle) * ring.radius * scale, ring.height * scale, math.sin(angle) * ring.radius * scale
+end
+
+-- Where note `index` (1..ring.count) of an art ring is at `time` seconds, from the guest's waist, for a guest at `scale`:
+-- x, y, z in studs and the mesh's own spin angle in radians. The ring lies in a plane tilted `tilt` degrees about the
+-- x axis, and bobs up and down by `bob` studs.
+function GuestView.artOffset(
+	ring: ArtRing,
+	index: number,
+	time: number,
+	scale: number
+): (number, number, number, number)
+	local angle = time * ring.speed + (index - 1) / ring.count * 2 * math.pi
+	local flatX = math.cos(angle) * ring.radius
+	local flatZ = math.sin(angle) * ring.radius
+	local tilt = math.rad(ring.tilt)
+	local y = ring.height - flatZ * math.sin(tilt) + math.sin(time * 2 + index) * ring.bob
+	local z = flatZ * math.cos(tilt)
+	return flatX * scale, y * scale, z * scale, time * ring.spin
+end
+
+-- A ring for a phone or low graphics: fewer pieces and slower (the spin too); the same ring otherwise.
+function GuestView.lowRing(ring: ArtRing, small: boolean): ArtRing
+	if not small then
+		return ring
+	end
+	return {
+		count = math.max(1, math.floor(ring.count * View.orbitLow.count + 0.5)),
+		radius = ring.radius,
+		height = ring.height,
+		speed = ring.speed * View.orbitLow.speed,
+		tilt = ring.tilt,
+		spin = ring.spin * View.orbitLow.speed,
+		bob = ring.bob,
+	}
+end
+
+-- Which candidates (by place in the list) get their notes: rarest first, nearer first, while the notes fit in
+-- `budget`. A guest whose notes do not fit is skipped and a smaller one may still fit. The order is the order of use.
+function GuestView.pickOrbits(candidates: { Candidate }, budget: number, small: boolean): { number }
+	local order: { number } = {}
+	for index in candidates do
+		table.insert(order, index)
+	end
+	table.sort(order, function(a, b)
+		local rankA = GuestRarity.index[candidates[a].rarity] or 1
+		local rankB = GuestRarity.index[candidates[b].rarity] or 1
+		if rankA ~= rankB then
+			return rankA > rankB
+		end
+		if candidates[a].distance ~= candidates[b].distance then
+			return candidates[a].distance < candidates[b].distance
+		end
+		return a < b
+	end)
+	local picked: { number } = {}
+	local left = budget
+	for _, index in order do
+		local notes = candidates[index].notes or GuestView.orbitNotes(candidates[index].rarity, small)
+		if notes > 0 and notes <= left then
+			left -= notes
+			table.insert(picked, index)
+		end
+	end
+	return picked
+end
+
 return GuestView

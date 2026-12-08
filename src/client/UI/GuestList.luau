@@ -52,8 +52,9 @@ type Shell = {
 	gui: ScreenGui,
 	panel: Frame,
 	list: ScrollingFrame,
-	fit: UIScale,
 	listTop: number,
+	tightTop: number, -- where the list starts instead when the screen is too short for `listTop` (a phone held sideways)
+	caption: TextLabel?, -- a line over the list that is left out then
 	bottom: number,
 	count: number, -- the rows the list holds now
 }
@@ -82,7 +83,11 @@ local function insideNow(): { Types.Guest }
 	return if plot then GuestLine.decode(plotText(plot, "InsideGuests")) else {}
 end
 
--- A list panel's height follows its rows (as in UI/DjBoard), and it sits under the HUD.
+-- A list panel's size follows its rows (as in UI/DjBoard), and it sits under the HUD. On a screen too narrow for
+-- PANEL_WIDTH the panel is narrower; it is not scaled down (Style.fit), because a scaled panel takes its buttons under
+-- the smallest touch size (UiKit.MIN_BUTTON) and its text under the smallest readable size (UiKit.MIN_TEXT_PHONE) in
+-- real pixels, which is what the UI checker counts. Where even one row under `listTop` would not fit under the HUD
+-- (the smallest phone), the list starts at `tightTop` and the caption is left out.
 local function layout(shell: Shell)
 	local count = shell.count
 	local content = count * UiKit.ROW_HEIGHT
@@ -90,11 +95,19 @@ local function layout(shell: Shell)
 		+ Style.OUTLINE * 2
 		+ UiKit.ROW_SHADOW
 		+ 2
-	local room = Style.designSize().Y
-	local height = math.min(shell.listTop + content + shell.bottom, (room - Style.panelTop() - 24) / shell.fit.Scale)
-	height = math.max(height, shell.listTop + UiKit.ROW_HEIGHT + shell.bottom)
-	shell.panel.Size = UDim2.fromOffset(PANEL_WIDTH, height)
-	shell.panel.Position = UDim2.new(0.5, 0, 0, Style.panelTop() + height * shell.fit.Scale / 2)
+	local size = Style.designSize()
+	local room = size.Y - Style.panelTop() - 24
+	local width = math.min(PANEL_WIDTH, size.X - 2 * UiKit.PANEL_FIT_MARGIN)
+	local tight = room < shell.listTop + UiKit.ROW_HEIGHT + shell.bottom
+	local listTop = if tight then shell.tightTop else shell.listTop
+	local height = math.max(math.min(listTop + content + shell.bottom, room), listTop + UiKit.ROW_HEIGHT + shell.bottom)
+	shell.panel.Size = UDim2.fromOffset(width, height)
+	shell.panel.Position = UDim2.new(0.5, 0, 0, Style.panelTop() + height / 2)
+	shell.list.Position = UDim2.fromOffset(PAD - 4, listTop)
+	shell.list.Size = UDim2.new(0, width - 2 * PAD + 14, 1, -(listTop + shell.bottom))
+	if shell.caption then
+		shell.caption.Visible = not tight
+	end
 end
 
 -- A screen with a big panel, a title plaque, a close button and a list under `listTop`.
@@ -112,9 +125,8 @@ local function makeShell(name: string, title: string, titleWidth: number, listTo
 		UDim2.fromOffset(PAD - 4, listTop),
 		UDim2.new(0, PANEL_WIDTH - 2 * PAD + 14, 1, -(listTop + bottom))
 	)
-	local fit = Style.fit(panel, PANEL_WIDTH + 40, math.huge)
 	local shell: Shell =
-		{ gui = gui, panel = panel, list = list, fit = fit, listTop = listTop, bottom = bottom, count = 0 }
+		{ gui = gui, panel = panel, list = list, listTop = listTop, tightTop = listTop, bottom = bottom, count = 0 }
 	Style.onResize(function()
 		layout(shell)
 	end)
@@ -131,7 +143,9 @@ local function clearRows(list: ScrollingFrame)
 end
 
 -- One guest as a list row (Style.listRow, like the shop's): tile, the title in the rarity's colour, the home floor,
--- what it earns in the price pill, and a SEND HOME button. A special guest's row has the rarity's outline.
+-- what it earns in the price pill, and a SEND HOME button. A special guest's row has the rarity's outline. `extra`
+-- (what a swap changes, "weakest", "at the door") goes before the home floor: on a narrow screen the end of the line
+-- is cut off, and the choice needs `extra` more than the floor.
 local function addRow(list: Instance, guest: Types.Guest, order: number, extra: string?): Style.ListRow
 	local tier = GuestRarity.byId[guest.rarity]
 	local tag = GuestView.tag(guest)
@@ -140,7 +154,7 @@ local function addRow(list: Instance, guest: Types.Guest, order: number, extra: 
 		"Guest" .. guest.id,
 		order,
 		tag.title,
-		if extra then tag.detail .. "  ·  " .. extra else tag.detail,
+		if extra then extra .. "  ·  " .. tag.detail else tag.detail,
 		"person",
 		View.tilePaints[guest.rarity]
 	)
@@ -207,11 +221,31 @@ local function summaryText(count: number): string
 	return string.format("%s  ·  At the door: %s", inside, GuestView.oddsLine(odds))
 end
 
-local function fillList()
+-- Whether the player's last input was a gamepad's: only then a button is selected for them (a selected button shows a
+-- selection box that a mouse or a finger does not need).
+local function usingGamepad(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+end
+
+local listButtons: { TextButton } = {} -- SEND HOME of each row, in the order of the rows
+
+-- Builds the rows again. That destroys the buttons, and a gamepad's selection goes with them: it is put back on the
+-- same place in the list (`place` when given, else where the selection was). The SURE? of a button that is gone is
+-- forgotten with it, so the next press on the new button asks again.
+local function fillList(place: number?)
 	local inside = insideNow()
+	local keep = place
+	local selected = GuiService.SelectedObject
+	if not keep and selected and selected:IsDescendantOf(listShell.list) then
+		local row = selected.Parent
+		keep = if row and row:IsA("GuiObject") then row.LayoutOrder else 1
+	end
+	table.clear(armedUntil)
 	clearRows(listShell.list)
+	table.clear(listButtons)
 	for order, guest in GuestView.drawOrder(inside) do
 		local parts = addRow(listShell.list, guest, order)
+		table.insert(listButtons, parts.buy)
 		parts.buy.Activated:Connect(function()
 			pressSendHome(guest, parts.buy)
 		end)
@@ -220,6 +254,9 @@ local function fillList()
 	listEmpty.Visible = #inside == 0
 	listLine.Text = summaryText(#inside)
 	layout(listShell)
+	if keep and #listButtons > 0 then
+		GuiService.SelectedObject = listButtons[math.clamp(keep, 1, #listButtons)]
+	end
 end
 
 function GuestList.isOpen(): boolean
@@ -250,7 +287,8 @@ function GuestList.open()
 		Enum.KeyCode.Backspace,
 		Enum.KeyCode.ButtonB
 	)
-	fillList()
+	-- A gamepad starts on the first row (the rarest guest); without one the list has no selection.
+	fillList(if usingGamepad() then 1 else nil)
 end
 
 function GuestList.close()
@@ -258,6 +296,10 @@ function GuestList.close()
 		listShell.gui.Enabled = false
 		ContextActionService:UnbindAction("GuestListKeys")
 		GuestTag.hold(false)
+		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(listShell.gui) then
+			GuiService.SelectedObject = nil
+		end
+		table.clear(armedUntil)
 	end
 end
 
@@ -321,6 +363,7 @@ local newcomer: Types.Guest? = nil -- who is at the door
 local rowButtons: { TextButton } = {} -- SEND HOME of each row, weakest first
 local rowGuests: { Types.Guest } = {}
 local highlight = 1
+local roomKey = "" -- the club's InsideGuests as the rows were built from it (followDoor builds again only when it changes)
 local openedAt = 0
 local roomPending = false -- a choice was sent; ignore presses until the panel is closed
 
@@ -426,6 +469,12 @@ local function fillRoom()
 	roomShell.count = #inside
 	layout(roomShell)
 	setHighlight(math.min(highlight, math.max(#rowButtons, 1)))
+	local plot = OwnPlot.get()
+	roomKey = if plot and not previewing then plotText(plot, "InsideGuests") else ""
+	-- The rows are new buttons, so a gamepad's selection goes back on the highlighted one.
+	if not previewing and usingGamepad() and rowButtons[highlight] then
+		GuiService.SelectedObject = rowButtons[highlight]
+	end
 end
 
 local function onRoomKey(_name: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
@@ -470,13 +519,11 @@ local function openRoom(who: Types.Guest)
 		)
 	end
 	fillRoom()
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and rowButtons[highlight] then
-		GuiService.SelectedObject = rowButtons[highlight]
-	end
 end
 
 -- The panel follows the door: it closes when the newcomer is no longer first in line or the club has room again,
--- and its rows follow who is inside.
+-- and its rows follow who is inside. The rows are built again only when somebody inside changed: a guest joining the
+-- back of the line must not take the button from under a finger, a click or a gamepad's selection.
 local function followDoor(plot: Model)
 	if not isRoomOpen() or not newcomer or previewing then
 		return
@@ -487,7 +534,9 @@ local function followDoor(plot: Model)
 		closeRoom()
 		return
 	end
-	fillRoom()
+	if plotText(plot, "InsideGuests") ~= roomKey then
+		fillRoom()
+	end
 end
 
 function GuestList.closeMakeRoom()
@@ -513,6 +562,9 @@ local function buildRoom()
 	caption.TextScaled = false
 	caption.TextSize = UiKit.CAPTION
 	caption.TextXAlignment = Enum.TextXAlignment.Left
+	-- The first row says "weakest" itself, so on the smallest phone the caption makes room for the list.
+	roomShell.caption = caption
+	roomShell.tightTop = CAPTION_TOP
 	local away = Style.button(
 		roomShell.panel,
 		"TurnAway",

@@ -824,6 +824,7 @@ function Style.select(button: GuiObject, on: boolean)
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = frame
 		Style.graphic(frame)
+		frame:SetAttribute("UiDecor", true) -- a drawing round the button, 5 px thick on purpose: the UI checker leaves it out
 	elseif not on and ring then
 		ring:Destroy()
 	end

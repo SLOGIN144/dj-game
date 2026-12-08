@@ -30,6 +30,7 @@ local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
+local GuestFit = require(script.Parent.GuestFit)
 local GuestOrbits = require(script.Parent.GuestOrbits)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local GuestRarity = require(ReplicatedStorage.Shared.Config.GuestRarity)
@@ -914,6 +915,7 @@ function Guests.start()
 		dances = dances,
 	}
 	GuestOrbits.start()
+	GuestFit.start()
 
 	-- Plots stream in after this starts; each gets its entry when it arrives.
 	PlotMixes.onPlot(function(plot: Model)

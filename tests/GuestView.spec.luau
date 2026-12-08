@@ -244,6 +244,14 @@ return {
 		)
 	end,
 
+	["what circles a guest: its art's own meshes, plain notes only without art, nothing for a plain role"] = function()
+		T.equal(GuestView.orbitKind("common", false, 0), "none")
+		T.equal(GuestView.orbitKind("common", true, 3), "none", "a common guest has no role art")
+		T.equal(GuestView.orbitKind("rare", true, 3), "art")
+		T.equal(GuestView.orbitKind("epic", false, 0), "notes", "a role with no art yet")
+		T.equal(GuestView.orbitKind("rare", true, 0), "none", "the promoter: art, and no orbit meshes in it")
+	end,
+
 	["a candidate with no notes at all is never picked"] = function()
 		local candidates = {
 			{ rarity = "rare" :: Types.Rarity, distance = 1, notes = 0 },

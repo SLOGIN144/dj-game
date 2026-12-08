@@ -277,6 +277,19 @@ function GuestView.orbitRings(rarity: Types.Rarity, small: boolean): { View.Ring
 	return result
 end
 
+-- What circles a guest: "art" (the meshes of its role's own Orbit folder), "notes" (the plain notes, for a rare-or-better
+-- role that has no art installed yet) or "none" (a common guest, or a role whose art has no orbit meshes: Filip, 2026-11-30,
+-- wanted the promoter plain, so art without an orbit means nothing spins).
+function GuestView.orbitKind(rarity: Types.Rarity, hasArt: boolean, orbitMeshes: number): "none" | "art" | "notes"
+	if rarity == "common" then
+		return "none"
+	end
+	if not hasArt then
+		return "notes"
+	end
+	return if orbitMeshes > 0 then "art" else "none"
+end
+
 -- How many notes a guest of this rarity has in all.
 function GuestView.orbitNotes(rarity: Types.Rarity, small: boolean): number
 	local total = 0

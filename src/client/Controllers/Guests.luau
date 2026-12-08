@@ -30,6 +30,7 @@ local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
 local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
+local GuestOrbits = require(script.Parent.GuestOrbits)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
 local GuestRarity = require(ReplicatedStorage.Shared.Config.GuestRarity)
 local GuestView = require(ReplicatedStorage.Shared.Util.GuestView)
@@ -70,8 +71,8 @@ type Guest = {
 	data: Types.Guest, -- what the door says this guest is: home floor, rarity, role, look
 	scale: number, -- its rarity's size (Config/GuestRarity)
 	tag: BillboardGui?, -- the coloured name tag of a special guest without role art
-	hasArt: boolean, -- its role has art installed (a Costume), so it wears no name tag and gets no plain notes
-	orbit: Instance?, -- the role art's Orbit folder, for Controllers/GuestOrbits (nil, or empty: nothing spins)
+	orbitKind: "none" | "art" | "notes", -- what circles it (Util/GuestView.orbitKind)
+	orbit: Instance?, -- the role art's Orbit folder, for Controllers/GuestOrbits (kind "art" only)
 	rig: Model,
 	root: BasePart,
 	head: BasePart?,
@@ -293,13 +294,25 @@ local function spawnGuest(data: Types.Guest, place: Place, position: Vector3, fa
 		made.Parent = rig
 		tag = made
 	end
+	-- What spins round it: the role art's own orbit meshes, plain notes when its role has no art yet, nothing when the
+	-- art has no orbit meshes (Filip, 2026-11-30: the promoter is a plain guest).
+	local orbitFolder = if art then art:FindFirstChild("Orbit") else nil
+	local meshes = 0
+	if orbitFolder then
+		for _, child in orbitFolder:GetChildren() do
+			if child:IsA("BasePart") then
+				meshes += 1
+			end
+		end
+	end
+	local orbitKind = GuestView.orbitKind(data.rarity, art ~= nil, meshes)
 	local guest: Guest = {
 		id = data.id,
 		data = data,
 		scale = scale,
 		tag = tag,
-		hasArt = art ~= nil,
-		orbit = if art then art:FindFirstChild("Orbit") else nil,
+		orbitKind = orbitKind,
+		orbit = if orbitKind == "art" then orbitFolder else nil,
 		rig = rig,
 		root = root,
 		head = headPart,
@@ -615,7 +628,8 @@ local function move(
 	dt: number,
 	seats: { CFrame },
 	roots: { BasePart },
-	frames: { CFrame }
+	frames: { CFrame },
+	targets: { GuestOrbits.Target }
 )
 	local origin = PlotSpace.origin(plot)
 	local lookAt: Vector3 = blockout.guests.lookAt
@@ -703,6 +717,15 @@ local function move(
 		local at = base + Vector3.new(0, up, 0)
 		roots[#roots + 1] = guest.root
 		frames[#frames + 1] = origin * CFrame.lookAt(at, at + facing)
+		if guest.orbitKind ~= "none" then
+			table.insert(targets, {
+				key = guest.rig,
+				position = frames[#frames].Position,
+				rarity = guest.data.rarity,
+				scale = guest.scale,
+				orbit = guest.orbit,
+			})
+		end
 	end
 end
 
@@ -857,6 +880,7 @@ function Guests.start()
 		sit = animation(GuestConfig.clips.sit),
 		dances = dances,
 	}
+	GuestOrbits.start()
 
 	-- Plots stream in after this starts; each gets its entry when it arrives.
 	PlotMixes.onPlot(function(plot: Model)
@@ -923,6 +947,7 @@ function Guests.start()
 
 		local roots: { BasePart } = {}
 		local frames: { CFrame } = {}
+		local targets: { GuestOrbits.Target } = {}
 		for plot, entry in plots do
 			local locationId = PlotSpace.locationId(plot)
 			local blockout = if locationId then Blockouts[locationId] else nil
@@ -937,7 +962,7 @@ function Guests.start()
 			else
 				local seats = seatsOf(plot, blockout)
 				follow(plot, entry, blockout, door, allowed[plot], seats)
-				move(plot, entry, blockout, dt, seats, roots, frames)
+				move(plot, entry, blockout, dt, seats, roots, frames, targets)
 				moodBubbles(entry, camera)
 			end
 			wishBubble(plot, entry)
@@ -945,6 +970,7 @@ function Guests.start()
 		if #roots > 0 then
 			workspace:BulkMoveTo(roots, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		end
+		GuestOrbits.step(targets, camera, small)
 	end)
 end
 

@@ -28,7 +28,8 @@ GuestView.socketGroups = {
 } :: { { string } }
 
 -- The spinning notes (spec: "a small ring of 3 music notes", epic a ring and notes going the other way, legendary two
--- rings, secret the most). Plain notes until a role's own art brings its orbit parts.
+-- rings, secret the most). Plain notes are only for a rare-or-better role with no art installed yet; a role with art
+-- brings its own orbit meshes, or none (the promoter), and then nothing spins (Util/GuestView.orbitKind).
 GuestView.orbits = {
 	rare = { { count = 3, radius = 2.4, speed = 1.4, height = 0.8 } },
 	epic = {

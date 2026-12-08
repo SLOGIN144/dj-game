@@ -866,6 +866,39 @@ function Guests.cheer(plot: Model, step: number?)
 	end
 end
 
+-- The guest that a point on the screen (viewport px, the camera's own) is on, if any: for the hover and tap tag
+-- (UI/GuestTag). A guest counts when the point is within its body's size on screen, but never less than `radius` px,
+-- so a far guest can still be hit. Guests leaving do not count.
+export type Picked = { data: Types.Guest, head: BasePart, scale: number }
+
+function Guests.pick(x: number, y: number, radius: number): Picked?
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local pixelsPerStud = camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
+	local best: Picked? = nil
+	local bestDistance = math.huge
+	for _, entry in plots do
+		for _, guest in entry.guests do
+			local head = guest.head
+			if guest.place == "leaving" or not head then
+				continue
+			end
+			local point, onScreen = camera:WorldToViewportPoint(guest.root.Position)
+			if onScreen then
+				local reach = math.max(radius, View.standHeight * guest.scale / 2 * pixelsPerStud / point.Z)
+				local distance = (Vector2.new(point.X, point.Y) - Vector2.new(x, y)).Magnitude
+				if distance <= reach and distance < bestDistance then
+					bestDistance = distance
+					best = { data = guest.data, head = head, scale = guest.scale }
+				end
+			end
+		end
+	end
+	return best
+end
+
 function Guests.start()
 	folder = Instance.new("Folder")
 	folder.Name = "LocalGuests"

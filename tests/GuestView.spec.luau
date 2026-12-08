@@ -274,6 +274,20 @@ return {
 		T.equal(GuestView.pickOrbits(pair, GuestView.orbitNotes("rare", false), false)[1], 2)
 	end,
 
+	["a costume piece on the hair or face replaces the look's own hair or face accessory"] = function()
+		local hair = GuestView.replacedSockets({ "BodyFrontAttachment", "HairAttachment" })
+		T.equal(hair.HairAttachment, true)
+		T.equal(hair.HatAttachment, true, "a hat sits where hair does")
+		T.equal(hair.FaceFrontAttachment, nil)
+		T.equal(hair.BodyFrontAttachment, nil, "the body is never cleared")
+		local face = GuestView.replacedSockets({ "FaceFrontAttachment" })
+		T.equal(face.FaceFrontAttachment, true)
+		T.equal(face.FaceCenterAttachment, true)
+		T.equal(face.HairAttachment, nil)
+		T.equal(next(GuestView.replacedSockets({ "BodyFrontAttachment", "LeftFootAttachment" })), nil)
+		T.equal(next(GuestView.replacedSockets({})), nil)
+	end,
+
 	["the give-up times keep their place in the line, blanks included"] = function()
 		local times = GuestView.parseGiveUps("10,,12")
 		T.equal(times[1], 10)

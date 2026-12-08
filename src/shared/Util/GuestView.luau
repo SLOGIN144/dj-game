@@ -198,6 +198,33 @@ function GuestView.validGuest(value: unknown): Types.Guest?
 	return { id = id, floor = floor, rarity = tier.id, role = role, look = look }
 end
 
+-- The sockets of the look rig whose own accessory a role's costume replaces, given the sockets the costume's pieces use:
+-- a piece on the hair or hat socket takes the look's own hair, a piece on a face socket takes its face accessory (so
+-- the promoter's hair and sunglasses are not worn twice). Nothing else is cleared: a costume on the body or feet
+-- covers or sits on the look's own clothes.
+function GuestView.replacedSockets(costumeSockets: { string }): { [string]: boolean }
+	local used: { [string]: boolean } = {}
+	for _, socket in costumeSockets do
+		used[socket] = true
+	end
+	local result: { [string]: boolean } = {}
+	for _, group in View.socketGroups do
+		local hit = false
+		for _, socket in group do
+			if used[socket] then
+				hit = true
+				break
+			end
+		end
+		if hit then
+			for _, socket in group do
+				result[socket] = true
+			end
+		end
+	end
+	return result
+end
+
 -- The plot's "QueueGiveUp" (one server time per guest in line, empty for a guest with no patience) as a map from the
 -- place in the line (1 = first) to the time; a blank has no entry.
 function GuestView.parseGiveUps(text: string): { [number]: number }

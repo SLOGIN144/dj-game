@@ -20,6 +20,13 @@ GuestView.armSpan = 4
 GuestView.bodyWidth = 2.6
 GuestView.standHeight = 5.6
 
+-- R15 sockets that sit in the same place, so a costume piece on one takes the look's own accessory off all of them: a
+-- hat sits where hair does, and a face accessory may be on the front or the centre of the face.
+GuestView.socketGroups = {
+	{ "HairAttachment", "HatAttachment" },
+	{ "FaceFrontAttachment", "FaceCenterAttachment" },
+} :: { { string } }
+
 -- The spinning notes (spec: "a small ring of 3 music notes", epic a ring and notes going the other way, legendary two
 -- rings, secret the most). Plain notes until a role's own art brings its orbit parts.
 GuestView.orbits = {

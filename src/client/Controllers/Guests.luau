@@ -1,20 +1,25 @@
 --!strict
--- The guests on every plot, as real Roblox characters (docs/superpowers/specs/2026-11-08-living-guests-design.md).
--- The server's door (Services/Door) gives every guest a number and lists who waits and who is inside in the
--- plot's "QueueIds" and "InsideIds"; this controller follows those lists. A new number in the queue walks in
--- from the elevator door to its place in the line; one that moves from the queue to inside walks past the door
--- stand to a spot on the dance floor and dances; one that drops out of the queue gave up and walks back to the
--- elevator; one that drops out of inside goes home the same way. The rest of the line steps up when the head
--- goes in. Routes are in Util/GuestPaths. A guest near the end of their patience ("QueueGiveUp") shows it over
--- their head, "..." then "!", and one who gives up shakes their head and stomps off, "Too slow!".
+-- The guests on every plot, as real Roblox characters (docs/superpowers/specs/2026-11-08-living-guests-design.md,
+-- docs/superpowers/specs/2026-11-17-guests-who-stay-design.md). The server's door (Services/Door) publishes who is
+-- inside and who waits as the plot's "InsideGuests" and "LineGuests" (Economy/GuestLine.encode: a guest's number, home
+-- floor, rarity, role and look); this controller follows those lists. A new number in the line walks in from the
+-- elevator door to its place; one that moves from the line to inside walks past the door stand to a spot on the dance
+-- floor and dances; one that drops out of the line gave up and walks back to the elevator; one that drops out of
+-- inside was sent home and goes the same way. The rest of the line steps up when the head goes in. Routes are in
+-- Util/GuestPaths. A guest near the end of their patience ("QueueGiveUp") shows it over their head, "..." then "!",
+-- and one who gives up shakes their head and stomps off, "Too slow!".
 -- Guests inside dance a while, then sit a while on the floor's seats once they're bought (Balance.Guests), and a
--- guest served the soda they wished for holds the can for a while.
+-- guest served the soda they wished for holds the can for a while. A guest too big for the seats (Config/GuestView)
+-- never sits.
 --
--- The looks are the 20 rigs the server builds at start (World/GuestRigs); a guest's number picks one, so every
--- client dresses the same guest the same way and no two guests in a room look alike until there are more than
--- 20. The rigs are anchored at the root and moved from here; an Animator plays Roblox's walk, idle and dance clips
--- (Config/Guests.clips). Only plots near the camera get guests, nearest first, within a budget for the whole
--- client (Balance.Guests: about 40 on PC, 15 on a phone or with low graphics).
+-- A guest is dressed by its saved look (the rig of that number among the 20 the server builds at start, World/GuestRigs)
+-- and, when rare or better and its role has art (ReplicatedStorage.GuestArt, copied by the server), the role's Costume
+-- accessories are added to it. It is drawn at its rarity's size (Config/GuestRarity). A rare or better guest is circled
+-- by what its role's art brings (Controllers/GuestOrbits) and, without role art, wears a coloured name tag. The rigs
+-- are anchored at the root and moved from here; an Animator plays Roblox's walk, idle and dance clips
+-- (Config/Guests.clips). Only plots near the camera get guests, nearest first, within a budget for the whole client
+-- (Balance.Guests: about 40 on PC, 15 on a phone or with low graphics); within a plot the rarest guests are drawn first
+-- (Util/GuestView.wanted).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,15 +28,19 @@ local UserInputService = game:GetService("UserInputService")
 
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Blockouts = require(ReplicatedStorage.Shared.Config.Blockouts)
-local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
 local GuestConfig = require(ReplicatedStorage.Shared.Config.Guests)
+local GuestLine = require(ReplicatedStorage.Shared.Economy.GuestLine)
 local GuestPaths = require(ReplicatedStorage.Shared.Util.GuestPaths)
+local GuestRarity = require(ReplicatedStorage.Shared.Config.GuestRarity)
+local GuestView = require(ReplicatedStorage.Shared.Util.GuestView)
 local PlotMixes = require(script.Parent.PlotMixes)
 local SetTension = require(script.Parent.SetTension)
 local PlotMusic = require(script.Parent.PlotMusic)
 local PlotSpace = require(ReplicatedStorage.Shared.Util.PlotSpace)
 local Preferences = require(script.Parent.Preferences)
 local Sfx = require(script.Parent.Sfx)
+local Types = require(ReplicatedStorage.Shared.Types)
+local View = require(ReplicatedStorage.Shared.Config.GuestView)
 local WishConfig = require(ReplicatedStorage.Shared.Config.Wishes)
 
 local Guests = {}
@@ -58,6 +67,11 @@ type Place = "queue" | "inside" | "leaving"
 
 type Guest = {
 	id: number,
+	data: Types.Guest, -- what the door says this guest is: home floor, rarity, role, look
+	scale: number, -- its rarity's size (Config/GuestRarity)
+	tag: BillboardGui?, -- the coloured name tag of a special guest without role art
+	hasArt: boolean, -- its role has art installed (a Costume), so it wears no name tag and gets no plain notes
+	orbit: Instance?, -- the role art's Orbit folder, for Controllers/GuestOrbits (nil, or empty: nothing spins)
 	rig: Model,
 	root: BasePart,
 	head: BasePart?,
@@ -86,7 +100,17 @@ type Guest = {
 
 type PlotGuests = {
 	guests: { [number]: Guest },
-	inside: { number }, -- InsideIds in order, for the wish bubble's "WishGuest"
+	inside: { number }, -- the guests inside in order, for the wish bubble's "WishGuest"
+	queue: { number }, -- the guests in line in order
+	inQueue: { [number]: number }, -- a guest's number -> its place in the line
+	isInside: { [number]: boolean },
+	data: { [number]: Types.Guest }, -- a guest's number -> what the door says it is
+	wanted: { [number]: boolean }, -- the guests that fit the render budget, the rarest first
+	giveUp: { [number]: number }, -- place in line -> server time that guest gives up
+	insideText: string, -- the attributes as they were when the lists above were made
+	lineText: string,
+	giveText: string,
+	allowed: number, -- the budget they were made for; -1 forces a new look at the lists
 	taken: { [number]: number }, -- dance spot index -> guest number
 	seatsTaken: { [number]: number }, -- seat index -> guest number
 	wish: string?, -- the wish that was up last frame, and the guest who wished it
@@ -110,26 +134,33 @@ local function animation(id: string): Animation
 	return clip
 end
 
-local function ids(text: unknown): { number }
-	local list = {}
-	if typeof(text) == "string" then
-		for word in string.gmatch(text, "%d+") do
-			table.insert(list, tonumber(word) :: number)
+-- The Studio-only test hook (like Style's "UiTestScreen"): workspace attributes "TestInsideGuests" and "TestLineGuests"
+-- stand in for the plots' own lists, so a test copy can show 40 guests the door never made. Never set in a published
+-- place.
+local studio = RunService:IsStudio()
+
+local function listText(plot: Model, name: string): string
+	if studio then
+		local test = workspace:GetAttribute("Test" .. name)
+		if typeof(test) == "string" then
+			return test
 		end
 	end
-	return list
+	local value = plot:GetAttribute(name)
+	return if typeof(value) == "string" then value else ""
 end
 
--- The rig a guest number wears: the numbers run through the 20 looks in order.
-local function rigFor(id: number): Model?
+-- The rig that dresses a guest: the rig of its saved look (counted round if there are fewer rigs than looks). A special
+-- guest's costume is added to a clone of it in spawnGuest.
+local function rigFor(data: Types.Guest): Model?
 	local rigs = ReplicatedStorage:FindFirstChild("GuestRigs")
 	if not rigs then
 		return nil
 	end
-	local wanted = (id - 1) % #GuestConfig.outfits + 1
+	local wanted = GuestView.lookIndex(data, #GuestConfig.outfits)
 	local fallback: Model? = nil
 	for _, rig in rigs:GetChildren() do
-		if rig:IsA("Model") then
+		if rig:IsA("Model") and rig:GetAttribute("Outfit") ~= nil then
 			if rig:GetAttribute("Outfit") == wanted then
 				return rig
 			end
@@ -139,8 +170,90 @@ local function rigFor(id: number): Model?
 	return fallback -- a look that failed to load is stood in for by another
 end
 
-local function spawnGuest(id: number, place: Place, position: Vector3, facing: Vector3): Guest?
-	local template = rigFor(id)
+-- The art of a special guest's role (a Model with a Costume and an Orbit folder: ReplicatedStorage.GuestArt), or nil.
+local function roleArt(data: Types.Guest): Instance?
+	local role = GuestRarity.byId[data.rarity].roles[data.role]
+	local root = ReplicatedStorage:FindFirstChild("GuestArt")
+	return if role and root then root:FindFirstChild(role) else nil
+end
+
+-- The R15 socket an accessory is worn on: the name of the Attachment in its Handle (a costume piece's Attachment is
+-- named like the socket it fits, a look's own hair like the socket it sits on).
+local function socketOf(accessory: Accessory): string?
+	local handle = accessory:FindFirstChild("Handle")
+	local attachment = if handle then handle:FindFirstChildOfClass("Attachment") else nil
+	return if attachment then attachment.Name else nil
+end
+
+-- Adds the role's costume pieces (Accessories) to a clone of the look rig. A piece on the hair or face takes the look's
+-- own hair or face accessory off (Util/GuestView.replacedSockets), so the promoter's hair and sunglasses are not worn
+-- twice.
+local function dress(humanoid: Humanoid, art: Instance)
+	local costume = art:FindFirstChild("Costume")
+	if not costume then
+		return
+	end
+	local sockets: { string } = {}
+	for _, piece in costume:GetChildren() do
+		local socket = if piece:IsA("Accessory") then socketOf(piece) else nil
+		if socket then
+			table.insert(sockets, socket)
+		end
+	end
+	local replaced = GuestView.replacedSockets(sockets)
+	local rig = humanoid.Parent
+	if rig and next(replaced) then
+		for _, own in rig:GetChildren() do
+			local socket = if own:IsA("Accessory") then socketOf(own) else nil
+			if socket and replaced[socket] then
+				own:Destroy()
+			end
+		end
+	end
+	for _, piece in costume:GetChildren() do
+		if piece:IsA("Accessory") then
+			local accessory = piece:Clone()
+			for _, part in accessory:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.CanCollide = false
+					part.CanQuery = false
+					part.CanTouch = false
+					part.Massless = true
+				elseif part:IsA("LuaSourceContainer") then
+					part:Destroy()
+				end
+			end
+			humanoid:AddAccessory(accessory)
+		end
+	end
+end
+
+-- The coloured name tag over a special guest whose role has no art yet: the role's name in the rarity's colour.
+local function nameTag(data: Types.Guest, head: BasePart, scale: number): BillboardGui
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "NameTag"
+	gui.Adornee = head
+	gui.Size = UDim2.fromOffset(170, 30)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 1.3 * scale, 0)
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = View.nameTagDistance
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.FontFace = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
+	label.TextSize = 22
+	label.Text = GuestView.roleName(data)
+	label.TextColor3 = GuestRarity.byId[data.rarity].colour
+	label.TextStrokeColor3 = Color3.fromRGB(18, 15, 43)
+	label.TextStrokeTransparency = 0.2
+	label.Parent = gui
+	return gui
+end
+
+local function spawnGuest(data: Types.Guest, place: Place, position: Vector3, facing: Vector3): Guest?
+	local template = rigFor(data)
 	if not template then
 		return nil
 	end
@@ -158,21 +271,43 @@ local function spawnGuest(id: number, place: Place, position: Vector3, facing: V
 	end
 	humanoid.EvaluateStateMachine = false -- moved from here, never by physics
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local art = if data.rarity ~= "common" then roleArt(data) else nil
+	if art then
+		dress(humanoid, art) -- before the scaling, so the costume grows with the guest
+	end
+	-- The root's height above the floor at normal size; a rig scaled by `scale` stands that much times `scale` high.
+	local scale = GuestView.scaleOf(data)
+	local lift = (humanoid.HipHeight + root.Size.Y / 2) * scale
+	if scale ~= 1 then
+		rig:ScaleTo(scale)
+	end
 	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	animator.Parent = humanoid
-	rig.Name = "Guest" .. id
+	rig.Name = "Guest" .. data.id
 	rig.Parent = folder
 	local head = rig:FindFirstChild("Head")
+	local headPart = if head and head:IsA("BasePart") then head else nil
+	local tag: BillboardGui? = nil
+	if data.rarity ~= "common" and headPart and not (art and art:FindFirstChild("Costume")) then
+		local made = nameTag(data, headPart, scale)
+		made.Parent = rig
+		tag = made
+	end
 	local guest: Guest = {
-		id = id,
+		id = data.id,
+		data = data,
+		scale = scale,
+		tag = tag,
+		hasArt = art ~= nil,
+		orbit = if art then art:FindFirstChild("Orbit") else nil,
 		rig = rig,
 		root = root,
-		head = if head and head:IsA("BasePart") then head else nil,
-		lift = humanoid.HipHeight + root.Size.Y / 2,
+		head = headPart,
+		lift = lift,
 		walk = animator:LoadAnimation(clips.walk),
 		idle = animator:LoadAnimation(clips.idle),
 		sit = animator:LoadAnimation(clips.sit),
-		dance = animator:LoadAnimation(clips.dances[(id - 1) % #clips.dances + 1]),
+		dance = animator:LoadAnimation(clips.dances[(data.id - 1) % #clips.dances + 1]),
 		playing = nil,
 		place = place,
 		position = position,
@@ -248,7 +383,7 @@ local function giveSoda(guest: Guest)
 	local can = Instance.new("Part")
 	can.Name = "Soda"
 	can.Shape = Enum.PartType.Cylinder
-	can.Size = Vector3.new(0.7, 0.4, 0.4)
+	can.Size = Vector3.new(0.7, 0.4, 0.4) * guest.scale
 	can.Color = Color3.fromRGB(220, 40, 50)
 	can.Material = Enum.Material.Metal
 	can.CanCollide = false
@@ -256,7 +391,7 @@ local function giveSoda(guest: Guest)
 	can.CanTouch = false
 	can.Massless = true
 	-- Upright in the palm: the cylinder's axis is X, turned to the hand's up.
-	can.CFrame = hand.CFrame * CFrame.new(0, -0.35, -0.1) * CFrame.Angles(0, 0, math.pi / 2)
+	can.CFrame = hand.CFrame * CFrame.new(0, -0.35 * guest.scale, -0.1 * guest.scale) * CFrame.Angles(0, 0, math.pi / 2)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = hand
 	weld.Part1 = can
@@ -274,6 +409,7 @@ local function clear(entry: PlotGuests)
 	table.clear(entry.taken)
 	table.clear(entry.seatsTaken)
 	table.clear(entry.inside)
+	entry.allowed = -1 -- the lists are looked at again when the plot is back
 	entry.seen = false
 end
 
@@ -299,6 +435,48 @@ local function seatsOf(plot: Model, blockout: any): { CFrame }
 	return seats
 end
 
+-- Looks at the plot's lists again only when their text changed (or the budget did): decoding is not free, and the
+-- text is the same on most frames (vault: Script Performance, no work on unchanged values).
+local function refreshLists(plot: Model, entry: PlotGuests, allowed: number)
+	local insideText = listText(plot, "InsideGuests")
+	local lineText = listText(plot, "LineGuests")
+	if insideText ~= entry.insideText or lineText ~= entry.lineText or allowed ~= entry.allowed then
+		entry.insideText, entry.lineText, entry.allowed = insideText, lineText, allowed
+		local insideList = GuestLine.decode(insideText)
+		local lineList = GuestLine.decode(lineText)
+		entry.wanted = GuestView.wanted(insideList, lineList, allowed)
+		entry.data, entry.queue, entry.inside, entry.inQueue, entry.isInside = {}, {}, {}, {}, {}
+		for index, guest in lineList do
+			entry.data[guest.id] = guest
+			entry.queue[index] = guest.id
+			entry.inQueue[guest.id] = index
+		end
+		for index, guest in insideList do
+			entry.data[guest.id] = guest
+			entry.inside[index] = guest.id
+			entry.isInside[guest.id] = true
+		end
+	end
+	local giveText = listText(plot, "QueueGiveUp")
+	if giveText ~= entry.giveText then
+		entry.giveText = giveText
+		entry.giveUp = GuestView.parseGiveUps(giveText)
+	end
+end
+
+-- Lets go of the dance spot and the seat a guest held.
+local function release(entry: PlotGuests, guest: Guest)
+	if guest.spot then
+		entry.taken[guest.spot] = nil
+		guest.spot = nil
+	end
+	if guest.seat then
+		entry.seatsTaken[guest.seat] = nil
+		guest.seat = nil
+		guest.seated = false
+	end
+end
+
 -- Brings the plot's guests in line with the door's lists: who arrives, who goes in, who leaves.
 local function follow(
 	plot: Model,
@@ -310,37 +488,26 @@ local function follow(
 )
 	local entrance: Vector3 = blockout.guests.entrance
 	local spots: { Vector3 } = blockout.guests.spots
-	local queue = ids(plot:GetAttribute("QueueIds"))
-	local inside = ids(plot:GetAttribute("InsideIds"))
-	local giveUp = ids(plot:GetAttribute("QueueGiveUp"))
-	entry.inside = inside
-	local inQueue, isInside = {}, {}
-	for index, id in queue do
-		inQueue[id] = index
-	end
-	for _, id in inside do
-		isInside[id] = true
-	end
+	refreshLists(plot, entry, allowed)
+	local queue, inside, data, wanted = entry.queue, entry.inside, entry.data, entry.wanted
 
-	-- Who moved on: in through the door, or out to the elevator.
+	-- Who moved on: in through the door, or out to the elevator. A guest the render budget no longer has room for (a
+	-- rarer one came) just goes, without a walk.
 	for id, guest in entry.guests do
-		if guest.place == "queue" and isInside[id] then
+		local listed = entry.inQueue[id] ~= nil or entry.isInside[id] == true
+		if listed and not wanted[id] then
+			release(entry, guest)
+			remove(guest)
+			entry.guests[id] = nil
+		elseif guest.place == "queue" and entry.isInside[id] then
 			local spot = freeSpot(entry, spots, id)
 			if spot then
 				guest.place = "inside"
 				guest.spot = spot
 				walkTo(guest, GuestPaths.letIn(door, guest.position, spots[spot]))
 			end
-		elseif guest.place ~= "leaving" and not inQueue[id] and not isInside[id] then
-			if guest.spot then
-				entry.taken[guest.spot] = nil
-				guest.spot = nil
-			end
-			if guest.seat then
-				entry.seatsTaken[guest.seat] = nil
-				guest.seat = nil
-				guest.seated = false
-			end
+		elseif guest.place ~= "leaving" and not listed then
+			release(entry, guest)
 			if guest.place == "queue" then
 				guest.angry = true
 				guest.shakeUntil = os.clock() + SHAKE_SECONDS
@@ -353,8 +520,8 @@ local function follow(
 		end
 	end
 
-	-- Who's new: the queue walks in from the elevator; guests already inside when the plot comes into view are
-	-- simply there.
+	-- Who's new: the line walks in from the elevator; guests already inside when the plot comes into view are simply
+	-- there. Only guests inside the budget are drawn.
 	local drawn = 0
 	for _, guest in entry.guests do
 		if guest.place ~= "leaving" then
@@ -362,9 +529,9 @@ local function follow(
 		end
 	end
 	for index, id in queue do
-		if not entry.guests[id] and drawn < allowed then
+		if not entry.guests[id] and wanted[id] and drawn < allowed then
 			local spot = GuestPaths.queueSpot(door, index)
-			local guest = spawnGuest(id, "queue", if entry.seen then entrance else spot, Vector3.zAxis)
+			local guest = spawnGuest(data[id], "queue", if entry.seen then entrance else spot, Vector3.zAxis)
 			if guest then
 				entry.guests[id] = guest
 				drawn += 1
@@ -375,10 +542,10 @@ local function follow(
 		end
 	end
 	for _, id in inside do
-		if not entry.guests[id] and drawn < allowed then
+		if not entry.guests[id] and wanted[id] and drawn < allowed then
 			local spot = freeSpot(entry, spots, id)
 			if spot then
-				local guest = spawnGuest(id, "inside", spots[spot], Vector3.zAxis)
+				local guest = spawnGuest(data[id], "inside", spots[spot], Vector3.zAxis)
 				if guest then
 					guest.spot = spot
 					entry.guests[id] = guest
@@ -396,7 +563,7 @@ local function follow(
 	for index, id in queue do
 		local guest = entry.guests[id]
 		if guest then
-			guest.giveUpAt = giveUp[index]
+			guest.giveUpAt = entry.giveUp[index]
 		end
 		local spot = GuestPaths.queueSpot(door, index)
 		if guest and guest.place == "queue" and not guest.route and flat(guest.position, spot) > SETTLE then
@@ -404,7 +571,8 @@ local function follow(
 		end
 	end
 	-- Dancers take a seat in their turn, and get up again when it's over (all clients agree: the turn comes from the
-	-- server's clock and the guest's number, and seats go to the lowest numbers first).
+	-- server's clock and the guest's number, and seats go to the lowest numbers first). A guest too big for a seat
+	-- (Config/GuestView) keeps dancing.
 	local canSit = #seats > 0
 	local serverNow = workspace:GetServerTimeNow()
 	local cycle = Balance.Guests.danceSeconds + Balance.Guests.sitSeconds
@@ -413,7 +581,8 @@ local function follow(
 		if not guest or guest.place ~= "inside" or guest.route then
 			continue
 		end
-		local turn = canSit and (serverNow + id * 17.3) % cycle >= Balance.Guests.danceSeconds
+		local fits = GuestView.fitsSeat(guest.data, Balance.Guests.seatWidth)
+		local turn = canSit and fits and (serverNow + id * 17.3) % cycle >= Balance.Guests.danceSeconds
 		if guest.seat and not turn then
 			entry.seatsTaken[guest.seat] = nil
 			guest.seat = nil
@@ -510,14 +679,15 @@ local function move(
 			facing = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(guest.facing)
 			play(guest, guest.idle)
 		elseif guest.route then
-			play(guest, guest.walk, WALK_CLIP_SPEED * (if guest.angry then STOMP else 1))
+			-- A bigger guest's stride is longer, so the clip runs slower for the same studs per second.
+			play(guest, guest.walk, WALK_CLIP_SPEED / guest.scale * (if guest.angry then STOMP else 1))
 		elseif guest.place == "inside" and guest.seat and seats[guest.seat] then
 			-- Sitting on the seat, facing into the room.
 			guest.seated = true
 			local seat = seats[guest.seat]
 			facing = Vector3.new(seat.LookVector.X, 0, seat.LookVector.Z).Unit
 			guest.facing = facing
-			base = seat.Position + Vector3.new(0, SIT_LIFT + guest.root.Size.Y / 2, 0)
+			base = seat.Position + Vector3.new(0, SIT_LIFT * guest.scale + guest.root.Size.Y / 2, 0)
 			play(guest, guest.sit)
 		elseif guest.place == "inside" then
 			local toBooth = Vector3.new(lookAt.X - guest.position.X, 0, lookAt.Z - guest.position.Z)
@@ -608,7 +778,8 @@ local function wishBubble(plot: Model, entry: PlotGuests)
 	end
 	local bubble = entry.bubble or newBubble()
 	entry.bubble = bubble
-	local point, onScreen = camera:WorldToViewportPoint((guest.head :: BasePart).Position + Vector3.new(0, 2.4, 0))
+	local point, onScreen =
+		camera:WorldToViewportPoint((guest.head :: BasePart).Position + Vector3.new(0, 2.4 * guest.scale, 0))
 	bubble.Visible = onScreen and point.Z > 0 and point.Z < BUBBLE_DISTANCE
 	if not bubble.Visible then
 		return
@@ -639,7 +810,7 @@ local function moodBubbles(entry: PlotGuests, camera: Camera)
 		local head = guest.head
 		local point: Vector3?, onScreen = nil, false
 		if look and head then
-			point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 2.2, 0))
+			point, onScreen = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 2.2 * guest.scale, 0))
 		end
 		if not look or not point or not onScreen or point.Z <= 0 or point.Z > MOOD_DISTANCE then
 			if guest.mood then
@@ -692,6 +863,16 @@ function Guests.start()
 		plots[plot] = {
 			guests = {},
 			inside = {},
+			queue = {},
+			inQueue = {},
+			isInside = {},
+			data = {},
+			wanted = {},
+			giveUp = {},
+			insideText = "",
+			lineText = "",
+			giveText = "",
+			allowed = -1,
 			taken = {},
 			seatsTaken = {},
 			wish = nil,

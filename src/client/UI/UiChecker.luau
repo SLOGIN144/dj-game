@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FrontDeskHud = require(script.Parent.FrontDeskHud)
+local GuestList = require(script.Parent.GuestList)
 local Shop = require(script.Parent.Shop)
 local Style = require(script.Parent.Style)
 local UiLayout = require(ReplicatedStorage.Shared.Util.UiLayout)
@@ -24,7 +25,8 @@ local SCREENS = {
 }
 
 -- The screens to check, whether they're open now or not.
-local GUIS = { "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks", "Set" }
+local GUIS =
+	{ "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks", "Set", "GuestList", "MakeRoom" }
 -- Panels that float in the world (BillboardGuis in pixels), checked alone: they follow their part, so where they
 -- land on the screen says nothing about what they touch there.
 local BILLBOARDS = { "FrontDesk" }
@@ -98,8 +100,9 @@ local function snapshot(object: GuiObject, isRoot: boolean): UiLayout.Node
 end
 
 local function report()
-	-- The shop builds its rows when it opens.
+	-- The shop builds its rows when it opens; the guest list and the make-room panel are filled with sample guests.
 	Shop.open()
+	GuestList.preview(true)
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local roots: { UiLayout.Node } = {}
 	for _, name in GUIS do
@@ -128,6 +131,7 @@ local function report()
 		end
 	end
 	Shop.close()
+	GuestList.preview(false)
 
 	-- A ScreenGui starts below Roblox's top bar.
 	local topInset = GuiService:GetGuiInset()

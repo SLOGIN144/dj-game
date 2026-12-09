@@ -4,8 +4,9 @@
 -- them home. While the club has room, E lets the first guest in; at a full club E asks the owner who goes home
 -- ("MakeRoomAsk"), and the answer comes back as "MakeRoom" (newcomerId, sendHomeId: send that guest home for the
 -- newcomer, or turn the newcomer away; dropped when the first in line is no longer newcomerId) or, from the guest
--- list, "SendHome". The rules are in Economy/GuestLine (queue, patience, swaps), the rolls in Economy/GuestRoll;
--- this service runs them for every plot and mirrors them for the clients.
+-- list, "SendHome". The rules are in Economy/GuestLine (queue, patience, swaps), the rolls in Economy/GuestRoll
+-- (luckier while the owner's DJ-set hype lasts, Services/Decks); this service runs them for every plot and mirrors
+-- them for the clients.
 --
 -- The plot's attributes: "InsideGuests" and "LineGuests" (GuestLine.encode of who is inside and who waits),
 -- "QueueGiveUp" (when each waiting guest gives up, server time in whole seconds; empty for a guest without patience),
@@ -330,8 +331,8 @@ function Door.start()
 				if Decks.inSet(player) then
 					GuestLine.hold(door, TICK)
 				end
-				-- Luck 1: plan 4 replaces this argument with the hype's luck.
-				local _, arrived = GuestLine.tick(door, now, Door.capacity(state), floorOf(state), 1)
+				-- The DJ set's hype makes the arrivals luckier (Services/Decks, Economy/Boost); 1 without hype.
+				local _, arrived = GuestLine.tick(door, now, Door.capacity(state), floorOf(state), Decks.luck(state))
 				publish(state, door) -- first, so a client that gets the notice already finds the guest in the line
 				if arrived and arrived.rarity ~= "common" then
 					announce(state, arrived)

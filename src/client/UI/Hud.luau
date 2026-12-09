@@ -33,8 +33,11 @@ local BADGE_GAP = 16
 local TOAST_TOP = 14 -- the toast, top right
 local PHONE_TOAST_TOP = 108 -- on a phone, under the money
 local TOAST_SECONDS = 3
-local BOOST_WIDTH = 260 -- the hype panel; wider while the luck is shown ("x3 HYPE  x2.5 LUCK  120s")
-local BOOST_WIDE = 400
+-- The hype panel, centred under the money; wider while the luck is shown ("x3 HYPE  x2.5 LUCK  120s"). The goal
+-- tracker on the left ends at x 542, so half the wide panel must stay under 720 (half a 4:3 tablet's canvas) minus that
+-- (docs/traps.md, "Luck beside the hype").
+local BOOST_WIDTH = 260
+local BOOST_WIDE = 340
 local BOOST_HEIGHT = 52
 
 local NOTICE_TITLES: { [string]: string } = {

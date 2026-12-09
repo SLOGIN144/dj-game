@@ -359,6 +359,7 @@ function PlotView.clear(plot: Model)
 			"Staff",
 			"Boost",
 			"BoostEndsAt",
+			"BoostLuck",
 			"Set",
 			"SetMultiplier",
 			"SetCombo",

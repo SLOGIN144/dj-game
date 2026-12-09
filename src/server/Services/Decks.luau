@@ -4,7 +4,8 @@
 -- (Music/SetChart) and publishes the seed on the plot as "Set", from which the owner's client builds the same
 -- notes. The client judges each note and reports them in order; the server grades every report itself, checks it
 -- against its own clock, and keeps the score (Music/SetScore). "SetMultiplier" and "SetCombo" on the plot drive
--- the club's reaction on every client. At the end the stars give the hype ("Boost", "BoostEndsAt") and a tip.
+-- the club's reaction on every client. At the end the stars give the hype ("Boost", "BoostEndsAt"), the luck it
+-- gives the door ("BoostLuck", only above 1) and a tip.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,6 +62,10 @@ local function publishBoost(state: PlayerState.State)
 	local boost = state.boost
 	state.plot:SetAttribute("Boost", if boost then boost.multiplier else nil)
 	state.plot:SetAttribute("BoostEndsAt", if boost then boost.endsAt else nil)
+	-- The luck the hype gives the door, for the HUD and the guest list's odds. Door asks for the same number through
+	-- Decks.luck. Only set above 1, so a missing attribute reads as "no luck".
+	local luck = Boost.luck(boost, workspace:GetServerTimeNow())
+	state.plot:SetAttribute("BoostLuck", if luck > 1 then luck else nil)
 end
 
 local function publishRun(state: PlayerState.State, run: Run?)
@@ -184,6 +189,12 @@ end
 -- Whether the player is playing a set right now (the door is kind to them, Services/Door).
 function Decks.inSet(player: Player): boolean
 	return runs[player] ~= nil
+end
+
+-- The luck at the owner's door right now: the stars of the running hype (Economy/Boost), 1 without one. Only a DJ set
+-- the owner played gives luck; a star DJ's set does not (it is not in `state.boost`).
+function Decks.luck(state: PlayerState.State): number
+	return Boost.luck(state.boost, workspace:GetServerTimeNow())
 end
 
 function Decks.start()

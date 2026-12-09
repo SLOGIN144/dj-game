@@ -10,8 +10,8 @@
 --
 -- The plot's attributes: "InsideGuests" and "LineGuests" (GuestLine.encode of who is inside and who waits),
 -- "QueueGiveUp" (when each waiting guest gives up, server time in whole seconds; empty for a guest without patience),
--- "Capacity" (how many the floor holds), "Queue" and "Guests" (the two counts), and "QueueIds" and "InsideIds" (the
--- numbers only; Controllers/Guests still follows these until plan 3 moves it onto the new ones and removes them).
+-- "Capacity" (how many the floor holds), and "Queue" and "Guests" (the two counts). The luck of a DJ-set hype is
+-- published by Services/Decks ("BoostLuck"), not here.
 -- The guests inside are also kept in PlayerState.guests, so a save can store them without this service.
 
 local Players = game:GetService("Players")
@@ -55,8 +55,6 @@ local ATTRIBUTES = {
 	"Capacity",
 	"Queue",
 	"Guests",
-	"QueueIds",
-	"InsideIds",
 }
 
 -- The door runs on os.clock(); clients read server time. The gap between the two is fixed for the server's life.
@@ -81,14 +79,6 @@ local function floorOf(state: PlayerState.State): number
 	return PlotSpace.floorNumber(state.locationId) or 1
 end
 
-local function numbers(guests: { Types.Guest }): string
-	local list = table.create(#guests)
-	for index, guest in guests do
-		list[index] = tostring(guest.id)
-	end
-	return table.concat(list, ",")
-end
-
 -- Mirrors the door for the clients, and the guests inside for the save and the income. An attribute set to the value
 -- it already has fires no change, so this runs on every run of the door.
 local function publish(state: PlayerState.State, door: GuestLine.State)
@@ -105,8 +95,6 @@ local function publish(state: PlayerState.State, door: GuestLine.State)
 	plot:SetAttribute("LineGuests", GuestLine.encode(waiting))
 	plot:SetAttribute("Queue", #door.line)
 	plot:SetAttribute("Guests", #door.inside)
-	plot:SetAttribute("QueueIds", numbers(waiting))
-	plot:SetAttribute("InsideIds", numbers(door.inside))
 	-- One entry per waiting guest, in line order; empty for a guest who waits until served. Indexed by the line's
 	-- length, because a guest without patience may leave a hole in the list.
 	local giveUp = GuestLine.giveUpTimes(door)

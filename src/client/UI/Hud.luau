@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Booking = require(ReplicatedStorage.Shared.Economy.Booking)
+local BoostRules = require(ReplicatedStorage.Shared.Economy.Boost)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local OwnPlot = require(script.Parent.Parent.Controllers.OwnPlot)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -32,6 +33,9 @@ local BADGE_GAP = 16
 local TOAST_TOP = 14 -- the toast, top right
 local PHONE_TOAST_TOP = 108 -- on a phone, under the money
 local TOAST_SECONDS = 3
+local BOOST_WIDTH = 260 -- the hype panel; wider while the luck is shown ("x3 HYPE  x2.5 LUCK  120s")
+local BOOST_WIDE = 400
+local BOOST_HEIGHT = 52
 
 local NOTICE_TITLES: { [string]: string } = {
 	speaker = "Speaker blown!",
@@ -247,8 +251,13 @@ function Hud.start()
 	local noticeEndsAt: number? = nil
 
 	-- The hype and how long it has left.
-	local boost =
-		Style.panel(canvas, "Boost", UDim2.fromOffset(260, 52), UDim2.new(0.5, 0, 0, 140), Vector2.new(0.5, 0))
+	local boost = Style.panel(
+		canvas,
+		"Boost",
+		UDim2.fromOffset(BOOST_WIDTH, BOOST_HEIGHT),
+		UDim2.new(0.5, 0, 0, 140),
+		Vector2.new(0.5, 0)
+	)
 	Style.outline(boost, Style.GOLD)
 	boost.Visible = false
 	boostPanel = boost
@@ -274,7 +283,10 @@ function Hud.start()
 		local left = if plot then number(plot:GetAttribute("BoostEndsAt")) - workspace:GetServerTimeNow() else 0
 		boost.Visible = multiplier > 1 and left > 0 and not held
 		if boost.Visible then
-			boostText.Text = string.format("x%s HYPE  %ds", tostring(multiplier), math.ceil(left))
+			-- The luck the hype gives the door (plot attribute "BoostLuck", Services/Decks); 0 when there is none.
+			local luck = if plot then number(plot:GetAttribute("BoostLuck")) else 0
+			boostText.Text = BoostRules.hudText(multiplier, luck, math.ceil(left))
+			boost.Size = UDim2.fromOffset(if luck > 1 then BOOST_WIDE else BOOST_WIDTH, BOOST_HEIGHT)
 		end
 		-- A star DJ's guest set and how long it has left.
 		local djId = if plot then plot:GetAttribute("StarDj") else nil

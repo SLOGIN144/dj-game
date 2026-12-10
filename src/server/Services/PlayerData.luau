@@ -33,7 +33,7 @@ local store: DataStore? = nil
 local available = true
 local claimed: { [number]: boolean } = {} -- user ids this server holds the claim for
 local inFlight = 0 -- saves running right now
-local releasing: { [number]: boolean } = {} -- players whose leave-save is still being written by this server
+local saving: { [number]: number } = {} -- per player, the saves this server has running for them right now
 local reports: { [number]: Away.Report } = {} -- what each joining owner is told once their club stands (announceAway)
 
 local function key(userId: number): string
@@ -133,11 +133,16 @@ function PlayerData.load(player: Player): (SaveSchema.SaveData, LoadResult)
 	if not getStore() then
 		return SaveSchema.default(), "unsaved"
 	end
-	-- Rejoined while this same server is still writing their leave-save (it retries after a DataStore hiccup): the
-	-- claim would succeed at once (the lock is ours) and read the record from before that save, whose late write would
-	-- then land over the new session and clear the lock under it. Wait for it, for as long as a lock retry would.
+	-- Rejoined while this same server is still writing for them (a leave-save or an autosave that retries after a
+	-- DataStore hiccup): the claim would succeed at once (the lock is ours) and read the record from before that
+	-- save, whose late write would then land over the new session (and a leave-save clears the lock under it). Wait
+	-- for it, for as long as a lock retry would, and stop when they have left again.
 	local waited = 0
-	while releasing[player.UserId] and waited < Balance.Save.lockRetries * Balance.Save.lockRetrySeconds do
+	while
+		saving[player.UserId]
+		and player.Parent
+		and waited < Balance.Save.lockRetries * Balance.Save.lockRetrySeconds
+	do
 		task.wait(0.5)
 		waited += 0.5
 	end
@@ -185,16 +190,15 @@ function PlayerData.save(userId: number, data: SaveSchema.SaveData, release: boo
 	if release then
 		claimed[userId] = nil -- later saves for this player (autosave, shutdown) are skipped
 		reports[userId] = nil
-		releasing[userId] = true -- PlayerData.load waits for this write before it claims the same player again
 	end
 	inFlight += 1
+	saving[userId] = (saving[userId] or 0) + 1 -- PlayerData.load waits for this write before it claims them again
 	local outcome = update(userId, function(stored)
 		return SessionLock.save(stored, SESSION, os.time(), data, release)
 	end)
 	inFlight -= 1
-	if release then
-		releasing[userId] = nil
-	end
+	local running = (saving[userId] or 1) - 1
+	saving[userId] = if running > 0 then running else nil
 	if outcome == "lost" then
 		claimed[userId] = nil
 		warn(string.format("[PlayerData] Another server took over %d's club; this one stops saving it", userId))

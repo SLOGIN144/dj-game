@@ -290,9 +290,10 @@ end
 function WelcomeBack.start()
 	local player = Players.LocalPlayer
 	gui = Style.screen("WelcomeBack")
-	-- A number no other screen uses (a tie draws in any order): over the HUD, Move On (5), the DJ set (6) and the
-	-- shop (7), under the panels at 10+. It only opens when none of them is up (busy), so it never hides one.
-	gui.DisplayOrder = 8
+	-- A number no other screen uses (a tie draws in any order): over the HUD (3), under everything the player can
+	-- open while it is up (Move On and the dialogue 5, the shop 7, the panels at 10+), so the shop never opens hidden
+	-- behind it. `busy` keeps it from opening over any of them.
+	gui.DisplayOrder = 4
 	gui.Enabled = false
 	local canvas = Style.canvas(gui)
 	build(canvas)

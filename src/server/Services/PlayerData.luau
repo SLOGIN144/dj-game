@@ -4,13 +4,16 @@
 -- holds it until the player leaves. Saves every minute, when a player leaves and when the server
 -- shuts down. Without DataStore access (the place isn't published, or Studio's "Enable Studio
 -- Access to API Services" is off) the game runs with fresh, unsaved clubs and says so once.
+-- On load it also settles the time away (Economy/Away), see claimAway.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Away = require(ReplicatedStorage.Shared.Economy.Away)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
 local SessionLock = require(ReplicatedStorage.Shared.Data.SessionLock)
 
@@ -30,6 +33,7 @@ local store: DataStore? = nil
 local available = true
 local claimed: { [number]: boolean } = {} -- user ids this server holds the claim for
 local inFlight = 0 -- saves running right now
+local reports: { [number]: Away.Report } = {} -- what each joining owner is told once their club stands (announceAway)
 
 local function key(userId: number): string
 	return "player_" .. tostring(userId)
@@ -103,6 +107,26 @@ local function update(
 	return nil
 end
 
+-- Settles the time a joining player was away (Economy/Away) on the save they just loaded. The new awayAt, the VIP
+-- line and the cash for the register are ONE write, made before anything is paid: Services/PlayerState builds the
+-- club from the settled save, so "paying" is only reading what was written, and a crash can never pay it twice
+-- (vault: "Retention and Return Hooks", mark then pay; fwjelaa-datastore-safety, one write per grant). When there is
+-- nothing to pay or tell nothing is written; the next save carries the new awayAt. If the write fails the settled
+-- save is still used: PlayerState.snapshot always writes awayAt and the cash together, so the next autosave stores
+-- both or neither. The time is the server's os.time(), never the client's. Yields (it saves).
+local function claimAway(player: Player, data: SaveSchema.SaveData): SaveSchema.SaveData
+	local seed = Random.new():NextInteger(1, 2 ^ 30)
+	local settled, report, news = Away.claim(data, os.time(), seed)
+	if not news then
+		return settled
+	end
+	if not PlayerData.save(player.UserId, settled, false) then
+		warn(string.format("[PlayerData] Could not save %d's time away yet; the next autosave will", player.UserId))
+	end
+	reports[player.UserId] = report
+	return settled
+end
+
 -- Claims and loads a joining player's club. Yields.
 function PlayerData.load(player: Player): (SaveSchema.SaveData, LoadResult)
 	if not getStore() then
@@ -126,7 +150,7 @@ function PlayerData.load(player: Player): (SaveSchema.SaveData, LoadResult)
 		end)
 		if outcome == "claimed" then
 			claimed[player.UserId] = true
-			return SaveSchema.migrate(loaded), "loaded"
+			return claimAway(player, SaveSchema.migrate(loaded)), "loaded"
 		elseif outcome == "newer" then
 			-- Never play (or save) it here: this server would drop the fields it doesn't know.
 			return SaveSchema.default(), "newer"
@@ -151,6 +175,7 @@ function PlayerData.save(userId: number, data: SaveSchema.SaveData, release: boo
 	end
 	if release then
 		claimed[userId] = nil -- later saves for this player (autosave, shutdown) are skipped
+		reports[userId] = nil
 	end
 	inFlight += 1
 	local outcome = update(userId, function(stored)
@@ -167,6 +192,20 @@ end
 -- Whether this server is saving the player's club.
 function PlayerData.isSaving(player: Player): boolean
 	return claimed[player.UserId] == true
+end
+
+-- Tells the owner what their time away earned, once, when their club stands (Services/PlayerState.create). It goes
+-- out twice on purpose: the remote for a client that is already listening, and the Player attribute "AwayReport"
+-- ("seconds,cash,vip") for one whose UI has not started yet: a DataStore load can finish before the client's
+-- start-up, and a remote fired before the client connects is lost.
+function PlayerData.announceAway(player: Player)
+	local report = reports[player.UserId]
+	if not report then
+		return
+	end
+	reports[player.UserId] = nil
+	player:SetAttribute("AwayReport", string.format("%d,%d,%d", report.seconds, report.cash, report.vip))
+	Remotes.event("AwayReport"):FireClient(player, report)
 end
 
 -- Autosaves everyone `snapshots` returns (user id -> save) and saves them all at shutdown.

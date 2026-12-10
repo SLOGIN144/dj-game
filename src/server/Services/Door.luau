@@ -12,7 +12,8 @@
 -- "QueueGiveUp" (when each waiting guest gives up, server time in whole seconds; empty for a guest without patience),
 -- "Capacity" (how many the floor holds), and "Queue" and "Guests" (the two counts). The luck of a DJ-set hype is
 -- published by Services/Decks ("BoostLuck"), not here.
--- The guests inside are also kept in PlayerState.guests, so a save can store them without this service.
+-- The guests inside are also kept in PlayerState.guests, and the VIP guests who wait without patience in
+-- PlayerState.vipLine (syncVip), so a save can store them without this service.
 
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -79,9 +80,34 @@ local function floorOf(state: PlayerState.State): number
 	return PlotSpace.floorNumber(state.locationId) or 1
 end
 
+-- Rare guests who came while the owner was away wait at the front of the line with no patience timer, until the
+-- owner lets them in or turns them away (Economy/Away, Services/PlayerData). The save keeps them as state.vipLine;
+-- this runs each time a door begins, also after Move On, so they are still waiting on the new floor. It is the one
+-- place the line is seated, so plan 6 clears a control player's VIP line here. `GuestLine.join` gives the guest its
+-- id and advances `door.nextId` itself, so nothing is numbered here.
+local function seatVip(state: PlayerState.State, door: GuestLine.State, now: number)
+	for _, guest in state.vipLine do
+		GuestLine.join(door, guest, now, nil)
+	end
+end
+
+-- Keeps state.vipLine as the guests in the line who have no patience timer, so a save while they wait keeps them
+-- and one who was let in or turned away is not saved twice. Runs first in `publish`, in the same step as the change
+-- of the line (nothing yields between), so a save never sees a guest both inside and in the VIP line.
+local function syncVip(state: PlayerState.State, door: GuestLine.State)
+	local waiting: { Types.Guest } = {}
+	for _, entry in door.line do
+		if entry.patience == nil then
+			table.insert(waiting, entry.guest)
+		end
+	end
+	state.vipLine = waiting
+end
+
 -- Mirrors the door for the clients, and the guests inside for the save and the income. An attribute set to the value
 -- it already has fires no change, so this runs on every run of the door.
 local function publish(state: PlayerState.State, door: GuestLine.State)
+	syncVip(state, door)
 	local plot = state.plot
 	local waiting = table.create(#door.line)
 	for index, entry in door.line do
@@ -120,8 +146,9 @@ local function announce(state: PlayerState.State, guest: Types.Guest)
 end
 
 -- Starts the owner's door on their current floor with the guests they have inside (a new plot, a rejoin, or after
--- moving on: the guests come up with the owner, Services/Progression) and an empty line. A brand-new save gets its
--- first rare guest from this door, once. GuestLine.new keeps the guests' numbers and goes on from one past the highest.
+-- moving on: the guests come up with the owner, Services/Progression) and a line that holds only the VIP guests who
+-- came while the owner was away (seatVip). A brand-new save gets its first rare guest from this door, once.
+-- GuestLine.new keeps the guests' numbers and goes on from one past the highest.
 function Door.begin(state: PlayerState.State)
 	local old = doors[state.player]
 	local door = GuestLine.new(os.clock(), seeds:NextInteger(1, 2147483646), state.guests, state.firstRare)
@@ -132,6 +159,7 @@ function Door.begin(state: PlayerState.State)
 	end
 	state.firstRare = false
 	doors[state.player] = door
+	seatVip(state, door, os.clock())
 	publish(state, door)
 end
 
@@ -259,7 +287,7 @@ function Door.studioQueue(state: PlayerState.State, rarity: Types.Rarity)
 end
 
 function Door.start()
-	-- A new floor starts with the same guests inside (state.guests) and an empty line.
+	-- A new floor starts with the same guests inside (state.guests) and only the VIP line waiting (state.vipLine).
 	Progression.moved:connect(function(state: PlayerState.State)
 		Door.begin(state)
 	end)

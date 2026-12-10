@@ -9,6 +9,7 @@ local Income = require(ReplicatedStorage.Shared.Economy.Income)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local GuestIncome = require(ReplicatedStorage.Shared.Economy.GuestIncome)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
+local PlayerData = require(script.Parent.PlayerData)
 local SaveSchema = require(ReplicatedStorage.Shared.Data.SaveSchema)
 local StaffRules = require(ReplicatedStorage.Shared.Economy.Staff)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -41,7 +42,7 @@ export type State = {
 	stats: Stats,
 	staff: { [string]: number }, -- role id -> level, hired on the current floor (Services/Staff)
 	guests: { Types.Guest }, -- the guests inside the club; Services/Door keeps it current (setGuests) so a save can store them
-	vipLine: { Types.Guest }, -- the guests waiting in the VIP line, kept as loaded (plan 5 fills it)
+	vipLine: { Types.Guest }, -- the guests waiting in the VIP line; Services/Door seats and keeps them (Economy/Away fills them while away)
 	firstRare: boolean, -- a brand-new save: its door gives the first rare guest, once (SaveSchema.isBrandNew)
 }
 
@@ -90,6 +91,7 @@ function PlayerState.create(player: Player, plot: Model, saved: SaveSchema.SaveD
 	PlayerState.setCash(state, state.cash)
 	PlayerState.updateIncome(state)
 	PlayerState.mirror(state)
+	PlayerData.announceAway(player) -- the "Welcome back" card, if the time away earned anything
 	return state
 end
 
@@ -119,7 +121,7 @@ function PlayerState.snapshot(state: State): SaveSchema.SaveData
 		settings = table.clone(state.settings),
 		staff = table.clone(state.staff),
 		guests = SaveSchema.guestsToSaved(state.guests),
-		awayAt = os.time(), -- the server's clock, never the client's; nothing reads it until plan 5
+		awayAt = os.time(), -- the server's clock, never the client's; Services/PlayerData settles the time away from it on load
 		vipLine = SaveSchema.guestsToSaved(state.vipLine),
 	}
 end

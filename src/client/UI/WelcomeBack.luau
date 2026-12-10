@@ -6,11 +6,15 @@
 -- loading before this UI has started, and a remote fired before then is lost. Whichever comes first is used; the
 -- other is ignored. The numbers are the server's own, from its os.time() (never this client's clock).
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Away = require(ReplicatedStorage.Shared.Economy.Away)
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
+local Decks = require(script.Parent.Parent.Controllers.Decks)
 local DjBoard = require(script.Parent.DjBoard)
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local GuestList = require(script.Parent.GuestList)
@@ -31,14 +35,18 @@ local PAD = 40
 local PLAQUE_WIDTH = 380
 local CAPTION_TOP = 60
 local LINE_HEIGHT = 30
-local AMOUNT_HEIGHT = 92
-local AMOUNT_SIZE = 76
-local ROW_HEIGHT = 84
+local AMOUNT_HEIGHT = 78
+local AMOUNT_SIZE = 64
+local ROW_HEIGHT = 76
 local GAP = 10
+local LABEL_GAP = 4 -- UI/UiChecker: two labels may not touch, not even edge to edge
+local TAG_WIDTH = 100
+local TEXT_LEFT = 130
 local BUTTON_WIDTH = 320
-local BOTTOM_PAD = 32
+local BOTTOM_PAD = 20
 local POLL = 0.5 -- seconds between looks at whether the card may open
 local CALM_SECONDS = 1.5 -- nothing open or talking for this long before the card opens
+local KEYS = "WelcomeBackKeys" -- Backspace and the gamepad's B close the card while it is open
 
 local gui: ScreenGui
 local panel: Frame
@@ -69,8 +77,11 @@ local function makeRoomShowing(): boolean
 	return room ~= nil and room:IsA("ScreenGui") and room.Enabled
 end
 
+-- A DJ set counts from the moment the owner sits at the decks: while the card is open the decks' pads pass their
+-- keys on (Main.client's menu check), so it must never open over a set.
 local function busy(): boolean
-	return Shop.isOpen()
+	return Decks.isPlaying()
+		or Shop.isOpen()
 		or TrackShop.isOpen()
 		or SettingsPanel.isOpen()
 		or DjBoard.isOpen()
@@ -89,7 +100,7 @@ local function arrange(hasCash: boolean, hasVip: boolean): number
 	hint.Visible = hasCash
 	if hasCash then
 		amount.Position = UDim2.fromOffset(PAD, y)
-		y += AMOUNT_HEIGHT
+		y += AMOUNT_HEIGHT + LABEL_GAP
 		hint.Position = UDim2.fromOffset(PAD, y)
 		y += LINE_HEIGHT + GAP
 	end
@@ -106,6 +117,27 @@ local function arrange(hasCash: boolean, hasVip: boolean): number
 	return height
 end
 
+local function dismiss()
+	if not gui.Enabled then
+		return
+	end
+	gui.Enabled = false
+	ContextActionService:UnbindAction(KEYS)
+	Style.select(button, false)
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(gui) then
+		GuiService.SelectedObject = nil
+	end
+end
+
+local function onKey(_name: string, state: Enum.UserInputState): Enum.ContextActionResult
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	dismiss()
+	return Enum.ContextActionResult.Sink
+end
+
 local function show(report: Away.Report)
 	amount.Text = "+" .. Format.money(report.cash)
 	timeLine.Text = "You were away " .. Away.duration(report.seconds)
@@ -113,10 +145,20 @@ local function show(report: Away.Report)
 	arrange(report.cash >= 1, report.vip > 0)
 	gui.Enabled = true
 	Sfx.play("cash")
-end
-
-local function dismiss()
-	gui.Enabled = false
+	-- A gamepad player may not know the UI-navigation button: the card selects its button and B closes it, so it can
+	-- never keep them from the decks (they refuse to start under it).
+	ContextActionService:BindActionAtPriority(
+		KEYS,
+		onKey,
+		false,
+		Enum.ContextActionPriority.High.Value,
+		Enum.KeyCode.Backspace,
+		Enum.KeyCode.ButtonB
+	)
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		Style.select(button, true)
+		GuiService.SelectedObject = button
+	end
 end
 
 -- Whether the card is on screen (Main.client keeps the DJ set from starting under it).
@@ -203,7 +245,7 @@ local function build(canvas: Frame)
 		vipRow,
 		"Tag",
 		"VIP",
-		UDim2.fromOffset(110, 40),
+		UDim2.fromOffset(TAG_WIDTH, 40),
 		UDim2.fromOffset(20, ROW_HEIGHT / 2 - 20),
 		Style.GOLD,
 		Style.BODY_BOLD
@@ -215,8 +257,8 @@ local function build(canvas: Frame)
 		vipRow,
 		"Text",
 		"",
-		UDim2.new(1, -150, 0, 40),
-		UDim2.fromOffset(130, ROW_HEIGHT / 2 - 20),
+		UDim2.new(1, -(TEXT_LEFT + 20), 0, 40),
+		UDim2.fromOffset(TEXT_LEFT, ROW_HEIGHT / 2 - 20),
 		Style.TEXT,
 		Style.BODY
 	)
@@ -235,7 +277,12 @@ local function build(canvas: Frame)
 	button.AnchorPoint = Vector2.new(0.5, 0)
 	button.Activated:Connect(dismiss)
 
-	-- The tallest the card gets (money and VIP row both shown) decides when a small screen shrinks it.
+	-- The tallest the card gets (money and VIP row both shown) decides when a small screen shrinks it. The longest
+	-- texts stand in until a report arrives, so UI/UiChecker measures real widths (it counts empty text as no room);
+	-- `show` writes the real ones.
+	amount.Text = "+$888M"
+	timeLine.Text = "You were away 8h+"
+	vipText.Text = Away.vipText(Balance.Away.vipLineMax)
 	local tallest = arrange(true, true)
 	Style.fit(panel, PANEL_WIDTH + UiKit.CLOSE_SIZE, tallest + 2 * UiKit.PLAQUE_HEIGHT)
 end
@@ -243,7 +290,9 @@ end
 function WelcomeBack.start()
 	local player = Players.LocalPlayer
 	gui = Style.screen("WelcomeBack")
-	gui.DisplayOrder = 6 -- over the HUD and Move On (5), under the shop and the other panels the player opens (7+)
+	-- A number no other screen uses (a tie draws in any order): over the HUD, Move On (5), the DJ set (6) and the
+	-- shop (7), under the panels at 10+. It only opens when none of them is up (busy), so it never hides one.
+	gui.DisplayOrder = 8
 	gui.Enabled = false
 	local canvas = Style.canvas(gui)
 	build(canvas)

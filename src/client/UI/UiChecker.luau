@@ -25,8 +25,20 @@ local SCREENS = {
 }
 
 -- The screens to check, whether they're open now or not.
-local GUIS =
-	{ "Hud", "Shop", "Goals", "Settings", "Dialogue", "TrackShop", "DjBoard", "Decks", "Set", "GuestList", "MakeRoom" }
+local GUIS = {
+	"Hud",
+	"Shop",
+	"Goals",
+	"Settings",
+	"Dialogue",
+	"TrackShop",
+	"DjBoard",
+	"Decks",
+	"Set",
+	"GuestList",
+	"MakeRoom",
+	"WelcomeBack",
+}
 -- Panels that float in the world (BillboardGuis in pixels), checked alone: they follow their part, so where they
 -- land on the screen says nothing about what they touch there.
 local BILLBOARDS = { "FrontDesk" }

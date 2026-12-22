@@ -176,13 +176,13 @@ local function onPrompt(prompt: ProximityPrompt, player: Player)
 			task.spawn(Travel.move, player, string.format("Going up to floor %d...", number), function()
 				-- The owner may have left while the screen faded.
 				return if open() then Travel.floorFrame(plot) else Travel.plazaFrame(plot)
-			end, "moveOn")
+			end, "elevator")
 		end
 	else
 		ride(plot, 0)
 		task.spawn(Travel.move, player, "Going down...", function()
 			return Travel.plazaFrame(plot)
-		end, "moveOn")
+		end, "elevator")
 	end
 end
 

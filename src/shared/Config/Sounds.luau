@@ -3,27 +3,29 @@
 -- Creator Store (Filip picks or approves it by ear). 0 means not chosen yet, and that sound stays silent.
 
 local Sounds: { [string]: number } = {
-	cheer = 0, -- crowd cheer swell on a Perfect drop
-	cash = 0, -- collecting from the register
-	buildPop = 0, -- a bought item popping in
+	-- Those with an ID were picked by Filip by ear on 2026-12-22, all by the creator "ProSoundEffects".
+	cheer = 9120974515, -- crowd cheer swell on a Perfect drop: "Wrestling Crowd 6 (SFX)", 5.3 s
+	cash = 9126073001, -- collecting from the register: a bright bell ding, 1.2 s
+	buildPop = 9119669224, -- a bought item popping in: a suction pop, 0.6 s (on trial, Filip may change it)
 	speakerBlow = 0, -- the speaker blowing
 	fix = 0, -- the speaker fixed
-	goal = 0, -- a goal done
+	goal = 9116394545, -- a goal done: soft chimes, 2.1 s
 	knock = 0, -- a door knock when a friend arrives
 	buy = 0, -- buying a track in the shop
-	moveOn = 0, -- a whoosh when moving on to the next location
+	moveOn = 0, -- moving on to the next floor (Filip turned down two whooshes, 2026-12-22)
+	elevator = 0, -- an ordinary ride in the elevator, up or down
 	jet = 0, -- the jet taking off, during the travel fade
 	camera = 0, -- the photographer's camera shutter and flash
-	notice = 0, -- a soft ping when an event needs the player
+	notice = 9119802009, -- an event that needs the player: a synth chime, 1.6 s
 	starDj = 0, -- a star DJ taking over the decks (crowd roar)
 	co2 = 0, -- a CO2 jet's hiss on a drop
 	firework = 0, -- a firework bursting
-	click = 0, -- UI buttons
-	crowd = 0, -- a looping crowd bed (chatter, whoops); its volume follows the guest count
+	click = 9119717529, -- UI buttons: a switch click, 0.5 s
+	crowd = 9112836965, -- a looping crowd bed, "Nightclub Walla 4", 44.5 s; its volume follows the guest count
 	-- A DJ set's multiplier steps (Controllers/SetCheers). Found 2026-11-10 in the Creator Store, all by the creator
-	-- "ProSoundEffects" (Pro Sound Effects' library licensed to Roblox); waiting for Filip's ear.
+	-- "ProSoundEffects" (Pro Sound Effects' library licensed to Roblox).
 	setStep2 = 9120438387, -- x2: "Vision Transition 2 (SFX)", a reversed airy whoosh rising into the step, 2.8 s
-	setStep3 = 9114075649, -- x3: "Diesel Truck Horn Air Horn Exterior 4 (SFX)", several air horn blasts, 3.1 s
+	setStep3 = 0, -- x3: silent; Filip had the air horn removed (2026-12-22)
 	setStep4 = 9120974708, -- x4: "Wrestling Crowd 8 (SFX)", a crowd cheering in surges, 3.8 s
 	-- The build-up of a DJ set (Controllers/SetPlay), heard by the owner. Found 2026-11-14 in the Creator Store, from
 	-- the libraries licensed to Roblox; waiting for Filip's ear.

@@ -15,7 +15,6 @@ local TweenService = game:GetService("TweenService")
 
 local Format = require(ReplicatedStorage.Shared.Util.Format)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local Sfx = require(script.Parent.Parent.Controllers.Sfx)
 local Style = require(script.Parent.Style)
 local UiKit = require(ReplicatedStorage.Shared.Config.UiKit)
 
@@ -163,7 +162,6 @@ local function press()
 		return
 	end
 	pressed = true
-	Sfx.play("moveOn")
 	burst(big)
 	-- The panel swells and goes while the stars fly.
 	TweenService

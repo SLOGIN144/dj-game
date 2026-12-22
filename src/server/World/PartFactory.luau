@@ -167,4 +167,31 @@ function PartFactory.ghost(spec: Types.PartSpec, origin: CFrame, parent: Instanc
 	return part
 end
 
+local STOP_REACH = 0.8 -- studs a camera stop comes out of its wall: past the art's relief and the door frame's 0.6
+local STOP_DRAWN = Vector3.one * 0.001 -- the scale a stop is drawn at: a speck inside the wall
+
+-- Roblox's camera stops only at parts that are solid and not see-through (transparency under 0.25), so it slips
+-- out through a room whose walls are ghosts. This adds a solid part round the ghost `wall` that the camera does
+-- stop at, drawn as a speck by its mesh. A wall's reaches a little into the room, so the camera stays in front of
+-- the art; a floor's or ceiling's is flush, so nobody stands higher.
+function PartFactory.cameraStop(wall: Part, parent: Instance): Part
+	local size = wall.Size
+	local reach = Vector3.zero
+	if size.Y > math.min(size.X, size.Z) then
+		reach = if size.X < size.Z then Vector3.new(2 * STOP_REACH, 0, 0) else Vector3.new(0, 0, 2 * STOP_REACH)
+	end
+	local stop = Instance.new("Part")
+	stop.Name = "CameraStop"
+	stop.Anchored = true
+	stop.CanTouch = false
+	stop.CastShadow = false
+	stop.Size = size + reach
+	stop.CFrame = wall.CFrame
+	local mesh = Instance.new("BlockMesh")
+	mesh.Scale = STOP_DRAWN
+	mesh.Parent = stop
+	stop.Parent = parent
+	return stop
+end
+
 return PartFactory

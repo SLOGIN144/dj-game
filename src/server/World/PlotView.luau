@@ -129,7 +129,10 @@ local function buildRoom(folder: Instance, locationId: string, at: CFrame)
 	if art then
 		Art.place(art, at, folder)
 		for _, spec in Blockouts[locationId].shell do
-			PartFactory.ghost(spec, at, folder)
+			local ghost = PartFactory.ghost(spec, at, folder)
+			if ghost and ghost.CanCollide then
+				PartFactory.cameraStop(ghost, folder)
+			end
 		end
 		return
 	end
@@ -244,7 +247,7 @@ function doorway(
 		folder,
 		{
 			material = if glass then Enum.Material.Glass else Enum.Material.Neon,
-			transparency = if glass then 0.65 else 0.25,
+			transparency = if glass then 0.65 else 0.24, -- under 0.25 the camera stops in front of it
 			collide = true,
 		}
 	)

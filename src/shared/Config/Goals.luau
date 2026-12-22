@@ -32,7 +32,7 @@ local Goals: { [string]: Types.Host } = {
 			kind = "checkin",
 			count = 3,
 			reward = 30,
-			line = "Three in! Everyone pays at the door. Keep an eye on the queue, people don't wait forever.",
+			line = "Three in! Every guest earns for us as long as they stay. Keep an eye on the queue, people don't wait forever.",
 		},
 		{
 			id = "frat_collect",

@@ -115,8 +115,9 @@ end
 -- is added to the register (past its cap: Register.fill leaves an amount above the cap alone). The caller writes
 -- this whole save at once, so the mark and the cash can't come apart. `news` is false when there is nothing to
 -- pay or tell. Less time away than Balance.Away.minSeconds (a quick rejoin, a server hop) counts as none: no cash,
--- no rolls, no news. `saved` is not changed. Guests are converted with plan 2's SaveSchema.guestsFromSaved and
--- guestsToSaved.
+-- no rolls, no news. A brand-new save (SaveSchema.isBrandNew) gets no rolls either: a VIP guest would come before
+-- the game is learnt and would take away the guaranteed first rare guest, since a filled vipLine is no longer brand
+-- new. `saved` is not changed. Guests are converted with plan 2's SaveSchema.guestsFromSaved and guestsToSaved.
 function Away.claim(saved: SaveSchema.SaveData, now: number, seed: number): (SaveSchema.SaveData, Report, boolean)
 	local away = Away.seconds(saved.awayAt, now)
 	local seconds = if away >= Balance.Away.minSeconds then away else 0
@@ -127,8 +128,9 @@ function Away.claim(saved: SaveSchema.SaveData, now: number, seed: number): (Sav
 	local perSecond = Income.perSecond(saved.location, bought)
 		+ GuestIncome.total(SaveSchema.guestsFromSaved(saved.guests))
 	local cash = Away.cash(perSecond, seconds)
+	local rollSeconds = if SaveSchema.isBrandNew(saved) then 0 else seconds
 	local line, joined =
-		Away.vipLine(Rng.new(seed), floorOf(saved.location), seconds, SaveSchema.guestsFromSaved(saved.vipLine))
+		Away.vipLine(Rng.new(seed), floorOf(saved.location), rollSeconds, SaveSchema.guestsFromSaved(saved.vipLine))
 	local settled = table.clone(saved)
 	settled.awayAt = now
 	settled.register = saved.register + cash

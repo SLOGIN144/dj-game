@@ -209,6 +209,33 @@ return {
 		T.truthy(kept, "some seed finds a VIP guest in 8 hours")
 	end,
 
+	["a brand-new save gets no VIP guests for its time away"] = function()
+		for seed = 1, 40 do
+			local data = SaveSchema.default()
+			data.awayAt = NOW - 8 * HOUR
+			T.truthy(SaveSchema.isBrandNew(data), "the test save is brand new")
+			local settled, report, news = Away.claim(data, NOW, seed)
+			T.equal(#settled.vipLine, 0, "nobody waits, seed " .. seed)
+			T.equal(report.vip, 0)
+			T.equal(report.cash, 0, "a club with nothing in it earns nothing")
+			T.equal(news, false)
+			T.equal(settled.awayAt, NOW)
+			T.truthy(SaveSchema.isBrandNew(settled), "the first rare guest is still owed")
+		end
+	end,
+
+	["a save that has earned something gets VIP guests for its time away"] = function()
+		local found = false
+		for seed = 1, 40 do
+			local data = SaveSchema.default()
+			data.awayAt = NOW - 8 * HOUR
+			data.totalEarned = 1
+			local _, report = Away.claim(data, NOW, seed)
+			found = found or report.vip > 0
+		end
+		T.truthy(found, "some seed finds a VIP guest in 8 hours")
+	end,
+
 	["the card's texts"] = function()
 		T.equal(Away.duration(0), "0s")
 		T.equal(Away.duration(40), "40s")

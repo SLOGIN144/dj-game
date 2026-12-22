@@ -3,7 +3,7 @@
 -- Creator Store (Filip picks or approves it by ear). 0 means not chosen yet, and that sound stays silent.
 
 local Sounds: { [string]: number } = {
-	-- Those with an ID were picked by Filip by ear on 2026-12-22, all by the creator "ProSoundEffects".
+	-- Those with an ID were picked by Filip by ear on 2026-12-22, by "ProSoundEffects" unless noted.
 	cheer = 9120974515, -- crowd cheer swell on a Perfect drop: "Wrestling Crowd 6 (SFX)", 5.3 s
 	cash = 9126073001, -- collecting from the register: a bright bell ding, 1.2 s
 	buildPop = 9119669224, -- a bought item popping in: a suction pop, 0.6 s (on trial, Filip may change it)
@@ -12,7 +12,7 @@ local Sounds: { [string]: number } = {
 	goal = 9116394545, -- a goal done: soft chimes, 2.1 s
 	knock = 0, -- a door knock when a friend arrives
 	buy = 0, -- buying a track in the shop
-	moveOn = 0, -- moving on to the next floor (Filip turned down whooshes, funky brass and a synth power-up, 2026-12-22)
+	moveOn = 9038919496, -- moving on to the next floor: "Totally Go For It - Tag3" by APMOfficial, upbeat pop synths and piano, 3 s
 	elevator = 9114301515, -- an ordinary ride in the elevator, up or down: "Elevator Bell Synth Chimes 2 (SFX)", 2.4 s
 	jet = 0, -- the jet taking off, during the travel fade
 	camera = 0, -- the photographer's camera shutter and flash
